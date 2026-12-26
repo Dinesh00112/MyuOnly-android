@@ -1,6 +1,6 @@
-# Music Player for Android
+# μOnly (myuonly) for Android
 
-A light Android music player for songs and film albums. It plays sound only, with no video.
+**μOnly** means music only, with no ads. A light Android music player for songs and film albums. It plays sound only, with no video.
 
 > **Please read first.** The app gets audio from YouTube without ads. That is against YouTube's Terms of Service, so it
 > can stop working at any time. It is meant for personal use. All music belongs to its owners.

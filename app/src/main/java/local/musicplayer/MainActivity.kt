@@ -885,7 +885,7 @@ class MainActivity : AppCompatActivity() {
         if (place != null) say(runCatching { contentResolver.openOutputStream(place, "wt")!!.use { it.write(Store.backup().toByteArray()) } }.fold({ "Backup saved" }, { "Could not save the backup" }))
     }
     private val openBackup = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { place ->
-        if (place != null) say(runCatching { Store.restore(contentResolver.openInputStream(place)!!.use { it.readBytes().decodeToString() }) }.fold({ "Backup restored" }, { "This file is not a Music Player backup" }))
+        if (place != null) say(runCatching { Store.restore(contentResolver.openInputStream(place)!!.use { it.readBytes().decodeToString() }) }.fold({ "Backup restored" }, { "This file is not a μOnly backup" }))
         draw()
     }
 
@@ -1088,7 +1088,7 @@ class MainActivity : AppCompatActivity() {
     private fun listen() {
         player?.pause()
         runCatching { startActivity(Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH")) }
-            .onSuccess { say("When Google finds the song, share it to Music Player or type its name here") }
+            .onSuccess { say("When Google finds the song, share it to μOnly or type its name here") }
             .onFailure { say("This needs the Google app on your phone") }
     }
 
@@ -1373,7 +1373,7 @@ class MainActivity : AppCompatActivity() {
         val home = findViewById<LinearLayout>(R.id.home)
         val language = language
         home.removeAllViews()
-        home.addView(heading("Music Player", 24f))
+        home.addView(heading("μOnly", 24f))
 
         val chips = LinearLayout(this).apply { setPadding(dp(16), 0, dp(16), dp(4)) }
         for (name in languages) chips.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {

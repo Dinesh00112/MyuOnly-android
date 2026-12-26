@@ -95,7 +95,7 @@ object Widgets {
     )
 
     private fun player(app: Context, song: Song?, playing: Boolean) = RemoteViews(app.packageName, R.layout.widget_player).apply {
-        setTextViewText(R.id.name, song?.title ?: "Music Player")
+        setTextViewText(R.id.name, song?.title ?: "μOnly")
         setTextViewText(R.id.by, song?.channel ?: "Tap to choose a song")
         setImageViewResource(R.id.play, if (playing) R.drawable.ic_pause else R.drawable.ic_play)
         setContentDescription(R.id.play, if (playing) "Pause" else "Play")
