@@ -6,4 +6,9 @@
     <!-- The phone shows these before the app runs, when the person chose a theme in the app -->
     <style name="App.Light"><item name="android:windowSplashScreenBackground">#0B7F74</item></style>
     <style name="App.Dark"><item name="android:windowSplashScreenBackground">#11181B</item></style>
+    <style name="App.Light.Blue"><item name="android:windowSplashScreenBackground">#3A7BD5</item></style>
+    <style name="App.Light.Purple"><item name="android:windowSplashScreenBackground">#8B5CD6</item></style>
+    <style name="App.Light.Pink"><item name="android:windowSplashScreenBackground">#D6518F</item></style>
+    <style name="App.Light.Orange"><item name="android:windowSplashScreenBackground">#E07B2E</item></style>
+    <style name="App.Light.Red"><item name="android:windowSplashScreenBackground">#DC534C</item></style>
 </resources>

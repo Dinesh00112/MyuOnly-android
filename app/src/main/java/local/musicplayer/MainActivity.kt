@@ -264,6 +264,8 @@ class MainActivity : AppCompatActivity() {
         click(R.id.albumPlay) { album?.let { playAll(it.songs) } }
         findViewById<View>(R.id.albumArt).clipToOutline = true
         (findViewById<View>(R.id.home).parent as View).setOnScrollChangeListener { _, _, _, _, _ -> addHomeRows() }
+        val accent = Accent.entries.getOrNull(prefs.getInt("accent", 0)) ?: Accent.Teal
+        if (accent != Accent.Teal) findViewById<View>(R.id.splashGlow).background = AppIcon.background(accent, ownColour)
         if (!started) showSplash()
         started = true
         YouTube.songsPausedUntil = shelfStore.getLong("paused until", 0)
@@ -320,6 +322,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        // The home screen icon changes once the app is out of sight, as some phones close an app whose icon changes while it is open.
+        if (!isChangingConfigurations) AppIcon.show(this, AppIcon.nearest(Accent.entries.getOrNull(prefs.getInt("accent", 0)) ?: Accent.Teal, ownColour))
         shelfStore.edit().putLong("paused until", YouTube.songsPausedUntil).apply()
         seek.removeCallbacks(ticker)
         seek.removeCallbacks(beat)
@@ -974,9 +978,17 @@ class MainActivity : AppCompatActivity() {
     /** Android redraws the whole screen for a new theme. A picture of the old one is kept, so the new one can spread over it. */
     /** The phone draws the first screen before the app runs, so it is told which theme the person chose. */
     private fun startScreen() {
+        val light = when (AppIcon.nearest(Accent.entries.getOrNull(prefs.getInt("accent", 0)) ?: Accent.Teal, ownColour)) {
+            Accent.Blue -> R.style.App_Light_Blue
+            Accent.Purple -> R.style.App_Light_Purple
+            Accent.Pink -> R.style.App_Light_Pink
+            Accent.Orange -> R.style.App_Light_Orange
+            Accent.Red -> R.style.App_Light_Red
+            else -> R.style.App_Light
+        }
         if (Build.VERSION.SDK_INT >= 31) splashScreen.setSplashScreenTheme(when (themeOf(this)) {
             AppCompatDelegate.MODE_NIGHT_YES -> R.style.App_Dark
-            AppCompatDelegate.MODE_NIGHT_NO -> R.style.App_Light
+            AppCompatDelegate.MODE_NIGHT_NO -> light
             else -> android.content.res.Resources.ID_NULL
         })
     }
