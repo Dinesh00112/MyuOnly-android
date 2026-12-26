@@ -1,0 +1,6 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="52dp"
+    android:gravity="center_vertical" android:paddingStart="24dp" android:paddingEnd="8dp" android:descendantFocusability="blocksDescendants">
+    <TextView android:id="@+id/words" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:singleLine="true" android:ellipsize="end" android:textSize="16sp" android:textColor="@color/text"
+        android:drawableStart="@drawable/ic_search" android:drawableTint="@color/dim" android:drawablePadding="16dp" />
+    <ImageButton android:id="@+id/fill" style="@style/Icon" android:layout_width="48dp" android:layout_height="48dp" android:tint="@color/dim" android:src="@drawable/ic_fill" />
+</LinearLayout>

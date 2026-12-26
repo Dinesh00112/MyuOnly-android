@@ -1,0 +1,4 @@
+<resources>
+    <dimen name="card">184dp</dimen>
+    <dimen name="card_picture">168dp</dimen>
+</resources>

@@ -1,0 +1,268 @@
+package local.musicplayer
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import org.json.JSONArray
+import org.json.JSONObject
+
+fun Song.toItem(): MediaItem = MediaItem.Builder().setMediaId(id).setUri("yt://v/$id").setMediaMetadata(
+    MediaMetadata.Builder().setTitle(title).setArtist(channel).setDurationMs(seconds * 1000)
+        .setArtworkUri(Downloads.cover(id)?.let(Uri::fromFile) ?: Uri.parse(artUrl(art, 544) ?: uploadPicture(id, "mqdefault")))
+        .setExtras(android.os.Bundle().apply { putString("art", art); putBoolean("queued", queued) }).build()
+).build()
+
+fun MediaItem.toSong() = mediaMetadata.run {
+    Song(mediaId, title.toString(), artist?.toString().orEmpty(), (durationMs ?: 0) / 1000, extras?.getString("art").orEmpty(), extras?.getBoolean("queued") == true)
+}
+
+/** The picture of an ordinary upload, which has no album cover. It is shown cropped to a square. */
+fun uploadPicture(id: String, kind: String) = "https://i.ytimg.com/vi/$id/$kind.jpg"
+
+/** The same cover at another size: its address ends in the size, such as =w120-h120-l90-rj. */
+fun artUrl(art: String, size: Int) = art.ifEmpty { null }?.replace(Regex("=w\\d+-h\\d+"), "=w$size-h$size")
+
+fun Song.toJson(): JSONObject = JSONObject().put("id", id).put("title", title).put("channel", channel).put("seconds", seconds).put("art", art).apply { if (queued) put("queued", true) }
+
+fun readSongs(text: String?): List<Song> = JSONArray(text ?: "[]").let { all ->
+    (0 until all.length()).map { i ->
+        all.getJSONObject(i).let { Song(it.getString("id"), it.getString("title"), it.getString("channel"), it.getLong("seconds"), it.optString("art"), it.optBoolean("queued")) }
+    }
+}
+
+/** Holds the player and playlist, so music continues with the screen off or the app in the background. */
+@OptIn(UnstableApi::class)
+class PlaybackService : MediaSessionService() {
+    private lateinit var session: MediaSession
+    private val prefs by lazy { getSharedPreferences("playlist", MODE_PRIVATE) }
+
+    override fun onCreate() {
+        super.onCreate()
+        val retries = object : DefaultLoadErrorHandlingPolicy(6) {
+            override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo) =
+                if (info.exception.isUnavailable() || info.exception.isOnlyWhole()) C.TIME_UNSET else super.getRetryDelayMsFor(info)
+        }
+        // The beat is taken from the sound itself, so the app needs no microphone permission.
+        val sound = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+            override fun buildAudioSink(context: android.content.Context, floats: Boolean, params: Boolean) =
+                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).build().let(::BeatSink)
+        }
+        val player = ExoPlayer.Builder(this, sound)
+            .setMediaSourceFactory(SongSource.Factory(DataSource.Factory { YouTubeDataSource() }, retries))
+            .setTrackSelector(androidx.media3.exoplayer.trackselection.DefaultTrackSelector(this, QuickStart()))
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .experimentalSetDynamicSchedulingEnabled(true) // wakes the phone only when there is sound to prepare
+            .build()
+        // The start of the next song is loaded as soon as this one has enough, so going on or skipping is quick.
+        player.preloadConfiguration = ExoPlayer.PreloadConfiguration(10_000_000L)
+        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onAudioInputFormatChanged(time: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, format: androidx.media3.common.Format, reuse: androidx.media3.exoplayer.DecoderReuseEvaluation?) {
+                Quality.now = (format.bitrate / 1000).coerceAtLeast(0)
+                android.util.Log.i("MusicPlayer", "Quality: ${Quality.now} at ${player.currentPosition / 1000} s")
+            }
+        })
+        Quality.changed = {
+            // Loads the rest of this song again in the new quality, from where it is.
+            if (player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED && player.currentMediaItem?.let { Downloads.file(it.mediaId) } == null) { player.stop(); player.prepare() }
+        }
+        restore(player)
+        player.repeatMode = prefs.getInt("repeat", Player.REPEAT_MODE_OFF)
+        SleepTimer.changed = { followTimer(player) }
+        player.addListener(object : Player.Listener {
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) save(player)
+            }
+            override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                save(player)
+                follow(item?.toSong(), player.isPlaying, again = reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
+                Widgets.show(this@PlaybackService, item?.toSong(), player.playWhenReady)
+                keepGoing(player)
+                // Songs already heard are kept for the previous button only, so not many are needed.
+                screen.post { if (player.currentMediaItemIndex > 30 && player.repeatMode != Player.REPEAT_MODE_ALL) player.removeMediaItems(0, player.currentMediaItemIndex - 30) }
+            }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state != Player.STATE_ENDED) return
+                if (SleepTimer.atSongEnd) { player.pause(); SleepTimer.off() } else keepGoing(player)
+            }
+            override fun onPlayWhenReadyChanged(on: Boolean, reason: Int) { if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) SleepTimer.off() }
+            override fun onRepeatModeChanged(mode: Int) {
+                prefs.edit().putInt("repeat", mode).apply()
+                if (mode == Player.REPEAT_MODE_ALL) forgetOlder(player) else keepGoing(player)
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                follow(player.currentMediaItem?.toSong(), isPlaying)
+                Widgets.show(this@PlaybackService, player.currentMediaItem?.toSong(), isPlaying)
+                if (isPlaying) {
+                    failed = 0
+                    if (SleepTimer.end > 0) { if (SleepTimer.left == 0L && !fading) SleepTimer.off() else followTimer(player) } // the phone may have slept while paused
+                    keepGoing(player)
+                }
+            }
+            override fun onPlayerError(error: PlaybackException) {
+                if (error.isOnlyWhole()) return player.prepare()
+                if (error.isUnavailable() && player.hasNextMediaItem() && failed++ < minOf(player.mediaItemCount, 5)) { // a repeated list must not go round forever
+                    player.seekToNextMediaItem()
+                    player.prepare()
+                }
+            }
+        })
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(object : MediaSession.Callback {
+            // Items arrive from the screen without their address, so it is put back here.
+            override fun onAddMediaItems(session: MediaSession, controller: MediaSession.ControllerInfo, items: List<MediaItem>): ListenableFuture<List<MediaItem>> =
+                Futures.immediateFuture(items.map { it.toSong().toItem() })
+        }).build()
+    }
+
+    private var failed = 0 // songs in a row that could not be played
+
+    /** Only the list the person started is repeated, not what was played before it. */
+    private fun forgetOlder(player: Player) {
+        val first = prefs.getString("list start", null) ?: return
+        val at = (player.currentMediaItemIndex downTo 0).firstOrNull { it < player.mediaItemCount && player.getMediaItemAt(it).mediaId == first } ?: return
+        if (at > 0) player.removeMediaItems(0, at)
+    }
+
+    // The sleep timer
+
+    private var fading = false
+    private var fade = Runnable {}
+
+    private fun followTimer(player: ExoPlayer) {
+        screen.removeCallbacks(fade)
+        if (fading) { fading = false; player.volume = 1f }
+        player.pauseAtEndOfMediaItems = SleepTimer.atSongEnd
+        if (SleepTimer.end == 0L) return
+        fade = Runnable {
+            if (!player.isPlaying) return@Runnable if (fading) { fading = false; player.volume = 1f; SleepTimer.off() } else if (SleepTimer.left == 0L) SleepTimer.off() else Unit
+            if (SleepTimer.left > 0) return@Runnable Unit.also { screen.postDelayed(fade, SleepTimer.left) }
+            fading = true
+            player.volume = (player.volume - 0.05f).coerceAtLeast(0f)
+            if (player.volume > 0) screen.postDelayed(fade, 250) // about five seconds of fading
+            else { player.pause(); SleepTimer.off() }
+        }
+        screen.postDelayed(fade, SleepTimer.left)
+    }
+
+    // Similar songs, when the playlist is about to run out
+
+    private val finder = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val screen = android.os.Handler(android.os.Looper.getMainLooper())
+    private val waiting = ArrayDeque<Song>() // found, but not in the playlist yet
+    private val suggested = HashSet<String>()
+    private var finding = false
+
+    private fun keepGoing(player: Player) {
+        val song = player.currentMediaItem?.toSong() ?: return
+        if (finding || !player.playWhenReady || player.repeatMode != Player.REPEAT_MODE_OFF || player.mediaItemCount - player.currentMediaItemIndex > 2 || !prefs.getBoolean("similar", true)) return
+        // A song the person picked starts a new direction.
+        if (song.id !in suggested) waiting.clear()
+        if (waiting.isNotEmpty()) return addSimilar(player)
+        finding = true
+        finder.execute {
+            val found = runCatching { YouTube.similar(song.id) }.onFailure { android.util.Log.w("MusicPlayer", "No similar songs", it) }.getOrDefault(emptyList())
+            screen.post {
+                finding = false
+                Store.moodOf(song.id)?.let { mood -> for (one in found) Store.moods.putIfAbsent(one.id, mood) }
+                waiting.addAll(Taste.now().rank(found))
+                suggested += song.id
+                if (found.isNotEmpty() && player.currentMediaItem?.mediaId == song.id) addSimilar(player)
+            }
+        }
+    }
+
+    private fun addSimilar(player: Player) {
+        val songs = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toSong() } + Store.recent
+        val ids = songs.map { it.id }.toMutableSet()
+        val titles = songs.map { Films.withoutNotes(it.title) }.toMutableSet()
+        val next = mutableListOf<Song>()
+        while (next.size < 5 && waiting.isNotEmpty()) waiting.removeFirst().let { if (ids.add(it.id) && titles.add(Films.withoutNotes(it.title))) next += it }
+        if (next.isEmpty()) return
+        suggested += next.map { it.id }
+        val ended = player.playbackState == Player.STATE_ENDED
+        player.addMediaItems(next.map { it.toItem() })
+        if (ended) { player.seekToNextMediaItem(); player.prepare() }
+    }
+
+    private fun save(player: Player) {
+        val songs = JSONArray()
+        for (i in 0 until player.mediaItemCount) songs.put(player.getMediaItemAt(i).toSong().toJson())
+        prefs.edit().putString("songs", songs.toString()).putInt("current", player.currentMediaItemIndex).apply()
+    }
+
+    // What was heard. A song counts as played after half a minute, or half of a short song.
+
+    private var following: Song? = null
+    private var listened = 0L
+    private var since = 0L // when the current stretch of listening began, or 0 while paused
+    private var counted = false
+    private var started = 0L // when this listen began, by the clock
+    private val count = Runnable { following?.let { counted = true; Store.count(it, skipped = false); note(it); Widgets.draw(this) } }
+
+    /** Writes the time listened so far in the diary. */
+    private fun note(song: Song) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        Store.listened(song, started, ((listened + if (since > 0) now - since else 0) / 1000).toInt(), Beat.feel())
+    }
+
+    private fun follow(song: Song?, playing: Boolean, again: Boolean = false) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        screen.removeCallbacks(count)
+        if (since > 0) listened += now - since
+        since = 0
+        following?.let { if (counted) note(it) }
+        if (again || song?.id != following?.id) {
+            started = System.currentTimeMillis()
+            Beat.newSong()
+            following?.let { if (!counted && listened in 1000..20_000 && song != null) Store.count(it, skipped = true) }
+            following = song
+            listened = 0
+            counted = false
+            if (song != null && playing) Store.played(song)
+        } else if (playing && song != null && Store.recent.firstOrNull()?.id != song.id) Store.played(song)
+        since = if (playing) now else 0
+        val enough = if (song == null) 0 else minOf(30_000L, song.seconds * 500)
+        if (playing && !counted && song != null) screen.postDelayed(count, (enough - listened).coerceAtLeast(0))
+    }
+
+    private fun restore(player: Player) {
+        val items = readSongs(prefs.getString("songs", null)).map { it.toItem() }
+        if (items.isNotEmpty()) player.setMediaItems(items, prefs.getInt("current", 0).coerceIn(items.indices), 0)
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
+
+    override fun onDestroy() {
+        SleepTimer.changed = null
+        Quality.changed = null
+        SleepTimer.off()
+        finder.shutdownNow()
+        screen.removeCallbacksAndMessages(null)
+        Widgets.show(this, session.player.currentMediaItem?.toSong(), false)
+        session.player.release()
+        session.release()
+        super.onDestroy()
+    }
+}
+
+private fun Throwable.isOnlyWhole() = generateSequence(this) { it.cause }.any { it is OnlyWhole }
+private fun Throwable.isUnavailable() = generateSequence(this) { it.cause }.any { it is SongUnavailable }

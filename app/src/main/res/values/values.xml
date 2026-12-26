@@ -1,0 +1,103 @@
+<resources>
+    <color name="bg">#FFFFFF</color>
+    <color name="panel">#EFF5F5</color>
+    <color name="line">#DCE6E6</color>
+    <color name="text">#1A2530</color>
+    <color name="dim">#5C6974</color>
+    <color name="accent">#0B7F74</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="brand">#0B7F74</color>
+    <color name="splash">#0B7F74</color>
+    <color name="tint">#CDE8E4</color>
+    <color name="full_bg">#EAF3F2</color>
+    <color name="full_text">#1A2530</color>
+    <color name="full_dim">#45525C</color>
+    <color name="full_track">#4D1A2530</color>
+    <color name="full_pill">#261A2530</color>
+    <color name="full_button">#0B7F74</color>
+    <color name="full_on_button">#FFFFFF</color>
+    <color name="full_top">#CCFFFFFF</color>
+    <color name="full_bottom">#EBFFFFFF</color>
+    <style name="App" parent="Base" />
+    <style name="Base" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorOnPrimary">@color/on_accent</item>
+        <item name="colorSecondaryContainer">@color/tint</item>
+        <item name="colorOnSecondaryContainer">@color/text</item>
+        <item name="colorSurface">@color/bg</item>
+        <item name="colorSurfaceContainer">@color/panel</item>
+        <item name="colorSurfaceContainerLow">@color/bg</item>
+        <item name="colorSurfaceContainerHigh">@color/panel</item>
+        <item name="colorSurfaceContainerHighest">@color/line</item>
+        <item name="colorControlActivated">@color/accent</item>
+        <item name="colorSecondary">@color/accent</item>
+        <item name="colorOnSurface">@color/text</item>
+        <item name="colorOnSurfaceVariant">@color/dim</item>
+        <item name="colorOutlineVariant">@color/line</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/dim</item>
+    </style>
+    <style name="Icon">
+        <item name="android:background">?android:selectableItemBackgroundBorderless</item>
+        <item name="android:tint">@color/text</item>
+    </style>
+    <style name="Heading">
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">24sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="IconLight" parent="Icon">
+        <item name="android:tint">@color/full_text</item>
+    </style>
+    <color name="accent_blue">#1565C0</color>
+    <color name="on_accent_blue">#FFFFFF</color>
+    <color name="tint_blue">#D3E4F8</color>
+    <color name="accent_purple">#6A45C9</color>
+    <color name="on_accent_purple">#FFFFFF</color>
+    <color name="tint_purple">#E6DEF8</color>
+    <color name="accent_pink">#B8256B</color>
+    <color name="on_accent_pink">#FFFFFF</color>
+    <color name="tint_pink">#F8DAE8</color>
+    <color name="accent_orange">#A84900</color>
+    <color name="on_accent_orange">#FFFFFF</color>
+    <color name="tint_orange">#FBE3CF</color>
+    <color name="accent_red">#C0352B</color>
+    <color name="on_accent_red">#FFFFFF</color>
+    <color name="tint_red">#F8DAD7</color>
+    <style name="Accent.Blue" parent="">
+        <item name="colorPrimary">@color/accent_blue</item>
+        <item name="colorOnPrimary">@color/on_accent_blue</item>
+        <item name="colorControlActivated">@color/accent_blue</item>
+        <item name="colorSecondary">@color/accent_blue</item>
+        <item name="colorSecondaryContainer">@color/tint_blue</item>
+    </style>
+    <style name="Accent.Purple" parent="">
+        <item name="colorPrimary">@color/accent_purple</item>
+        <item name="colorOnPrimary">@color/on_accent_purple</item>
+        <item name="colorControlActivated">@color/accent_purple</item>
+        <item name="colorSecondary">@color/accent_purple</item>
+        <item name="colorSecondaryContainer">@color/tint_purple</item>
+    </style>
+    <style name="Accent.Pink" parent="">
+        <item name="colorPrimary">@color/accent_pink</item>
+        <item name="colorOnPrimary">@color/on_accent_pink</item>
+        <item name="colorControlActivated">@color/accent_pink</item>
+        <item name="colorSecondary">@color/accent_pink</item>
+        <item name="colorSecondaryContainer">@color/tint_pink</item>
+    </style>
+    <style name="Accent.Orange" parent="">
+        <item name="colorPrimary">@color/accent_orange</item>
+        <item name="colorOnPrimary">@color/on_accent_orange</item>
+        <item name="colorControlActivated">@color/accent_orange</item>
+        <item name="colorSecondary">@color/accent_orange</item>
+        <item name="colorSecondaryContainer">@color/tint_orange</item>
+    </style>
+    <style name="Accent.Red" parent="">
+        <item name="colorPrimary">@color/accent_red</item>
+        <item name="colorOnPrimary">@color/on_accent_red</item>
+        <item name="colorControlActivated">@color/accent_red</item>
+        <item name="colorSecondary">@color/accent_red</item>
+        <item name="colorSecondaryContainer">@color/tint_red</item>
+    </style>
+</resources>

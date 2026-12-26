@@ -1,0 +1,1773 @@
+package local.musicplayer
+
+import android.animation.ValueAnimator
+import android.content.ComponentName
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.RenderEffect
+import android.graphics.Rect
+import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.TransitionDrawable
+import android.os.Build
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.transition.TransitionManager
+import android.util.LruCache
+import android.view.KeyEvent
+import android.view.PixelCopy
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
+import android.view.animation.PathInterpolator
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.BaseAdapter
+import android.widget.EditText
+import android.widget.HorizontalScrollView
+import android.widget.ImageButton
+import android.widget.ImageView
+import androidx.core.animation.doOnEnd
+import kotlin.math.abs
+import android.view.MotionEvent
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import androidx.media3.common.PlaybackException
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.chip.Chip
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.transition.platform.MaterialFadeThrough
+import com.google.common.util.concurrent.ListenableFuture
+import okhttp3.Request
+import java.util.concurrent.Executors
+
+class MainActivity : AppCompatActivity() {
+    enum class Page { HOME, SEARCH, PLAYLIST }
+
+    private val lookups = Executors.newFixedThreadPool(4)
+    private val pictures = Executors.newFixedThreadPool(4)
+    private val covers = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8 / 1024).toInt()) { override fun sizeOf(url: String, picture: Bitmap) = picture.byteCount / 1024 }
+    private val prefs by lazy { getSharedPreferences("playlist", MODE_PRIVATE) }
+    private var connecting: ListenableFuture<MediaController>? = null
+    private var player: MediaController? = null
+
+    private var page = Page.HOME
+    val isHome get() = page == Page.HOME
+    val isLibrary get() = page == Page.PLAYLIST
+    private var playerOpen = false
+    private var settingsOpen = false
+    private var seeking = false
+    private var lastTick = 0
+    private lateinit var setup: SetupPage
+    private val names by lazy { Names(this) }
+    private lateinit var library: LibraryPage
+    private var albums = listOf<Album>() // every film with the searched name
+    private var album: Album? = null // the picked one, shown above the other results
+    private var others = listOf<Song>()
+    private var results = listOf<Song>() // the album's songs, then the others
+    private var more: More? = null
+    private var loadingMore = false
+    private var moreFailed = false
+    private var suggestions = listOf<String>()
+    private var suggesting = false
+    private var note = "Find any song, artist or film."
+    private var lastSearch = ""
+    private var searchNumber = 0
+    private var suggestNumber = 0
+    private var shelves = HashMap<String, Shelf>() // home rows already loaded, by search words
+    private var rowsShown = FIRST_ROWS // more home rows are added while scrolling down
+    private var shelvesFailed = false
+    private var taste = Taste.now()
+
+    private var lyricsOn = false
+    private var lyricsFor: String? = null // the song whose lyrics are on screen
+    private var lines = listOf<Line>()
+    private var lineNow = -1
+    private var lyricsTouched = 0L
+    private var shownOn: Boolean? = null
+    private var drawnLists: List<Any?>? = null
+    private var shownCover: String? = null
+
+    private val tabs by lazy { findViewById<BottomNavigationView>(R.id.tabs) }
+    private val rail by lazy { findViewById<com.google.android.material.navigationrail.NavigationRailView>(R.id.rail) }
+    private var sideBars = 0
+    private var typing = false
+
+    /** Arranges the screen for its size: phones, foldables, tablets, and phones on their side. */
+    private fun fit() {
+        val root = findViewById<View>(R.id.root)
+        val width = root.width - sideBars
+        val height = root.height
+        if (width <= 0 || height <= 0) return
+        val wide = width >= dp(600)
+        rail.visibility = if (wide) View.VISIBLE else View.GONE
+        tabs.visibility = if (wide || typing) View.GONE else View.VISIBLE
+
+        fun side(space: Int, widest: Int) = ((space - dp(widest)) / 2).coerceAtLeast(0)
+        fun View.sides(margin: Int) {
+            val place = layoutParams as ViewGroup.MarginLayoutParams
+            if (place.leftMargin != margin || place.rightMargin != margin) { place.leftMargin = margin; place.rightMargin = margin; layoutParams = place }
+        }
+        val area = if (wide) width - dp(80) else width // long lines are hard to read, so lists keep to the middle
+        for (id in listOf(R.id.searchPage, R.id.playlistPage, R.id.collection)) findViewById<View>(id).sides(side(area, 840))
+        findViewById<View>(R.id.mini).sides(maxOf(dp(8), side(area, 720)))
+        for (id in listOf(R.id.settingsBody, R.id.setupScroll, R.id.moodBody)) findViewById<View>(id).sides(side(width, 640))
+
+        // The cover stands beside the buttons when there is more room at the sides than above.
+        val beside = width > height && (wide || height < dp(480))
+        val body = findViewById<LinearLayout>(R.id.fullBody)
+        val picture = findViewById<View>(R.id.fullPicture)
+        val words = findViewById<View>(R.id.fullWords)
+        val all = ViewGroup.LayoutParams.MATCH_PARENT
+        body.orientation = if (beside) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        picture.layoutParams = if (beside) LinearLayout.LayoutParams(0, all, 1f) else LinearLayout.LayoutParams(all, 0, 1f)
+        words.layoutParams = if (beside) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(40) } else LinearLayout.LayoutParams(all, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val edge = sideBars / 2 + maxOf(dp(28), side(width, if (beside) 1100 else 560))
+        findViewById<View>(R.id.fullInner).updatePadding(left = edge, right = edge)
+    }
+    private val query by lazy { findViewById<EditText>(R.id.query) }
+    private val seek by lazy { findViewById<WaveSeek>(R.id.seek) }
+    private val full by lazy { findViewById<SwipeLayout>(R.id.full) }
+
+    override fun onCreate(state: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(state)
+        Accent.entries.getOrNull(prefs.getInt("accent", 0))?.takeIf { it.style != 0 }?.let { theme.applyStyle(it.style, true) }
+        setContentView(R.layout.main)
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
+            findViewById<View>(R.id.content).setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
+            for (id in listOf(R.id.settings, R.id.mood)) findViewById<View>(id).setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            findViewById<View>(R.id.setup).setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
+            findViewById<View>(R.id.fullInner).updatePadding(top = bars.top, bottom = bars.bottom + dp(16))
+            sideBars = bars.left + bars.right
+            typing = insets.isVisible(WindowInsetsCompat.Type.ime())
+            fit()
+            WindowInsetsCompat.CONSUMED
+        }
+        // Also called when a foldable opens, a tablet turns, or the app shares the screen with another.
+        findViewById<View>(R.id.root).addOnLayoutChangeListener { view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) view.post { fit(); if (page == Page.HOME && oldRight > 0) drawHome() }
+        }
+        onBackPressedDispatcher.addCallback(this, back)
+        for (id in listOf(R.id.miniArt, R.id.fullArt)) findViewById<View>(id).clipToOutline = true
+
+        tabs.setOnItemSelectedListener { item ->
+            val next = when (item.itemId) { R.id.tabHome -> Page.HOME; R.id.tabSearch -> Page.SEARCH; else -> Page.PLAYLIST }
+            rail.menu.findItem(item.itemId).isChecked = true
+            if (next != page) { LibraryPage.category = null; beforeQueue = null; if (started) Haptics.play(Haptics.Kind.TABS); open(next) }
+            if (next == Page.SEARCH && results.isEmpty() && !returning) typeSearch()
+            true
+        }
+        tabs.setOnItemReselectedListener { if (page == Page.SEARCH) typeSearch() else library.open(null) }
+        rail.setOnItemSelectedListener { item -> if (tabs.selectedItemId != item.itemId) tabs.selectedItemId = item.itemId; true }
+        rail.setOnItemReselectedListener { if (page == Page.SEARCH) typeSearch() else library.open(null) }
+        library = LibraryPage(this)
+        click(R.id.openSettings) { openSettings(true) }
+        click(R.id.listen) { listen() }
+        click(R.id.openQueue) { openQueue() }
+        Downloads.changed = { draw() }
+        Downloads.problem = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+        click(R.id.mini) { openPlayer(true) }
+        for (id in listOf(R.id.miniLike, R.id.fullLike)) click(id) {
+            val song = player?.currentMediaItem?.toSong() ?: return@click
+            Store.like(song, !Store.isLiked(song))
+            draw()
+            findViewById<View>(id).apply { scaleX = 0.7f; scaleY = 0.7f; animate().scaleX(1f).scaleY(1f).setDuration(350).setInterpolator(OvershootInterpolator(4f)) }
+        }
+        click(R.id.close) { openPlayer(false) }
+        val words = findViewById<View>(R.id.miniArt).parent as ViewGroup
+        swipeSongs(findViewById(R.id.mini), listOf(words.getChildAt(0), words.getChildAt(1)))
+        swipeSongs(findViewById(R.id.fullArt), listOf(findViewById(R.id.fullArt)))
+        click(R.id.fullMore) { player?.currentMediaItem?.let { showOptions(it.toSong(), inPlayer = true) } }
+        click(R.id.prev) { player?.run { seekToPreviousMediaItem(); begin() } }
+        for (id in listOf(R.id.next, R.id.miniNext)) click(id) { player?.run { seekToNextMediaItem(); begin() } }
+        for (id in listOf(R.id.play, R.id.miniPlay)) click(id) {
+            player?.run { if (isOn()) pause() else { if (playbackState == Player.STATE_ENDED) seekToDefaultPosition(); begin() } }
+        }
+        click(R.id.shuffle) { shuffle(!shuffled); draw() }
+        click(R.id.repeat) {
+            player?.run {
+                repeatMode = when (repeatMode) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }
+                say(when (repeatMode) { Player.REPEAT_MODE_ALL -> "Repeating all songs in the list"; Player.REPEAT_MODE_ONE -> "Repeating this song"; else -> "Repeat is off" })
+                draw()
+            }
+        }
+        click(R.id.timer) { chooseTimer() }
+        lyricsOn = prefs.getBoolean("lyrics", false)
+        setUpSwipes()
+        findViewById<View>(R.id.lyrics).setOnTouchListener { _, _ -> lyricsTouched = System.currentTimeMillis(); false }
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                if (fromUser) { text(R.id.at, clock(value.toLong())); if (value / 10 != lastTick) { lastTick = value / 10; Haptics.play(Haptics.Kind.SEEK) } }
+            }
+            override fun onStartTrackingTouch(bar: SeekBar) { seeking = true }
+            override fun onStopTrackingTouch(bar: SeekBar) { seeking = false; player?.seekTo(bar.progress * 1000L) }
+        })
+
+        query.setOnEditorActionListener { _, action, event ->
+            if (action == EditorInfo.IME_ACTION_SEARCH || event?.action == KeyEvent.ACTION_DOWN) search(query.text.toString())
+            true
+        }
+        query.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                query.removeCallbacks(askSuggestions)
+                if (query.hasFocus()) query.postDelayed(askSuggestions, 150)
+            }
+        })
+        findViewById<ListView>(R.id.suggestions).apply {
+            adapter = suggestionAdapter
+            setOnItemClickListener { _, _, index, _ -> search(suggestions[index]) }
+        }
+        findViewById<ListView>(R.id.results).apply {
+            addHeaderView(layoutInflater.inflate(R.layout.album, this, false), null, true) // selectable, or the list would open below it
+            addFooterView(layoutInflater.inflate(R.layout.more, this, false), null, false)
+            adapter = resultAdapter
+            setOnItemClickListener { _, _, index, _ -> results.getOrNull(index - headerViewsCount)?.let { Haptics.play(Haptics.Kind.TAP); playNow(it) } }
+            setOnScrollListener(object : android.widget.AbsListView.OnScrollListener {
+                override fun onScrollStateChanged(list: android.widget.AbsListView, state: Int) {}
+                override fun onScroll(list: android.widget.AbsListView, first: Int, visible: Int, total: Int) {
+                    if (visible > 0 && first + visible >= total - 5) loadMore()
+                }
+            })
+        }
+        findViewById<FrostedView>(R.id.frost).behind = findViewById(R.id.pages)
+        click(R.id.moreFailed) { moreFailed = false; loadMore() }
+        click(R.id.albumDownload) { album?.let { download(it.songs) } }
+        click(R.id.albumPlay) { album?.let { playAll(it.songs) } }
+        findViewById<View>(R.id.albumArt).clipToOutline = true
+        (findViewById<View>(R.id.home).parent as View).setOnScrollChangeListener { _, _, _, _, _ -> addHomeRows() }
+        if (!started) showSplash()
+        started = true
+        YouTube.songsPausedUntil = shelfStore.getLong("paused until", 0)
+        setUpSettings()
+        setUpReload()
+        setup = SetupPage(this, names) {
+            shelves.remove(FOR_YOU)
+            shelfStore.edit().remove(FOR_YOU).apply()
+            rowsShown = FIRST_ROWS
+            openSettings(false)
+            show(Page.HOME)
+            drawHome()
+            if (!prefs.getBoolean("notices asked", false)) { prefs.edit().putBoolean("notices asked", true).apply(); askForNotices() }
+        }
+        if (!Store.isSetUp && !setup.isOpen) setup.open()
+        else if (!prefs.getBoolean("notices asked", false)) { prefs.edit().putBoolean("notices asked", true).apply(); askForNotices() }
+        val old = kept
+        kept = null
+        if (old == null) open(Page.HOME) else {
+            albums = old.albums
+            album = old.album
+            others = old.others
+            results = old.results
+            more = old.more
+            rowsShown = old.rowsShown
+            lastSearch = old.lastSearch
+            note = old.note
+            shelves = old.shelves
+            open(old.page)
+            show(old.page)
+            if (old.settings) openSettings(true, animate = false)
+            old.picture?.let { picture ->
+                RevealView(this, picture, old.x, old.y).let {
+                    findViewById<ViewGroup>(R.id.root).addView(it, ViewGroup.LayoutParams(-1, -1))
+                    it.post { it.start() }
+                }
+            }
+        }
+        drawLyrics(false)
+        if (state == null) follow(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
+        connecting = future
+        future.addListener({
+            if (connecting === future) player = runCatching { future.get() }.getOrNull()?.also { it.addListener(listener) }
+            draw()
+            tick()
+        }, mainExecutor)
+        if (page == Page.HOME) drawHome()
+        Downloads.resume(this)
+    }
+
+    override fun onStop() {
+        shelfStore.edit().putLong("paused until", YouTube.songsPausedUntil).apply()
+        seek.removeCallbacks(ticker)
+        seek.removeCallbacks(beat)
+        Beat.watched = false
+        connecting?.let { MediaController.releaseFuture(it) }
+        connecting = null
+        player = null
+        super.onStop()
+    }
+
+    override fun onSaveInstanceState(state: Bundle) {
+        super.onSaveInstanceState(state)
+        if (isChangingConfigurations) kept = Kept(page, albums, album, others, results, more, rowsShown, lastSearch, note, shelves, settingsOpen, picture, revealX, revealY)
+    }
+
+    override fun onDestroy() {
+        if (!isChangingConfigurations) Downloads.changed = {}
+        lookups.shutdownNow()
+        pictures.shutdownNow()
+        super.onDestroy()
+    }
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = draw()
+        override fun onPlayerError(error: PlaybackException) {
+            val reason = generateSequence<Throwable>(error) { it.cause }.last().message ?: error.errorCodeName
+            Toast.makeText(this@MainActivity, "Could not play this song: $reason", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // The loading screen, shown once when the app starts
+
+    private fun showSplash() {
+        val splash = findViewById<View>(R.id.splash)
+        val logo = findViewById<LogoView>(R.id.splashLogo)
+        val name = findViewById<View>(R.id.splashName)
+        if (!ValueAnimator.areAnimatorsEnabled()) return
+        splash.visibility = View.VISIBLE
+        WindowCompat.getInsetsController(window, splash).run { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }
+        // The phone shows the still logo first. Continue from there: dance, then settle back into the logo.
+        findViewById<View>(R.id.splashGlow).animate().alpha(1f).setDuration(500)
+        name.animate().alpha(1f).translationY(dp(92).toFloat()).setStartDelay(150).setDuration(500).setInterpolator(EASE)
+        ValueAnimator.ofFloat(0f, 1.7f).setDuration(1700).apply {
+            interpolator = null
+            addUpdateListener {
+                val now = it.animatedValue as Float
+                logo.seconds = now
+                logo.energy = minOf(1f, now / 0.3f, (1.7f - now) / 0.4f).coerceAtLeast(0f)
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (isDestroyed) return
+                    name.animate().alpha(0f).setStartDelay(0).setDuration(200)
+                    logo.animate().scaleX(5f).scaleY(5f).alpha(0f).setDuration(450).setInterpolator(EASE_OUT)
+                    splash.animate().alpha(0f).setStartDelay(150).setDuration(300).withEndAction { splash.visibility = View.GONE }
+                    WindowCompat.getInsetsController(window, splash).run { isAppearanceLightStatusBars = !isNight; isAppearanceLightNavigationBars = !isNight }
+                }
+            })
+        }.start()
+    }
+
+    private val isNight get() = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    // Playing
+
+    private fun Player.begin() { prepare(); play() }
+    private fun Player.isOn() = playWhenReady && playbackState != Player.STATE_IDLE && playbackState != Player.STATE_ENDED
+
+    private fun Player.upcoming() = (currentMediaItemIndex + 1 until mediaItemCount).map { getMediaItemAt(it).toSong() }
+    fun queue() = player?.upcoming().orEmpty()
+
+    private fun playNow(song: Song) = playAll(listOf(song))
+
+    /** Plays these songs from [start] on, or from any song when shuffling and no start is given. What was coming next is replaced, except songs the person queued. */
+    fun playAll(songs: List<Song>, start: Int = -1) {
+        if (songs.isEmpty()) return
+        if (!shuffled) return playInOrder(songs, start.coerceAtLeast(0))
+        val first = if (start < 0) songs.indices.random() else start
+        val rest = songs.drop(first + 1) + songs.take(first)
+        keepOrder(rest)
+        playInOrder(listOf(songs[first]) + rest.shuffled(), 0)
+    }
+
+    // Shuffle mixes what comes next, so the queue always shows the true order. The old order is kept for when it is turned off.
+
+    private val shuffled get() = prefs.getBoolean("shuffle", false)
+    private fun keepOrder(songs: List<Song>) = prefs.edit().putString("order", songs.joinToString(" ") { it.id }).apply()
+
+    private fun shuffle(on: Boolean) {
+        prefs.edit().putBoolean("shuffle", on).apply()
+        say(if (on) "Shuffle is on" else "Shuffle is off")
+        player?.run {
+            val (queued, rest) = upcoming().partition { it.queued }
+            if (rest.size < 2) return@run
+            val next = if (on) { keepOrder(rest); rest.shuffled() } else {
+                val order = prefs.getString("order", "")!!.split(" ").withIndex().associate { it.value to it.index }
+                rest.sortedBy { order[it.id] ?: Int.MAX_VALUE }
+            }
+            removeMediaItems(currentMediaItemIndex + 1, mediaItemCount)
+            addMediaItems((queued + next).map { it.toItem() })
+        }
+    }
+
+    private fun chooseTimer() {
+        val times = listOf(15, 30, 45, 60, 90, 120)
+        fun name(minutes: Int) = if (minutes < 60) "$minutes minutes" else if (minutes % 60 == 0) "${minutes / 60} hour${if (minutes > 60) "s" else ""}" else "${minutes / 60} hour ${minutes % 60} minutes"
+        val choices = times.map { name(it) to { SleepTimer.stopIn(it) } } + ("At the end of this song" to { SleepTimer.stopAtSongEnd() }) + ("Another time…" to { typeTimer() })
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle(if (SleepTimer.isOn) SleepTimer.words() else "Stop the music after")
+            .setItems(choices.map { it.first }.toTypedArray()) { _, i -> Haptics.play(Haptics.Kind.TAP); choices[i].second(); timerSet() }
+            .apply { if (SleepTimer.isOn) setNeutralButton("Turn off timer") { _, _ -> SleepTimer.off(); timerSet() } }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun typeTimer() {
+        val field = EditText(this).apply { hint = "Minutes"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; filters = arrayOf(android.text.InputFilter.LengthFilter(3)) }
+        val box = android.widget.FrameLayout(this).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(field) }
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("Stop the music after").setView(box).setNegativeButton("Cancel", null)
+            .setPositiveButton("Start") { _, _ -> field.text.toString().toIntOrNull()?.takeIf { it > 0 }?.let { SleepTimer.stopIn(it); timerSet() } }.create()
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+        field.requestFocus()
+    }
+
+    private fun timerSet() { if (SleepTimer.isOn) say(SleepTimer.words()); draw() }
+
+    private fun playInOrder(songs: List<Song>, start: Int) {
+        prefs.edit().putString("list start", songs[0].id).apply()
+        player?.run {
+            val queued = upcoming().filter { it.queued && it.id != songs[start].id }
+            if (mediaItemCount > 0) removeMediaItems(currentMediaItemIndex + 1, mediaItemCount)
+            val at = mediaItemCount
+            val order = songs.take(start + 1).map { it.copy(queued = false) } + queued + songs.drop(start + 1).map { it.copy(queued = false) }
+            addMediaItems(order.map { it.toItem() })
+            seekToDefaultPosition(at + start)
+            if (repeatMode == Player.REPEAT_MODE_ALL && at > 0) removeMediaItems(0, at) // only this list is repeated
+            begin()
+        }
+    }
+
+    // The queue. Places count from the song after the current one.
+
+    fun playInQueue(place: Int) { player?.run { if (currentMediaItemIndex + 1 + place < mediaItemCount) { seekToDefaultPosition(currentMediaItemIndex + 1 + place); begin() } } }
+
+    /** The queue may have moved on while the song was dragged, so the song is found again. */
+    fun moveInQueue(song: Song, from: Int, to: Int) {
+        player?.run {
+            val first = currentMediaItemIndex + 1
+            val now = queue().map { it.id }
+            val place = if (now.getOrNull(from) == song.id) from else now.indexOf(song.id)
+            if (place >= 0) moveMediaItem(first + place, first + to.coerceAtMost(now.size - 1))
+        }
+    }
+
+    fun clearQueue() { player?.run { if (mediaItemCount > currentMediaItemIndex + 1) removeMediaItems(currentMediaItemIndex + 1, mediaItemCount) } }
+
+    /** Queued songs come before the rest of the album or list that is playing. */
+    private fun addToQueue(song: Song, first: Boolean) {
+        player?.run {
+            val item = song.copy(queued = true).toItem()
+            if (mediaItemCount == 0) { addMediaItem(item); return@run say("Added to the queue") }
+            queue().indexOfFirst { it.id == song.id }.let { if (it >= 0) removeMediaItem(currentMediaItemIndex + 1 + it) }
+            val place = if (first) 0 else queue().takeWhile { it.queued }.size
+            addMediaItem(currentMediaItemIndex + 1 + place, item)
+            say(if (first) "Playing next" else "Added to the queue")
+        }
+    }
+
+    fun download(songs: List<Song>) {
+        val fresh = songs.filter { !Downloads.has(it) && !Downloads.isWaiting(it) }
+        if (fresh.isEmpty()) return say("Already downloaded")
+        askForNotices()
+        Downloads.add(this, fresh)
+        say(if (fresh.size == 1) "Downloading. See Library, Downloads." else "Downloading ${fresh.size} songs. See Library, Downloads.")
+    }
+
+    // The three-dot menu
+
+    /** [inQueue] is the song's place when the menu is opened from the queue, and [inPlaylist] the playlist it is opened from. */
+    fun showOptions(song: Song, inQueue: Int? = null, inPlaylist: String? = null, inPlayer: Boolean = false) {
+        val sheet = BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.sheet, null)
+        view.findViewById<TextView>(R.id.name).text = song.title
+        view.findViewById<TextView>(R.id.by).text = "${song.channel}  ${clock(song.seconds)}"
+        view.findViewById<View>(R.id.more).visibility = View.GONE
+        view.findViewById<ImageView>(R.id.art).let { it.clipToOutline = true; showCover(it, song, 160) }
+        val options = view.findViewById<LinearLayout>(R.id.options)
+        fun option(icon: Int, words: String, run: () -> Unit) = options.addView(
+            (layoutInflater.inflate(R.layout.option, options, false) as TextView).apply {
+                text = words
+                setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+                setOnClickListener { sheet.dismiss(); run() }
+            }
+        )
+        if (inPlayer) {
+            option(R.drawable.ic_quality, "Sound quality: ${Quality.NAMES[Quality.chosen].substringBefore(',')}") { chooseQuality() }
+            option(R.drawable.ic_lyrics, if (lyricsOn) "Hide lyrics" else "Show lyrics") { setLyrics(!lyricsOn) }
+        }
+        val isLiked = Store.isLiked(song)
+        if (song.id != player?.currentMediaItem?.mediaId) {
+            option(R.drawable.ic_play, "Play now") { if (inQueue == null) playNow(song) else playInQueue(inQueue) }
+            option(R.drawable.ic_queue_next, "Play next") { addToQueue(song, first = true) }
+            if (inQueue == null || !song.queued) option(R.drawable.ic_queue, "Add to queue") { addToQueue(song, first = false) }
+        }
+        option(R.drawable.ic_add, "Add to playlist") { library.addTo(song) }
+        option(R.drawable.ic_heart, if (isLiked) "Remove from liked songs" else "Like") {
+            Store.like(song, !isLiked)
+            say(if (isLiked) "Removed from liked songs" else "Added to liked songs")
+            if (page == Page.HOME) drawHome() else draw()
+        }
+        if (Downloads.has(song)) option(R.drawable.ic_remove, "Remove download") { Downloads.remove(song) }
+        else if (Downloads.isWaiting(song)) option(R.drawable.ic_remove, "Stop downloading") { Downloads.remove(song) }
+        else option(R.drawable.ic_download, "Download") { download(listOf(song)) }
+        if (song.channel.isNotEmpty()) option(R.drawable.ic_person, "More from ${song.channel}") {
+            if (playerOpen) openPlayer(false)
+            show(Page.SEARCH)
+            search(song.channel)
+        }
+        option(R.drawable.ic_share, "Share") {
+            val link = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${song.title}\nhttps://music.youtube.com/watch?v=${song.id}")
+            startActivity(Intent.createChooser(link, null))
+        }
+        if (inQueue != null) option(R.drawable.ic_remove, "Remove from queue") {
+            // The queue may have moved on while the menu was open.
+            player?.run { queue().indexOfFirst { it.id == song.id }.let { if (it >= 0) removeMediaItem(currentMediaItemIndex + 1 + it) } }
+        }
+        if (inPlaylist != null) option(R.drawable.ic_remove, "Remove from this playlist") {
+            Store.playlists.firstOrNull { it.id == inPlaylist }?.let { list -> Store.setSongs(list.id, list.songs.filter { it.id != song.id }) }
+            draw()
+        }
+        sheet.setContentView(view)
+        blurBehind(true)
+        sheet.setOnDismissListener { blurBehind(false) }
+        sheet.show()
+    }
+
+    private fun chooseQuality() {
+        val saved = player?.currentMediaItem?.let { Downloads.file(it.mediaId) } != null
+        val names = Quality.NAMES.mapIndexed { i, name -> if (i == 0 && Quality.chosen == 0 && !saved && Quality.now > 0) "$name, now ${Quality.now} kbps" else name }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("Sound quality").setSingleChoiceItems(names.toTypedArray(), Quality.chosen) { dialog, i ->
+            Haptics.play(Haptics.Kind.TAP)
+            Quality.chosen = i
+            dialog.dismiss()
+            if (saved) say("This song is downloaded, so it stays in the best quality")
+        }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun blurBehind(on: Boolean) {
+        if (Build.VERSION.SDK_INT < 31) return
+        val screen = findViewById<View>(R.id.root)
+        ValueAnimator.ofFloat(if (on) 0f else 1f, if (on) 1f else 0f).setDuration(250).apply {
+            addUpdateListener {
+                val radius = 40f * (it.animatedValue as Float)
+                screen.setRenderEffect(if (radius < 1f) null else RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
+            }
+        }.start()
+    }
+
+    fun say(words: String) = Toast.makeText(this, words, Toast.LENGTH_SHORT).show()
+
+    // Moving around
+
+    private fun show(next: Page) { tabs.selectedItemId = when (next) { Page.HOME -> R.id.tabHome; Page.SEARCH -> R.id.tabSearch; Page.PLAYLIST -> R.id.tabPlaylist } }
+
+    /** Called when a tab is chosen. To change page from code, use show, which also moves the tab. */
+    private fun open(next: Page) {
+        if (next != page) TransitionManager.beginDelayedTransition(findViewById(R.id.pages), MaterialFadeThrough())
+        page = next
+        findViewById<View>(R.id.searchPage).visibility = if (page == Page.SEARCH) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.playlistPage).visibility = if (page == Page.PLAYLIST) View.VISIBLE else View.GONE
+        if (page != Page.SEARCH) hideKeyboard()
+        if (page == Page.HOME) drawHome()
+        draw()
+        updateBack()
+    }
+
+    /** Sliding left on [area] goes to the next song and right to the previous one. [moving] follows the finger. */
+    @android.annotation.SuppressLint("ClickableViewAccessibility") // taps still reach the area's own click
+    private fun swipeSongs(area: View, moving: List<View>) {
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        var startX = 0f
+        var startY = 0f
+        var sliding = false
+        var busy = false
+        fun place(x: Float) = moving.forEach { it.translationX = x; it.alpha = (1 - abs(x) / area.width).coerceIn(0f, 1f) }
+        fun slide(from: Float, to: Float, time: Long, done: () -> Unit = {}) = ValueAnimator.ofFloat(from, to).setDuration(time).apply {
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { place(it.animatedValue as Float) }
+            doOnEnd { done() }
+        }.start()
+        fun canGo(next: Boolean) = player?.run { if (next) hasNextMediaItem() else hasPreviousMediaItem() } == true
+        area.setOnTouchListener { _, event ->
+            val x = event.rawX - startX
+            // With no song on that side, the cover only gives a little.
+            val shown = if (canGo(x < 0)) x else x / 5
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { startX = event.rawX; startY = event.rawY; sliding = false; !area.isClickable }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!sliding && !busy && abs(x) > slop && abs(x) > abs(event.rawY - startY)) {
+                        sliding = true
+                        area.parent.requestDisallowInterceptTouchEvent(true)
+                        area.isPressed = false
+                        area.cancelLongPress()
+                    }
+                    if (sliding) place(shown)
+                    sliding
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (!sliding) return@setOnTouchListener false
+                    sliding = false
+                    val fast = event.eventTime - event.downTime < 250 && abs(x) > dp(32)
+                    if (event.actionMasked == MotionEvent.ACTION_UP && canGo(x < 0) && (fast || abs(x) > area.width / 4)) {
+                        val away = if (x < 0) -area.width.toFloat() else area.width.toFloat()
+                        busy = true
+                        Haptics.play(Haptics.Kind.CHANGE)
+                        slide(shown, away, 140) {
+                            player?.run { if (x < 0) seekToNextMediaItem() else seekToPreviousMediaItem(); begin() }
+                            slide(-away, 0f, 220) { busy = false }
+                        }
+                    } else slide(shown, 0f, 200)
+                    true
+                }
+                else -> sliding
+            }
+        }
+    }
+
+    // The full player. It follows the finger, and blurs on its way to the mini player and between the cover and the lyrics.
+
+    private var playerPart = 1f // 0 is open, 1 is closed
+    private var playerMove: ValueAnimator? = null
+    private var lyricsPart = 0f // 0 is the cover, 1 the lyrics
+    private var lyricsMove: ValueAnimator? = null
+
+    private fun blur(view: View, radius: Float) {
+        if (Build.VERSION.SDK_INT >= 31) view.setRenderEffect(if (radius < 1f) null else RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
+    }
+
+    private fun glide(from: Float, to: Float, time: Long, ease: android.animation.TimeInterpolator, step: (Float) -> Unit, done: () -> Unit = {}): ValueAnimator {
+        var stopped = false
+        return ValueAnimator.ofFloat(from, to).setDuration(time).apply {
+            interpolator = ease
+            addUpdateListener { step(it.animatedValue as Float) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: android.animation.Animator) { stopped = true }
+                override fun onAnimationEnd(animation: android.animation.Animator) { if (!stopped) done() }
+            })
+            start()
+        }
+    }
+
+    private fun placePlayer(part: Float) {
+        playerPart = part
+        full.translationY = findViewById<View>(R.id.root).height * part
+        full.alpha = 1 - 0.3f * part
+        blur(full, 90 * part)
+    }
+
+    private fun openPlayer(open: Boolean) {
+        playerOpen = open
+        tick()
+        playerMove?.cancel()
+        if (open) {
+            if (full.visibility != View.VISIBLE) { placePlayer(1f); full.visibility = View.VISIBLE }
+            playerMove = glide(playerPart, 0f, 420, EASE, ::placePlayer)
+            drawLyrics(false)
+            if (gestures && !prefs.getBoolean("gestures told", false)) { prefs.edit().putBoolean("gestures told", true).apply(); say("Swipe up for lyrics, down to close") }
+        } else playerMove = glide(playerPart, 1f, 280, if (playerPart > 0) EASE else EASE_OUT, ::placePlayer) { full.visibility = View.GONE; blur(full, 0f) }
+        WindowCompat.getInsetsController(window, full).run { isAppearanceLightStatusBars = !isNight; isAppearanceLightNavigationBars = !isNight }
+        updateBack()
+    }
+
+    private enum class Swipe { LYRICS, COVER, CLOSE }
+    private var swipe = Swipe.CLOSE
+    private var lyricsWereTouched = 0L
+    private val gestures get() = prefs.getBoolean("gestures", true)
+
+    private fun setUpSwipes() {
+        full.pressed = { lyricsWereTouched = lyricsTouched }
+        full.starts = { up, x, y ->
+            val lyrics = findViewById<View>(R.id.lyrics)
+            fun View.holds(): Boolean { val at = IntArray(2).also(::getLocationOnScreen); return x >= at[0] && x < at[0] + width && y >= at[1] && y < at[1] + height }
+            // Lyrics that follow the song are left by swiping down. After the person scrolls them, that scrolls them back instead.
+            val leaves = !lyrics.holds() || lyrics.scrollY == 0 || lines.any { it.at != null } && System.currentTimeMillis() - lyricsWereTouched > 4000
+            val next = if (up) Swipe.LYRICS.takeIf { !lyricsOn } else if (!lyricsOn) Swipe.CLOSE else Swipe.COVER.takeIf { leaves }
+            (gestures && playerOpen && next != null && !seek.holds()).also {
+                if (!it) return@also
+                swipe = next!!
+                if (swipe == Swipe.CLOSE) playerMove?.cancel() else lyricsMove?.cancel()
+                if (swipe == Swipe.LYRICS) { lyricsOn = true; loadLyrics() }
+            }
+        }
+        full.moved = { far ->
+            when (swipe) {
+                Swipe.LYRICS -> placeLyrics((-far / (full.height * 0.4f)).coerceIn(0f, 1f))
+                Swipe.COVER -> placeLyrics((1 - far / (full.height * 0.4f)).coerceIn(0f, 1f))
+                Swipe.CLOSE -> placePlayer((far / full.height.coerceAtLeast(1)).coerceIn(0f, 1f))
+            }
+        }
+        full.ended = { far, speed, broken ->
+            val toward = if (swipe == Swipe.LYRICS) -1 else 1
+            val done = !broken && (speed * toward > dp(500) || far * toward > full.height * 0.15f && speed * toward > -dp(200))
+            if (done) Haptics.play(Haptics.Kind.CHANGE)
+            when (swipe) {
+                Swipe.LYRICS -> setLyrics(done)
+                Swipe.COVER -> setLyrics(!done)
+                Swipe.CLOSE -> if (done) openPlayer(false) else playerMove = glide(playerPart, 0f, 250, EASE, ::placePlayer)
+            }
+        }
+    }
+
+    // The queue can be opened from the player. Going back then leads to the player, over the page that was below it.
+
+    class Place(val page: Page, val opened: String?, val category: Pair<String, String>?)
+    var beforeQueue: Place? = null
+    private var returning = false
+
+    private fun openQueue() {
+        val from = Place(page, LibraryPage.opened, LibraryPage.category)
+        openPlayer(false)
+        show(Page.PLAYLIST)
+        library.open(LibraryPage.QUEUE)
+        beforeQueue = from
+        library.draw()
+    }
+
+    fun leaveQueue(): Boolean {
+        val from = beforeQueue ?: return false
+        beforeQueue = null
+        returning = true
+        show(from.page)
+        returning = false
+        LibraryPage.opened = from.opened
+        LibraryPage.category = from.category
+        library.draw()
+        if (player?.currentMediaItem != null) openPlayer(true)
+        updateBack()
+        return true
+    }
+
+    private val back = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            when {
+                setup.isOpen -> if (!setup.back()) moveTaskToBack(true)
+                mood.isOpen -> mood.open(false)
+                settingsOpen -> openSettings(false)
+                playerOpen -> openPlayer(false)
+                beforeQueue != null -> leaveQueue()
+                page == Page.PLAYLIST && LibraryPage.opened != null || page == Page.HOME && LibraryPage.category != null -> library.open(null)
+                suggesting -> { suggesting = false; hideKeyboard(); draw(); updateBack() }
+                else -> show(Page.HOME)
+            }
+        }
+    }
+
+    fun updateBack() { back.isEnabled = ::setup.isInitialized && setup.isOpen || mood.isOpen || settingsOpen || playerOpen || suggesting || page != Page.HOME || LibraryPage.category != null }
+
+    // Settings
+
+    private var picture: Bitmap? = null // the old theme, while changing to a new one
+    private var revealX = 0f
+    private var revealY = 0f
+
+    // The one permission the person has to give. Music controls show without it, but the progress of downloads does not.
+    private val askNotices = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+    private fun askForNotices() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            askNotices.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private val saveBackup = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { place ->
+        if (place != null) say(runCatching { contentResolver.openOutputStream(place, "wt")!!.use { it.write(Store.backup().toByteArray()) } }.fold({ "Backup saved" }, { "Could not save the backup" }))
+    }
+    private val openBackup = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { place ->
+        if (place != null) say(runCatching { Store.restore(contentResolver.openInputStream(place)!!.use { it.readBytes().decodeToString() }) }.fold({ "Backup restored" }, { "This file is not a Music Player backup" }))
+        draw()
+    }
+
+    private fun setUpHaptics() {
+        val switch = findViewById<MaterialSwitch>(R.id.hapticsSwitch)
+        val more = findViewById<View>(R.id.hapticsMore)
+        fun show() { more.visibility = if (Haptics.possible && Haptics.on) View.VISIBLE else View.GONE }
+        switch.visibility = if (Haptics.possible) View.VISIBLE else View.GONE
+        switch.isChecked = Haptics.on
+        switch.setOnClickListener { Haptics.on = switch.isChecked; if (Haptics.on) Haptics.feel(); show() }
+        show()
+        fun chip(words: String, on: Boolean) = Chip(this, null, com.google.android.material.R.attr.chipStyle).apply { text = words; isCheckable = true; isChecked = on }
+        val strengths = findViewById<com.google.android.material.chip.ChipGroup>(R.id.hapticsStrength).apply { isSingleSelection = true; isSelectionRequired = true }
+        Haptics.STRENGTHS.forEachIndexed { i, words ->
+            strengths.addView(chip(words, false).apply { id = View.generateViewId(); isChecked = Haptics.strength == i; setOnClickListener { Haptics.strength = i; Haptics.feel() } })
+        }
+        val kinds = findViewById<com.google.android.material.chip.ChipGroup>(R.id.hapticsKinds)
+        for (kind in Haptics.Kind.entries) kinds.addView(chip(kind.words, Haptics.uses(kind)).apply { setOnClickListener { Haptics.use(kind, isChecked); if (isChecked) Haptics.feel() } })
+    }
+
+    private fun setUpSettings() {
+        val themes = findViewById<com.google.android.material.chip.ChipGroup>(R.id.themes).apply { isSingleSelection = true; isSelectionRequired = true }
+        val modes = listOf("System default" to AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, "Light" to AppCompatDelegate.MODE_NIGHT_NO, "Dark" to AppCompatDelegate.MODE_NIGHT_YES)
+        for ((name, mode) in modes) themes.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
+            id = View.generateViewId()
+            text = name
+            isCheckable = true
+            isChecked = themeOf(context) == mode
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (themeOf(context) != mode) setTheme(mode, this) }
+        })
+        startScreen()
+        showAmbient()
+        findViewById<MaterialSwitch>(R.id.ambientSwitch).apply {
+            isChecked = prefs.getBoolean("ambient", true)
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putBoolean("ambient", isChecked).apply(); showAmbient() }
+        }
+        drawSwatches()
+        findViewById<MaterialSwitch>(R.id.gesturesSwitch).apply {
+            isChecked = gestures
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putBoolean("gestures", isChecked).apply() }
+        }
+        findViewById<MaterialSwitch>(R.id.similarSwitch).apply {
+            isChecked = prefs.getBoolean("similar", true)
+            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("similar", on).apply() }
+        }
+        findViewById<MaterialSwitch>(R.id.googleSwitch).apply {
+            isChecked = prefs.getBoolean("google backup", false)
+            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("google backup", on).apply(); android.app.backup.BackupManager(context).dataChanged() }
+        }
+        click(R.id.saveBackup) { saveBackup.launch("music-player-backup.json") }
+        click(R.id.restoreBackup) { openBackup.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
+        click(R.id.changeChoices) { setup.open() }
+        click(R.id.addWidget) {
+            val kinds = listOf("Player" to PlayerWidget::class.java, "Mood dashboard" to WeekWidget::class.java, "My mood" to MoodWidget::class.java, "Quick picks" to PicksWidget::class.java)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("Add a widget").setItems(kinds.map { it.first }.toTypedArray()) { _, i ->
+                Widgets.add(this, kinds[i].second) { say("Hold an empty place on your home screen, then choose Widgets") }
+            }.show()
+        }
+        setUpHaptics()
+        val lyrics = findViewById<MaterialSwitch>(R.id.lyricsSwitch)
+        lyrics.isChecked = lyricsOn
+        fun chip(words: String, on: Boolean, press: Chip.() -> Unit) = Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
+            id = View.generateViewId(); text = words; isCheckable = true; isChecked = on; setOnClickListener { Haptics.play(Haptics.Kind.TAP); press(); readBeat() }
+        }
+        val beatMore = findViewById<View>(R.id.beatMore)
+        findViewById<MaterialSwitch>(R.id.beatSwitch).apply {
+            isChecked = prefs.getBoolean("beat", true)
+            beatMore.visibility = if (isChecked) View.VISIBLE else View.GONE
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putBoolean("beat", isChecked).apply(); beatMore.visibility = if (isChecked) View.VISIBLE else View.GONE; readBeat() }
+        }
+        val bright = findViewById<com.google.android.material.chip.ChipGroup>(R.id.beatStrength).apply { isSingleSelection = true; isSelectionRequired = true }
+        listOf("Soft", "Normal", "Bright").forEachIndexed { i, words -> bright.addView(chip(words, prefs.getInt("beat strength", 1) == i) { prefs.edit().putInt("beat strength", i).apply() }) }
+        val places = findViewById<com.google.android.material.chip.ChipGroup>(R.id.beatPlaces)
+        for ((words, key) in listOf("Full player" to "beat full", "Mini player" to "beat mini")) places.addView(chip(words, prefs.getBoolean(key, true)) { prefs.edit().putBoolean(key, isChecked).apply() })
+        readBeat()
+        click(R.id.closeSettings) { openSettings(false) }
+        lyrics.setOnClickListener {
+            lyricsOn = lyrics.isChecked
+            prefs.edit().putBoolean("lyrics", lyricsOn).apply()
+            drawLyrics(false)
+        }
+    }
+
+    /** Android redraws the whole screen for a new theme. A picture of the old one is kept, so the new one can spread over it. */
+    /** The phone draws the first screen before the app runs, so it is told which theme the person chose. */
+    private fun startScreen() {
+        if (Build.VERSION.SDK_INT >= 31) splashScreen.setSplashScreenTheme(when (themeOf(this)) {
+            AppCompatDelegate.MODE_NIGHT_YES -> R.style.App_Dark
+            AppCompatDelegate.MODE_NIGHT_NO -> R.style.App_Light
+            else -> android.content.res.Resources.ID_NULL
+        })
+    }
+
+    /** The soft colours of the cover behind the full player. */
+    private fun showAmbient() {
+        findViewById<View>(R.id.backdrop).visibility = if (prefs.getBoolean("ambient", true)) View.VISIBLE else View.INVISIBLE
+    }
+
+    private fun drawSwatches() {
+        val row = findViewById<LinearLayout>(R.id.colours)
+        val chosen = prefs.getInt("accent", 0)
+        for (accent in Accent.entries) row.addView(ImageView(this).apply {
+            val dot = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(getColor(accent.swatch)); setSize(dp(32), dp(32)) }
+            if (accent.ordinal == chosen) dot.setStroke(dp(3), getColor(R.color.text))
+            setImageDrawable(android.graphics.drawable.InsetDrawable(dot, dp(8)))
+            contentDescription = "${accent.name} colour"
+            isSelected = accent.ordinal == chosen
+            setOnClickListener {
+                Haptics.play(Haptics.Kind.TAP)
+                if (accent.ordinal == prefs.getInt("accent", 0)) return@setOnClickListener
+                prefs.edit().putInt("accent", accent.ordinal).apply()
+                recreate()
+            }
+        }, LinearLayout.LayoutParams(0, dp(48), 1f))
+    }
+
+    private fun setTheme(mode: Int, toggle: View) {
+        prefs.edit().putInt("theme", mode).apply()
+        startScreen()
+        val root = findViewById<View>(R.id.root)
+        val place = IntArray(2).also(toggle::getLocationInWindow)
+        revealX = place[0] + toggle.width / 2f
+        revealY = place[1] + toggle.height / 2f
+        val change = { AppCompatDelegate.setDefaultNightMode(mode) }
+        if (!ValueAnimator.areAnimatorsEnabled()) return change()
+        val shot = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        val corner = IntArray(2).also(root::getLocationInWindow)
+        PixelCopy.request(window, Rect(corner[0], corner[1], corner[0] + root.width, corner[1] + root.height), shot, { result ->
+            if (result == PixelCopy.SUCCESS) picture = shot
+            change()
+            // When the look stays the same, the screen is not redrawn and the picture is not needed.
+            root.post { if (!isChangingConfigurations) picture = null }
+        }, root.handler)
+    }
+
+    // Mood
+
+    val mood by lazy { MoodPage(this) }
+    private fun rowFor(mood: Mood) = MOODS.first { it.third == mood.rows[0] }.second.format(language)
+
+    /** Songs of this mood: the person's own first, then others that fit their taste. */
+    fun playMood(mood: Mood) {
+        val words = rowFor(mood)
+        val own = taste.favourites.filter { Mood.of(it) == mood }.take(10)
+        lookups.execute {
+            val found = runCatching { YouTube.search(words, film = false).songs }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                val more = found.getOrDefault(emptyList())
+                for (song in more) Store.moods.putIfAbsent(song.id, mood.rows[0])
+                val songs = (own + taste.rank(more)).distinctBy { Films.withoutNotes(it.title) }
+                if (songs.isEmpty()) say("No songs found. Check your internet.") else { playAll(songs); say("Playing ${mood.title.lowercase()} songs") }
+            }
+        }
+    }
+
+    // Finding a song by listening. Google's own song search does this for free, and is on nearly every phone.
+
+    private fun listen() {
+        player?.pause()
+        runCatching { startActivity(Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH")) }
+            .onSuccess { say("When Google finds the song, share it to Music Player or type its name here") }
+            .onFailure { say("This needs the Google app on your phone") }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        follow(intent)
+    }
+
+    /** What another app or a widget asked for. */
+    private fun follow(intent: Intent) {
+        val words = when (intent.action) {
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> intent.getStringExtra(android.app.SearchManager.QUERY)
+            SHOW_MOOD -> { if (!setup.isOpen) { openPlayer(false); mood.open(true) }; null }
+            else -> null
+        }
+        intent.action = null // not again when the screen is redrawn
+        val clean = words?.replace(Regex("https?://\\S+"), " ")?.lines()?.firstOrNull { it.isNotBlank() }?.replace(Regex("[\"“”]"), "")?.trim()?.take(100)
+        if (clean.isNullOrEmpty() || setup.isOpen) return
+        if (playerOpen) openPlayer(false)
+        if (mood.isOpen) mood.open(false)
+        show(Page.SEARCH)
+        search(clean)
+    }
+
+    private fun openSettings(open: Boolean, animate: Boolean = true) {
+        settingsOpen = open
+        if (!open) { readBeat(); followBeat() }
+        val settings = findViewById<View>(R.id.settings)
+        val width = resources.displayMetrics.widthPixels.toFloat()
+        if (open) {
+            findViewById<MaterialSwitch>(R.id.lyricsSwitch).isChecked = lyricsOn
+            settings.visibility = View.VISIBLE
+            settings.translationX = if (animate) width else 0f
+            if (animate) settings.animate().translationX(0f).setDuration(350).setInterpolator(EASE).withEndAction(null)
+        } else settings.animate().translationX(width).setDuration(220).setInterpolator(EASE_OUT).withEndAction { settings.visibility = View.GONE }
+        updateBack()
+    }
+
+    // Lyrics
+
+    private fun placeLyrics(part: Float) {
+        lyricsPart = part
+        val cover = findViewById<View>(R.id.fullArt)
+        val lyrics = findViewById<View>(R.id.lyrics)
+        cover.alpha = 1 - part
+        cover.translationY = -dp(48) * part
+        blur(cover, if (part == 1f) 0f else 70 * part)
+        lyrics.visibility = if (part > 0) View.VISIBLE else View.GONE
+        lyrics.alpha = part
+        lyrics.translationY = dp(64) * (1 - part)
+        blur(lyrics, if (part == 0f) 0f else 50 * (1 - part))
+    }
+
+    private fun drawLyrics(animate: Boolean) {
+        lyricsMove?.cancel()
+        val to = if (lyricsOn) 1f else 0f
+        if (animate) lyricsMove = glide(lyricsPart, to, 350, EASE, ::placeLyrics) else placeLyrics(to)
+        loadLyrics()
+    }
+
+    private fun setLyrics(on: Boolean) {
+        lyricsOn = on
+        prefs.edit().putBoolean("lyrics", on).apply()
+        drawLyrics(true)
+        tick()
+    }
+
+    private fun loadLyrics() {
+        val song = player?.currentMediaItem?.toSong() ?: return
+        if (!lyricsOn || !playerOpen || lyricsFor == song.id) return
+        lyricsFor = song.id
+        showLines(listOf(Line(null, "Loading lyrics…")))
+        lookups.execute {
+            val found = runCatching { Lyrics.find(song) }
+            runOnUiThread {
+                if (lyricsFor != song.id) return@runOnUiThread
+                showLines(found.getOrNull()?.ifEmpty { listOf(Line(null, "No lyrics found for this song.")) }
+                    ?: listOf(Line(null, "Could not load the lyrics. Hide and show them to try again.")))
+                if (found.isFailure) lyricsFor = null
+            }
+        }
+    }
+
+    private fun showLines(next: List<Line>) {
+        lines = next
+        lineNow = -1
+        lyricsTouched = 0
+        val box = findViewById<LinearLayout>(R.id.lines)
+        box.removeAllViews()
+        for (line in next) box.addView((layoutInflater.inflate(R.layout.line, box, false) as TextView).apply {
+            text = line.words.ifEmpty { "♪" }
+            if (line.at != null) {
+                alpha = 0.45f
+                setOnClickListener { lyricsTouched = 0; player?.seekTo(line.at) }
+            }
+        })
+        findViewById<ScrollView>(R.id.lyrics).scrollTo(0, 0)
+        followLyrics()
+    }
+
+    private fun followLyrics() {
+        if (!lyricsOn || !playerOpen) return
+        val now = player?.currentPosition ?: return
+        val index = lines.indexOfLast { it.at != null && it.at <= now + 150 }
+        if (index == lineNow) return
+        val box = findViewById<LinearLayout>(R.id.lines)
+        box.getChildAt(lineNow)?.animate()?.alpha(0.45f)?.setDuration(250)
+        lineNow = index
+        val line = box.getChildAt(index) ?: return
+        line.animate().alpha(1f).setDuration(250)
+        // Leave the page alone for a moment after the person scrolls it.
+        if (System.currentTimeMillis() - lyricsTouched > 4000) findViewById<ScrollView>(R.id.lyrics).run {
+            post { smoothScrollTo(0, line.top - (height - line.height) / 2) }
+        }
+    }
+
+    // Searching
+
+    private fun typeSearch() {
+        query.requestFocus()
+        getSystemService(InputMethodManager::class.java).showSoftInput(query, 0)
+    }
+
+    private fun hideKeyboard() {
+        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(query.windowToken, 0)
+        query.clearFocus()
+    }
+
+    private val askSuggestions = Runnable {
+        val words = query.text.toString().trim()
+        val mine = ++suggestNumber
+        if (words.isEmpty()) return@Runnable showSuggestions(emptyList())
+        lookups.execute {
+            val found = runCatching { YouTube.suggest(words) }.getOrDefault(emptyList())
+            runOnUiThread { if (mine == suggestNumber) showSuggestions(found) }
+        }
+    }
+
+    private fun showSuggestions(found: List<String>) {
+        suggestions = found
+        suggesting = found.isNotEmpty()
+        draw()
+        updateBack()
+    }
+
+    private fun search(words: String) {
+        val text = words.trim()
+        if (text.isEmpty()) return
+        hideKeyboard()
+        query.setText(text)
+        query.removeCallbacks(askSuggestions)
+        suggestNumber++ // drop suggestions still on their way
+        suggesting = false
+        albums = emptyList()
+        others = emptyList()
+        pick(null)
+        more = null
+        note = "Searching…"
+        lastSearch = text
+        draw()
+        updateBack()
+        runSearch(reload = false)
+    }
+
+    private fun runSearch(reload: Boolean) {
+        val text = lastSearch
+        val mine = ++searchNumber
+        lookups.execute {
+            val found = runCatching { YouTube.search(text, film = true) }
+            runOnUiThread {
+                if (isDestroyed || mine != searchNumber) return@runOnUiThread
+                findViewById<SwipeRefreshLayout>(R.id.searchReload).isRefreshing = false
+                val page = found.getOrNull()
+                val songs = page?.albums?.firstOrNull()?.songs.orEmpty() + page?.songs.orEmpty()
+                val worse = songs.none { it.art.isNotEmpty() } && results.any { it.art.isNotEmpty() }
+                if (reload) reloaded(found.isFailure)
+                if (reload && (found.isFailure || worse)) return@runOnUiThread
+                albums = page?.albums.orEmpty()
+                others = page?.songs.orEmpty()
+                pick(albums.firstOrNull())
+                more = page?.more
+                loadingMore = false
+                moreFailed = false
+                note = if (found.isFailure) "Search failed. Check your internet, then drag down to try again." else "No songs found. Try other words."
+                draw()
+                findViewById<ListView>(R.id.results).run { setSelection(0); scheduleLayoutAnimation() }
+            }
+        }
+    }
+
+    /** Adds the next results when the end of the list comes near. */
+    private fun loadMore() {
+        val from = more ?: return
+        if (loadingMore || moreFailed) return
+        loadingMore = true
+        drawMore()
+        val mine = searchNumber
+        lookups.execute {
+            val found = runCatching { YouTube.more(from) }
+            runOnUiThread {
+                if (isDestroyed || mine != searchNumber) return@runOnUiThread
+                loadingMore = false
+                found.onSuccess {
+                    val known = results.map { song -> song.id }.toSet()
+                    val fresh = it.songs.filter { song -> song.id !in known }
+                    others = others + fresh
+                    pick(album)
+                    more = if (fresh.isEmpty()) null else it.more
+                }.onFailure { moreFailed = true }
+                draw()
+            }
+        }
+    }
+
+    private fun drawMore() {
+        findViewById<View>(R.id.moreSpinner).visibility = if (loadingMore) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.moreFailed).visibility = if (moreFailed && more != null) View.VISIBLE else View.GONE
+    }
+
+    /** Shows this film's songs above the other results. */
+    private fun pick(chosen: Album?) {
+        album = chosen
+        val inAlbum = chosen?.songs.orEmpty().map { it.id }.toSet()
+        results = chosen?.songs.orEmpty() + others.filter { it.id !in inAlbum }
+    }
+
+    private fun openAlbum(chosen: Album) {
+        pick(chosen)
+        draw()
+        if (chosen.songs.isNotEmpty()) return
+        val mine = searchNumber
+        lookups.execute {
+            val found = runCatching { Music.open(Music.Listed(chosen.id, chosen.name, "", "", chosen.art)).songs }
+            runOnUiThread {
+                if (isDestroyed || mine != searchNumber) return@runOnUiThread
+                val songs = found.getOrDefault(emptyList())
+                if (songs.isEmpty()) return@runOnUiThread Toast.makeText(this, "Could not open this album. Tap it to try again.", Toast.LENGTH_SHORT).show()
+                val full = chosen.copy(songs = songs)
+                albums = albums.map { if (it.id == chosen.id) full else it }
+                if (album?.id == chosen.id) pick(full)
+                draw()
+            }
+        }
+    }
+
+    private var drawnAlbums = listOf<Album>()
+
+    /** The covers of all films with this name, when there are several. */
+    private fun drawAlbums() {
+        val row = findViewById<LinearLayout>(R.id.albums)
+        (row.parent as View).visibility = if (albums.size > 1) View.VISIBLE else View.GONE
+        if (drawnAlbums.map { it.id } != albums.map { it.id }) {
+            row.removeAllViews()
+            (row.parent as HorizontalScrollView).scrollTo(0, 0)
+            if (albums.size > 1) for (one in albums) row.addView(layoutInflater.inflate(R.layout.album_card, row, false).apply {
+                findViewById<TextView>(R.id.name).text = one.name
+                findViewById<TextView>(R.id.by).text = one.about
+                findViewById<ImageView>(R.id.art).let { it.clipToOutline = true; showCover(it, Song(one.id, one.name, "", 0, one.art), 240) }
+                setOnClickListener { Haptics.play(Haptics.Kind.TAP); albums.firstOrNull { it.id == one.id }?.let(::openAlbum) }
+            })
+        }
+        drawnAlbums = albums
+        for ((index, one) in albums.withIndex()) row.getChildAt(index)?.isSelected = one.id == album?.id
+    }
+
+    private fun drawAlbum() {
+        drawAlbums()
+        findViewById<View>(R.id.albumHead).visibility = if (album == null) View.GONE else View.VISIBLE
+        val album = album ?: return
+        text(R.id.albumName, album.name)
+        val size = if (album.songs.isEmpty()) "Loading songs…" else if (album.songs.size == 1) "1 song" else "${album.songs.size} songs"
+        text(R.id.albumSize, if (album.about.isEmpty()) "Album, $size" else "${album.about}\n$size")
+        findViewById<View>(R.id.albumPlay).isEnabled = album.songs.isNotEmpty()
+        findViewById<View>(R.id.albumDownload).isEnabled = album.songs.isNotEmpty()
+        showCover(findViewById(R.id.albumArt), (album.songs.firstOrNull() ?: Song(album.id, album.name, "", 0)).copy(art = album.art), 360)
+    }
+
+    // Home
+
+    private fun drawHome() {
+        val home = findViewById<LinearLayout>(R.id.home)
+        val language = language
+        home.removeAllViews()
+        home.addView(heading("Music Player", 24f))
+
+        val chips = LinearLayout(this).apply { setPadding(dp(16), 0, dp(16), dp(4)) }
+        for (name in languages) chips.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
+            text = name
+            isCheckable = true
+            isChecked = name == language
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putString("language", name).apply(); rowsShown = FIRST_ROWS; drawHome() }
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        if (languages.size > 1) home.addView(sideways(chips))
+
+        taste = Taste.now()
+        Mood.now()?.let { mood -> foundShelf(home, "For your ${mood.title.lowercase()} mood", rowFor(mood)) }
+        if (canSuggest) foundShelf(home, "Made for you", FOR_YOU)
+        val recent = Store.recent
+        if (recent.isNotEmpty()) shelf(home, "Recently played", Shelf(recent, null), LibraryPage.RECENT)
+        val most = Store.most
+        if (most.size > 2) shelf(home, "Most played", Shelf(most, null), LibraryPage.MOST)
+        val liked = Store.liked
+        if (liked.isNotEmpty()) shelf(home, "Liked songs", Shelf(liked, null), LibraryPage.LIKED)
+        for ((title, words) in homeRows(language).take(rowsShown)) if (words != Mood.now()?.let(::rowFor)) foundShelf(home, title, words)
+        home.post { addHomeRows() }
+    }
+
+    /** Looks up the next rows only when they come near, which saves data. */
+    private fun addHomeRows() {
+        val home = findViewById<LinearLayout>(R.id.home)
+        val window = home.parent as View
+        val rows = homeRows(language)
+        while (page == Page.HOME && rowsShown < rows.size && home.height > 0 && !home.isLayoutRequested && home.height - window.scrollY - window.height < dp(400)) {
+            val (title, words) = rows[rowsShown++]
+            foundShelf(home, title, words)
+        }
+    }
+
+    private fun foundShelf(home: LinearLayout, title: String, words: String) {
+        if (words !in shelves) savedShelf(words)?.let { shelves[words] = it }
+        val known = shelves[words]
+        val mood = moodOf(words)
+        val row = shelf(home, title, known, LibraryPage.ROW + words, mood)
+        if (known == null) loadShelf(words) { failed ->
+            shelves[words]?.let { if (row.isAttachedToWindow) fillRow(row, it, mood) }
+            if (failed && !shelvesFailed) {
+                shelvesFailed = true
+                Toast.makeText(this, "Could not load songs. Check your internet, then drag down to reload.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    /** Songs like the ones the person likes most, without the ones they know, best matches first. */
+    private fun forYou(taste: Taste, known: Set<String>): Results {
+        val lists = taste.favourites.take(6).shuffled().take(2).map { YouTube.similar(it.id) } +
+            // Until enough was played, the singers chosen at the start fill in.
+            if (taste.favourites.size >= 5) emptyList() else taste.singers.take(6).shuffled().take(2).map { YouTube.search("$it songs", film = false).songs }
+        val mixed = (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
+        return Results(emptyList(), taste.rank(mixed.filter { it.id !in known }.distinctBy { Films.withoutNotes(it.title) }).take(40), null)
+    }
+
+    private fun loadShelf(words: String, done: (failed: Boolean) -> Unit) {
+        val taste = taste
+        val known = (Store.recent + Store.liked).map { it.id }.toSet()
+        lookups.execute { loadShelf(words, runCatching { if (words == FOR_YOU) forYou(taste, known) else YouTube.search(words, film = false) }, done) }
+    }
+
+    private fun loadShelf(words: String, found: Result<Results>, done: (failed: Boolean) -> Unit) {
+        runOnUiThread {
+            if (isDestroyed) return@runOnUiThread
+            if (found.isFailure && words !in shelves) savedShelf(words, old = true)?.let { shelves[words] = it } // without internet, yesterday's songs are better than none
+            found.onSuccess { page ->
+                // Real songs are not swapped for ordinary uploads while YouTube limits song searches.
+                val worse = page.songs.none { it.art.isNotEmpty() } && shelves[words]?.songs.orEmpty().any { it.art.isNotEmpty() }
+                if (page.songs.isNotEmpty() && !worse || words !in shelves) shelves[words] = Shelf(page.songs, page.more).also { saveShelf(words, it) }
+            }
+            done(found.isFailure)
+        }
+    }
+
+    // Drag down to reload
+
+    private fun setUpReload() {
+        for (id in listOf(R.id.homePage, R.id.searchReload)) findViewById<SwipeRefreshLayout>(id).apply {
+            setColorSchemeColors(accent())
+            setProgressBackgroundColorSchemeColor(getColor(R.color.panel))
+        }
+        val search = findViewById<SwipeRefreshLayout>(R.id.searchReload)
+        search.setOnChildScrollUpCallback { _, _ -> suggesting || lastSearch.isEmpty() || findViewById<View>(R.id.results).canScrollVertically(-1) }
+        search.setOnRefreshListener { runSearch(reload = true) }
+        val home = findViewById<SwipeRefreshLayout>(R.id.homePage)
+        home.setOnRefreshListener {
+            shelvesFailed = false
+            rowsShown = FIRST_ROWS // the rows further down are looked up again when they are reached
+            val rows = homeRows(language).map { it.second }.take(rowsShown) + if (canSuggest) listOf(FOR_YOU) else emptyList()
+            var left = rows.size
+            var failed = false
+            for (words in rows) loadShelf(words) {
+                failed = failed || it
+                if (--left == 0) { home.isRefreshing = false; if (page == Page.HOME) drawHome(); reloaded(failed) }
+            }
+        }
+    }
+
+    private fun reloaded(failed: Boolean) {
+        val until = YouTube.songsPausedUntil
+        if (failed) say("Could not reload. Check your internet and try again.")
+        else if (until > System.currentTimeMillis()) Toast.makeText(this,
+            "YouTube is limiting song searches. Album covers can come back after ${android.text.format.DateFormat.getTimeFormat(this).format(until)}.", Toast.LENGTH_LONG).show()
+    }
+
+    private val languages get() = Store.choices.languages.ifEmpty { names.languages }
+    private val language get() = languages.let { all -> prefs.getString("language", null)?.takeIf { it in all } ?: all[0] }
+    private val canSuggest get() = taste.favourites.isNotEmpty() || taste.singers.isNotEmpty()
+    /** The language's rows, the moods the person plays most first, with their singers and actors in between. */
+    private fun homeRows(name: String): List<Pair<String, String>> {
+        val rows = MOODS.map { (title, words, mood) -> Triple(title.format(name), words.format(name), mood) }
+        val moods = rows.drop(1).sortedByDescending { taste.moods[it.third] ?: 0.0 }.map { it.first to it.second }.iterator()
+        val singers = taste.singers.filter { !names.elsewhere(it, name) }.take(6).map { "More from $it" to "$it songs" }.iterator()
+        val actors = Store.choices.actors.filter { !names.elsewhere(it, name) }.map { "Songs from $it films" to "$it hit film songs" }.iterator()
+        return buildList {
+            add(rows[0].first to rows[0].second)
+            while (moods.hasNext() || singers.hasNext() || actors.hasNext()) for (from in listOf(singers, actors, moods)) if (from.hasNext()) add(from.next())
+        }
+    }
+
+    private fun moodOf(words: String) = MOODS.firstOrNull { it.second.format(language) == words && it.third.isNotEmpty() }?.third
+
+    /** Home rows are kept for a day, so opening the app does not search YouTube each time. */
+    private val shelfStore by lazy { getSharedPreferences("home", MODE_PRIVATE) }
+    private fun savedShelf(words: String, old: Boolean = false): Shelf? {
+        if (words !in shelfStore) return null
+        if (!old && System.currentTimeMillis() - shelfStore.getLong("$words at", 0) >= 24 * 3600 * 1000L) return null
+        return Shelf(readSongs(shelfStore.getString(words, null)), shelfStore.getString("$words more", null)?.let { More(token = it) })
+    }
+    private fun saveShelf(words: String, shelf: Shelf) {
+        if (shelf.songs.isEmpty() || words != FOR_YOU && shelf.songs.none { it.art.isNotEmpty() }) return
+        shelfStore.edit().putString(words, org.json.JSONArray(shelf.songs.map { it.toJson() }).toString()).putString("$words more", shelf.more?.token)
+            .putLong("$words at", System.currentTimeMillis()).apply()
+    }
+
+    private fun shelf(home: LinearLayout, title: String, songs: Shelf?, key: String, mood: String? = null): LinearLayout {
+        // A row shows at most 10 songs. "More" opens the full list.
+        val open = layoutInflater.inflate(R.layout.forward, home, false)
+        val head = LinearLayout(this).apply {
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(heading(title, 18f), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(open)
+        }
+        open.contentDescription = "More: $title"
+        for (view in listOf(head, open)) view.setOnClickListener { if (open.visibility == View.VISIBLE) { Haptics.play(Haptics.Kind.TAP); library.openRow(key, title) } }
+        home.addView(head)
+        val row = LinearLayout(this).apply { tag = open; setPadding(dp(12), 0, dp(12), 0); minimumHeight = dp(200) }
+        home.addView(sideways(row))
+        songs?.let { fillRow(row, it, mood) }
+        return row
+    }
+
+    /** Shows a few songs, and up to ROW_SONGS while the row is scrolled sideways. The full list looks up more. */
+    private fun fillRow(row: LinearLayout, shelf: Shelf, mood: String? = null) {
+        row.removeAllViews()
+        shelf.mood = mood
+        fun add() {
+            (row.tag as View).visibility = if (shelf.songs.size > ROW_SONGS || shelf.more != null) View.VISIBLE else View.INVISIBLE
+            if (mood != null) for (song in shelf.songs) Store.moods.putIfAbsent(song.id, mood)
+            for (song in shelf.songs.take(ROW_SONGS).drop(row.childCount).take(6)) row.addView(layoutInflater.inflate(R.layout.card, row, false).apply {
+                findViewById<TextView>(R.id.name).text = song.title
+                findViewById<TextView>(R.id.by).text = song.channel
+                findViewById<ImageView>(R.id.art).let { it.clipToOutline = true; showCover(it, song, 360) }
+                setOnClickListener { Haptics.play(Haptics.Kind.TAP); playNow(song) }
+                setOnLongClickListener { Haptics.play(Haptics.Kind.TAP); showOptions(song); true }
+            })
+        }
+        add()
+        val window = row.parent as SidewaysScroll
+        row.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ -> if (right - left > oldRight - oldLeft) window.post { window.grown() } }
+        window.setOnScrollChangeListener { _, x, _, _, _ ->
+            if (row.isLayoutRequested || row.width - x - window.width > dp(320)) return@setOnScrollChangeListener
+            if (row.childCount < minOf(ROW_SONGS, shelf.songs.size)) add()
+        }
+    }
+
+    private fun loadMoreOf(shelf: Shelf, done: () -> Unit) {
+        val from = shelf.more ?: return
+        if (shelf.loading) return
+        shelf.loading = true
+        lookups.execute {
+            val found = runCatching { YouTube.more(from) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                shelf.loading = false
+                val known = shelf.songs.map { it.id }.toSet()
+                val fresh = found.getOrNull()?.songs.orEmpty().filter { it.id !in known }
+                shelf.songs = shelf.songs + fresh
+                shelf.more = if (fresh.isEmpty()) null else found.getOrNull()?.more
+                shelf.mood?.let { mood -> for (song in fresh) Store.moods.putIfAbsent(song.id, mood) }
+                done()
+            }
+        }
+    }
+
+    fun songsOf(words: String) = shelves[words]?.songs
+    fun loadMoreOf(words: String, done: () -> Unit) { shelves[words]?.let { loadMoreOf(it, done) } }
+
+    private fun heading(words: String, size: Float) = TextView(this, null, 0, R.style.Heading).apply {
+        text = words
+        textSize = size
+        setPadding(dp(20), dp(16), dp(20), dp(8))
+    }
+
+    private fun sideways(row: View) = SidewaysScroll(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+    private fun dp(size: Int) = (size * resources.displayMetrics.density).toInt()
+
+    // Drawing
+
+    private fun draw() {
+        library.draw()
+        findViewById<View>(R.id.suggestions).visibility = if (suggesting) View.VISIBLE else View.GONE
+        text(R.id.note, if (suggesting || results.isNotEmpty()) "" else note)
+        drawAlbum()
+        drawMore()
+        val song = player?.currentMediaItem?.toSong()
+        // The lists are filled again only when something in them changed, so scrolling is not disturbed.
+        val inLists = listOf(System.identityHashCode(results), System.identityHashCode(suggestions), System.identityHashCode(album), song?.id, System.identityHashCode(Downloads.songs))
+        if (inLists != drawnLists) { drawnLists = inLists; resultAdapter.notifyDataSetChanged(); suggestionAdapter.notifyDataSetChanged() }
+
+        val mini = findViewById<View>(R.id.mini)
+        if ((song != null) != (mini.visibility == View.VISIBLE)) {
+            mini.visibility = if (song == null) View.GONE else View.VISIBLE
+            // The mini player floats over the lists, so their ends can be scrolled clear of it.
+            val room = if (song == null) 0 else dp(80)
+            findViewById<View>(R.id.home).updatePadding(bottom = dp(16) + room)
+            findViewById<View>(R.id.results).updatePadding(bottom = room)
+            library.setRoom(room)
+            mini.alpha = 0f
+            mini.animate().alpha(1f).setDuration(300)
+        }
+        if (song == null) {
+            if (playerOpen && player != null) openPlayer(false)
+            return
+        }
+        val on = player!!.isOn()
+        val liked = Store.isLiked(song)
+        for (id in listOf(R.id.miniLike, R.id.fullLike)) findViewById<ImageButton>(id).apply {
+            setImageResource(if (liked) R.drawable.ic_heart else R.drawable.ic_heart_line)
+            contentDescription = if (liked) "Remove from liked songs" else "Like"
+            if (id == R.id.miniLike) imageTintList = android.content.res.ColorStateList.valueOf(if (liked) accent() else getColor(R.color.text))
+        }
+        findViewById<ImageButton>(R.id.shuffle).apply { isSelected = shuffled; alpha = if (shuffled) 1f else 0.7f; contentDescription = if (shuffled) "Shuffle is on" else "Shuffle is off" }
+        findViewById<ImageButton>(R.id.repeat).apply {
+            val mode = player!!.repeatMode
+            isSelected = mode != Player.REPEAT_MODE_OFF
+            alpha = if (isSelected) 1f else 0.7f
+            setImageResource(if (mode == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat)
+            contentDescription = when (mode) { Player.REPEAT_MODE_ALL -> "Repeating all songs"; Player.REPEAT_MODE_ONE -> "Repeating this song"; else -> "Repeat is off" }
+        }
+        val by = if (on && player!!.playbackState == Player.STATE_BUFFERING) "Loading…" else song.channel
+        for (id in listOf(R.id.miniTitle, R.id.fullTitle)) text(id, song.title)
+        for (id in listOf(R.id.miniBy, R.id.fullBy)) text(id, by)
+        showCover(findViewById(R.id.miniArt), song, 160)
+        showCover(findViewById(R.id.fullArt), song, 1000)
+        if (on != shownOn) {
+            for (id in listOf(R.id.play, R.id.miniPlay)) findViewById<ImageButton>(id).apply {
+                setImageResource(if (on) R.drawable.ic_pause else R.drawable.ic_play)
+                contentDescription = if (on) "Pause" else "Play"
+                if (shownOn != null) { scaleX = 0.8f; scaleY = 0.8f; animate().scaleX(1f).scaleY(1f).setDuration(350).setInterpolator(OvershootInterpolator(3f)) }
+            }
+            val size = if (on) 1f else 0.88f
+            findViewById<View>(R.id.fullArt).animate().scaleX(size).scaleY(size).setDuration(400).setInterpolator(OvershootInterpolator(1.5f))
+            shownOn = on
+        }
+        showBackdrop(song)
+        loadLyrics()
+        val more = player!!.hasNextMediaItem()
+        for ((id, enabled) in listOf(R.id.prev to player!!.hasPreviousMediaItem(), R.id.next to more, R.id.miniNext to more)) {
+            findViewById<View>(id).apply { isEnabled = enabled; alpha = if (enabled) 1f else 0.35f }
+        }
+        tick()
+    }
+
+    private fun position() {
+        val song = player?.currentMediaItem?.toSong() ?: return
+        val length = player!!.duration.takeIf { it > 0 }?.div(1000) ?: song.seconds
+        val at = player!!.currentPosition / 1000
+        placeBar()
+        if (!playerOpen) return // only what is on screen is renewed
+        text(R.id.length, clock(length))
+        text(R.id.timerLeft, SleepTimer.words())
+        findViewById<View>(R.id.timer).run { if (isSelected != SleepTimer.isOn) isSelected = SleepTimer.isOn }
+        if (seeking) return
+        seek.max = length.toInt().coerceAtLeast(1)
+        seek.progress = at.toInt()
+        text(R.id.at, clock(at))
+    }
+
+    // The beat
+
+    private val glow by lazy { findViewById<GlowView>(R.id.glow) }
+    private val miniBar by lazy { findViewById<ShineBar>(R.id.miniProgress) }
+    private var strength = 0f
+    private val beat = Runnable { followBeat() }
+    private val beatOn get() = prefs.getBoolean("beat", true) && ValueAnimator.areAnimatorsEnabled()
+
+    private var beatBright = 0f
+    private var beatFull = true
+    private var beatMini = true
+    private var beatFelt = false
+    private var lastHit = 0L
+    private var lastTouch = 0f
+
+    private fun readBeat() {
+        beatBright = if (beatOn) listOf(0.35f, 0.65f, 1f)[prefs.getInt("beat strength", 1).coerceIn(0, 2)] else 0f
+        beatFull = prefs.getBoolean("beat full", true)
+        beatMini = prefs.getBoolean("beat mini", true)
+        beatFelt = Haptics.possible && Haptics.on && Haptics.uses(Haptics.Kind.BEAT)
+    }
+
+    private val miniGlow by lazy { findViewById<MiniGlow>(R.id.miniGlow) }
+    private val power by lazy { getSystemService(android.os.PowerManager::class.java) }
+    private var lastDrawn = 0L
+    private var lastMoved = 0L
+
+    /** The bar's place in the song, down to the millisecond, so that it glides however long the song is. */
+    private fun placeBar() {
+        val player = player ?: return
+        val length = player.duration.takeIf { it > 0 } ?: player.currentMediaItem?.toSong()?.seconds?.times(1000) ?: return
+        val part = (player.currentPosition.toFloat() / length.coerceAtLeast(1)).coerceIn(0f, 1f)
+        if (playerOpen) { if (!seeking) seek.played = part } else { miniBar.played = part; miniGlow.at = part }
+    }
+
+    /** Moves everything that lives with the music in one go: the wave, the bar and the glow, which jumps up with a drum and then fades. */
+    private fun followBeat() {
+        seek.removeCallbacks(beat)
+        val seen = beatBright > 0 && if (playerOpen) beatFull else beatMini
+        val felt = beatFelt // wherever in the app the person is, but never with the app off the screen
+        val free = player?.isPlaying == true && !settingsOpen && !mood.isOpen
+        val playing = free && (seen || felt)
+        Beat.watched = playing
+        val hit = if (playing) Beat.now() else 0f
+        val time = android.os.SystemClock.elapsedRealtime()
+        if (felt && playing) {
+            // A hit stands out from what was just felt. The bar sinks again within a fraction of a second.
+            val touch = Beat.touched()
+            val bar = lastTouch * Math.pow(0.5, (time - lastHit) / 180.0).toFloat()
+            if (touch > 0.25f && touch > bar * 1.1f && time - lastHit >= 110) { lastHit = time; lastTouch = touch; Haptics.music(touch) }
+        }
+        strength = maxOf(hit, strength * Math.pow(0.9945, (time - lastDrawn).coerceIn(0, 200).toDouble()).toFloat())
+        if (strength < 0.05f) strength = 0f
+        lastDrawn = time
+        val light = if (seen) strength * beatBright else 0f
+        // A change too small to see is not drawn.
+        fun differs(now: Float) = abs(now - light) > 0.04f || light == 0f && now != 0f
+        if (playerOpen) { if (differs(glow.alpha)) glow.alpha = light } else if (differs(miniGlow.alpha)) { miniGlow.alpha = light; miniBar.shine = light }
+        val animated = ValueAnimator.areAnimatorsEnabled()
+        val moves = player?.isPlaying == true && animated
+        seek.wave.moving = moves
+        miniBar.wave.moving = moves
+        // 20 steps a second: the wave and the bar move about a pixel in each.
+        if (free && animated && time - lastMoved >= 48) { lastMoved = time; placeBar(); if (playerOpen) seek.wave.move(time) else miniBar.wave.move(time) }
+        // In battery saver everything is slower.
+        if (playing || strength > 0) seek.postDelayed(beat, if (power.isPowerSaveMode) 100 else 32) else if (free && animated) seek.postDelayed(beat, if (power.isPowerSaveMode) 150 else 50)
+    }
+
+    private val ticker = Runnable { tick() }
+    private fun tick() {
+        seek.removeCallbacks(ticker)
+        if (player == null) return
+        position()
+        followLyrics()
+        followBeat()
+        if (player?.isPlaying == true) seek.postDelayed(ticker, if (lyricsOn && playerOpen) 200 else 1000)
+    }
+
+    /** The cover, blurred behind the full player. It is shrunk first, which also blurs it on phones without blur effects. */
+    private fun showBackdrop(song: Song) {
+        val url = coverUrl(song, 160)
+        val cover = covers[url]
+        if (cover == null || shownCover == url) return
+        shownCover = url
+        glow.color = lively(Bitmap.createScaledBitmap(cover, 1, 1, true).getPixel(0, 0))
+        miniGlow.color = glow.color
+        val view = findViewById<ImageView>(R.id.backdrop)
+        val next = BitmapDrawable(resources, softened(cover))
+        val old = (view.drawable as? TransitionDrawable)?.getDrawable(1) ?: getDrawable(android.R.color.transparent)!!
+        view.setImageDrawable(TransitionDrawable(arrayOf(old, next)).apply { isCrossFadeEnabled = true; startTransition(600) })
+    }
+
+    /** A small, very soft copy. Blurred once for each song, so that the glow over it costs little. */
+    private fun softened(cover: Bitmap): Bitmap {
+        val size = 48
+        val far = 7
+        var from = IntArray(size * size).also { Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(cover, 16, 16, true), size, size, true).getPixels(it, 0, size, 0, 0, size, size) }
+        repeat(4) { // twice across and twice down: each time the picture is also turned
+            val to = IntArray(size * size)
+            for (y in 0 until size) for (x in 0 until size) {
+                var red = 0; var green = 0; var blue = 0
+                for (i in x - far..x + far) { val color = from[y * size + i.coerceIn(0, size - 1)]; red += color shr 16 and 255; green += color shr 8 and 255; blue += color and 255 }
+                val count = 2 * far + 1
+                to[x * size + y] = (255 shl 24) or (red / count shl 16) or (green / count shl 8) or blue / count
+            }
+            from = to
+        }
+        return Bitmap.createBitmap(from, size, size, Bitmap.Config.ARGB_8888)
+    }
+
+    /** A brighter version of the cover's color. */
+    private fun lively(color: Int): Int {
+        val parts = FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) }
+        parts[1] = if (parts[1] < 0.12f) parts[1] else (parts[1] * 1.5f).coerceIn(0.45f, 0.85f)
+        if (!isNight) parts[1] *= 0.6f // dark words are read over it
+        parts[2] = 1f
+        return android.graphics.Color.HSVToColor(parts)
+    }
+
+    private fun coverUrl(song: Song, size: Int) = artUrl(song.art, size) ?: uploadPicture(song.id, if (size > 400) "hq720" else "hqdefault")
+
+    /** Reads a picture no larger than needed, which saves memory. */
+    private fun decode(bytes: ByteArray, size: Int): Bitmap? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        options.inJustDecodeBounds = false
+        options.inSampleSize = generateSequence(1) { it * 2 }.takeWhile { minOf(options.outWidth, options.outHeight) / it >= size }.lastOrNull() ?: 1
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.let(::square)
+    }
+
+    private fun loadPicture(url: String, size: Int): Bitmap? = runCatching {
+        YouTube.pictures.newCall(Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) decode(it.body!!.bytes(), size) else null }
+    }.getOrNull()
+
+    private fun square(it: Bitmap): Bitmap {
+        // The middle square. Pictures of uploads that are 4:3 have black bars above and below, which are cut off too.
+        val side = if (it.width * 3 == it.height * 4) it.height * 3 / 4 else minOf(it.width, it.height)
+        return Bitmap.createBitmap(it, (it.width - side) / 2, (it.height - side) / 2, side, side)
+    }
+
+    fun showCover(view: ImageView, song: Song, size: Int) {
+        val url = coverUrl(song, size)
+        if (view.tag == url) return
+        view.tag = url
+        val ready = covers[url]
+        if (ready != null) return view.setImageBitmap(ready)
+        view.setImageResource(R.drawable.cover_empty)
+        pictures.execute {
+            // The connection sometimes drops, so a failed picture is tried again.
+            val picture = (if (Downloads.cover(song.id) != null) runCatching { decode(Downloads.cover(song.id)!!.readBytes(), size) }.getOrNull() else null) ?: loadPicture(url, size) ?: loadPicture(url, size) ?: if ("hq720" in url) loadPicture(uploadPicture(song.id, "hqdefault"), size) else null // some uploads have no large picture
+            runOnUiThread {
+                if (picture != null) covers.put(url, picture)
+                if (view.tag == url) {
+                    if (picture != null) { view.setImageBitmap(picture); view.imageAlpha = 0; ValueAnimator.ofInt(0, 255).setDuration(250).apply { addUpdateListener { view.imageAlpha = it.animatedValue as Int } }.start() }
+                    else view.tag = null
+                }
+                if (view.id == R.id.miniArt) player?.currentMediaItem?.let { showBackdrop(it.toSong()) }
+            }
+        }
+    }
+
+    private fun click(id: Int, run: () -> Unit) {
+        val kind = when (id) {
+            R.id.play, R.id.prev, R.id.next, R.id.miniPlay, R.id.miniNext, R.id.shuffle, R.id.repeat -> Haptics.Kind.PLAYER
+            R.id.miniLike, R.id.fullLike -> Haptics.Kind.LIKE
+            else -> Haptics.Kind.TAP
+        }
+        findViewById<View>(id).setOnClickListener { Haptics.play(kind); run() }
+    }
+    private fun text(id: Int, words: String) = findViewById<TextView>(id).run { if (text.toString() != words) text = words }
+
+    private fun clock(seconds: Long): String {
+        val rest = "%02d".format(seconds % 60)
+        return if (seconds >= 3600) "%d:%02d:%s".format(seconds / 3600, seconds / 60 % 60, rest) else "${seconds / 60}:$rest"
+    }
+
+    /** Fills a row with a song. [extra] replaces the line below its name. */
+    fun fillSongRow(row: View, song: Song, extra: String?, onMore: () -> Unit) {
+        val now = song.id == player?.currentMediaItem?.mediaId
+        row.findViewById<TextView>(R.id.name).apply { text = song.title; setTextColor(if (now) accent() else getColor(R.color.text)) }
+        row.findViewById<TextView>(R.id.by).text = if (extra == null) "${song.channel}  ${clock(song.seconds)}" else "$extra  ${song.channel}"
+        row.findViewById<View>(R.id.saved).visibility = if (Downloads.has(song)) View.VISIBLE else View.GONE
+        showCover(row.findViewById(R.id.art), song, 160)
+        row.findViewById<View>(R.id.more).apply {
+            contentDescription = "More options: ${song.title}"
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); onMore() }
+        }
+    }
+
+    private val resultAdapter = object : BaseAdapter() {
+        override fun getCount() = results.size
+        override fun getItem(index: Int) = results[index]
+        override fun getItemId(index: Int) = index.toLong()
+        override fun getView(index: Int, old: View?, parent: ViewGroup): View {
+            val row = old ?: layoutInflater.inflate(R.layout.row, parent, false).also { it.findViewById<View>(R.id.art).clipToOutline = true }
+            row.setBackgroundColor(if (index < (album?.songs?.size ?: 0)) getColor(R.color.panel) else 0)
+            fillSongRow(row, results[index], null) { showOptions(results[index]) }
+            return row
+        }
+    }
+
+    private val suggestionAdapter = object : BaseAdapter() {
+        override fun getCount() = suggestions.size
+        override fun getItem(index: Int) = suggestions[index]
+        override fun getItemId(index: Int) = index.toLong()
+        override fun getView(index: Int, old: View?, parent: ViewGroup): View {
+            val row = old ?: layoutInflater.inflate(R.layout.suggestion, parent, false)
+            val words = suggestions[index]
+            row.findViewById<TextView>(R.id.words).text = words
+            row.findViewById<View>(R.id.fill).apply {
+                contentDescription = "Edit: $words"
+                setOnClickListener { query.setText("$words "); query.setSelection(query.length()) }
+            }
+            return row
+        }
+    }
+
+    private class Shelf(var songs: List<Song>, var more: More?) { var loading = false; var mood: String? = null }
+
+    /** What stays on screen when Android redraws it for a new theme. */
+    private class Kept(
+        val page: Page, val albums: List<Album>, val album: Album?, val others: List<Song>, val results: List<Song>, val more: More?, val rowsShown: Int, val lastSearch: String, val note: String, val shelves: HashMap<String, Shelf>,
+        val settings: Boolean, val picture: Bitmap?, val x: Float, val y: Float
+    )
+
+    companion object {
+        const val SHOW_MOOD = "local.musicplayer.MOOD"
+        private const val FIRST_ROWS = 2
+        private const val ROW_SONGS = 10 // songs in a sideways row
+        private const val FOR_YOU = "@for you"
+        private var kept: Kept? = null
+        private var started = false // stays true while the app is in memory
+        val EASE = PathInterpolator(0.05f, 0.7f, 0.1f, 1f) // Material's emphasized motion
+        val EASE_OUT = PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
+        /** The rows of a language: title, words to look for, and mood */
+        val MOODS = listOf(
+            Triple("Trending in %s", "trending %s songs", ""), Triple("%s love songs", "%s love songs", "love"), Triple("%s party songs", "%s party songs", "party"),
+            Triple("New in %s", "new %s songs", ""), Triple("%s melodies", "%s melody songs", "melody"), Triple("Sad %s songs", "sad %s songs", "sad"),
+            Triple("%s dance songs", "%s dance songs", "dance"), Triple("Old %s hits", "old %s hit songs", "old"),
+            Triple("%s devotional songs", "%s devotional songs", "devotional"), Triple("%s workout songs", "%s workout songs", "workout")
+        )
+    }
+}

@@ -1,0 +1,239 @@
+{
+ "Hindi": {
+  "artists": [
+   "Arijit Singh",
+   "Shreya Ghoshal",
+   "Atif Aslam",
+   "Pritam",
+   "A.R. Rahman",
+   "Jubin Nautiyal",
+   "Neha Kakkar",
+   "Sonu Nigam",
+   "Kishore Kumar",
+   "Lata Mangeshkar",
+   "Badshah",
+   "Vishal Mishra"
+  ],
+  "actors": [
+   "Shah Rukh Khan",
+   "Salman Khan",
+   "Aamir Khan",
+   "Ranbir Kapoor",
+   "Ranveer Singh",
+   "Hrithik Roshan",
+   "Akshay Kumar",
+   "Deepika Padukone",
+   "Alia Bhatt",
+   "Kajol",
+   "Amitabh Bachchan",
+   "Kartik Aaryan"
+  ]
+ },
+ "Tamil": {
+  "artists": [
+   "Anirudh Ravichander",
+   "A.R. Rahman",
+   "Ilaiyaraaja",
+   "Yuvan Shankar Raja",
+   "Harris Jayaraj",
+   "Sid Sriram",
+   "Hariharan",
+   "K.S. Chithra",
+   "G.V. Prakash Kumar",
+   "Santhosh Narayanan",
+   "S.P. Balasubrahmanyam",
+   "Dhanush"
+  ],
+  "actors": [
+   "Vijay",
+   "Ajith Kumar",
+   "Rajinikanth",
+   "Kamal Haasan",
+   "Suriya",
+   "Dhanush",
+   "Karthi",
+   "Vikram",
+   "Sivakarthikeyan",
+   "Vijay Sethupathi",
+   "Nayanthara",
+   "Trisha"
+  ]
+ },
+ "Telugu": {
+  "artists": [
+   "Devi Sri Prasad",
+   "Thaman S",
+   "Sid Sriram",
+   "S.P. Balasubrahmanyam",
+   "K.S. Chithra",
+   "M.M. Keeravani",
+   "Anurag Kulkarni",
+   "Karthik",
+   "Ram Miriyala",
+   "Mangli",
+   "Mickey J. Meyer",
+   "Harris Jayaraj"
+  ],
+  "actors": [
+   "Prabhas",
+   "Mahesh Babu",
+   "Allu Arjun",
+   "Pawan Kalyan",
+   "Jr NTR",
+   "Ram Charan",
+   "Chiranjeevi",
+   "Nani",
+   "Vijay Deverakonda",
+   "Ravi Teja",
+   "Samantha",
+   "Rashmika Mandanna"
+  ]
+ },
+ "Malayalam": {
+  "artists": [
+   "K.J. Yesudas",
+   "K.S. Chithra",
+   "Vineeth Sreenivasan",
+   "Sushin Shyam",
+   "Shaan Rahman",
+   "Gopi Sundar",
+   "Vidyasagar",
+   "M.G. Sreekumar",
+   "Sithara Krishnakumar",
+   "Haricharan",
+   "Jakes Bejoy",
+   "Rex Vijayan"
+  ],
+  "actors": [
+   "Mohanlal",
+   "Mammootty",
+   "Dulquer Salmaan",
+   "Fahadh Faasil",
+   "Prithviraj Sukumaran",
+   "Nivin Pauly",
+   "Tovino Thomas",
+   "Dileep",
+   "Manju Warrier",
+   "Nazriya Nazim",
+   "Asif Ali",
+   "Kunchacko Boban"
+  ]
+ },
+ "Kannada": {
+  "artists": [
+   "Vijay Prakash",
+   "Rajesh Krishnan",
+   "Arjun Janya",
+   "V. Harikrishna",
+   "Sanjith Hegde",
+   "B. Ajaneesh Loknath",
+   "Ravi Basrur",
+   "S.P. Balasubrahmanyam",
+   "Shreya Ghoshal",
+   "Sonu Nigam",
+   "Raghu Dixit",
+   "Charan Raj"
+  ],
+  "actors": [
+   "Yash",
+   "Puneeth Rajkumar",
+   "Sudeep",
+   "Darshan",
+   "Rakshit Shetty",
+   "Rishab Shetty",
+   "Shiva Rajkumar",
+   "Upendra",
+   "Ganesh",
+   "Dhruva Sarja",
+   "Dr. Rajkumar",
+   "Radhika Pandit"
+  ]
+ },
+ "Punjabi": {
+  "artists": [
+   "Diljit Dosanjh",
+   "AP Dhillon",
+   "Karan Aujla",
+   "Sidhu Moose Wala",
+   "Guru Randhawa",
+   "Ammy Virk",
+   "B Praak",
+   "Jasmine Sandlas",
+   "Shubh",
+   "Harrdy Sandhu",
+   "Gippy Grewal",
+   "Satinder Sartaaj"
+  ],
+  "actors": [
+   "Diljit Dosanjh",
+   "Ammy Virk",
+   "Gippy Grewal",
+   "Sonam Bajwa",
+   "Neeru Bajwa",
+   "Jimmy Sheirgill",
+   "Amrinder Gill",
+   "Sargun Mehta"
+  ]
+ },
+ "Bengali": {
+  "artists": [
+   "Anupam Roy",
+   "Arijit Singh",
+   "Shreya Ghoshal",
+   "Rupankar Bagchi",
+   "Nachiketa",
+   "Anjan Dutt",
+   "Iman Chakraborty",
+   "Jeet Gannguli"
+  ],
+  "actors": [
+   "Dev",
+   "Jeet",
+   "Prosenjit Chatterjee",
+   "Uttam Kumar",
+   "Koel Mallick",
+   "Ankush Hazra",
+   "Abir Chatterjee",
+   "Subhashree Ganguly"
+  ]
+ },
+ "Marathi": {
+  "artists": [
+   "Ajay-Atul",
+   "Shankar Mahadevan",
+   "Avadhoot Gupte",
+   "Swapnil Bandodkar",
+   "Vaishali Samant",
+   "Bela Shende",
+   "Adarsh Shinde",
+   "Asha Bhosle"
+  ],
+  "actors": [
+   "Riteish Deshmukh",
+   "Swapnil Joshi",
+   "Ankush Chaudhari",
+   "Sai Tamhankar",
+   "Rinku Rajguru",
+   "Akash Thosar",
+   "Mukta Barve",
+   "Subodh Bhave"
+  ]
+ },
+ "English": {
+  "artists": [
+   "Taylor Swift",
+   "Ed Sheeran",
+   "The Weeknd",
+   "Justin Bieber",
+   "Billie Eilish",
+   "Bruno Mars",
+   "Coldplay",
+   "Dua Lipa",
+   "Eminem",
+   "Adele",
+   "Drake",
+   "Imagine Dragons"
+  ],
+  "actors": []
+ }
+}
