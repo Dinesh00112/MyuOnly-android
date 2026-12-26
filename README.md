@@ -1,27 +1,61 @@
-# Music Player (Android)
+# Music Player for Android
 
-An Android music player that plays the audio of YouTube songs.
+A light Android music player for songs and film albums. It plays sound only, with no video.
 
-**Before you use it:** it gets audio from YouTube without ads, which is against YouTube's Terms of Service. It can stop
-working at any time. It is not on Google Play. The music belongs to its owners.
+> **Please read first.** The app gets audio from YouTube without ads. That is against YouTube's Terms of Service, so it
+> can stop working at any time. It is meant for personal use. All music belongs to its owners.
+
+## Features
+
+- **Search** songs and films. A film opens as an album and plays through in order before similar songs follow.
+- **Library:** playlists, liked songs, recently and most played, a queue you can reorder, offline downloads.
+- **Player:** lyrics, swipe gestures, a mini player, sleep timer, shuffle and repeat.
+- **Sound:** automatic, low, medium or high quality.
+- **Looks:** light and dark themes, six colours or your own, a matching app icon, beat lights with adjustable
+  sensitivity, home screen widgets.
+- **Feel:** optional haptics, including vibration with the beat while the full player is open.
+- **Backup:** save and restore your library as a file.
+
+## Requirements
+
+Android 8.0 or newer. Picking your own colour needs Android 11 or newer.
 
 ## Install
 
-Download the APK from the Releases page, open it on your phone, and allow installing from your browser when Android asks.
+1. Download the APK from this repository's **Releases** page.
+2. Open the file on your phone.
+3. When Android asks, allow your browser or file manager to install apps.
 
-## Build
+## Using it
 
-You need JDK 17 and the Android SDK.
+| To | Do this |
+| --- | --- |
+| Show lyrics | Swipe up on the full player |
+| Close the player | Swipe down |
+| Change song | Swipe left or right on the cover or mini player |
+| Add to a playlist or queue | Tap the three dots beside a song |
+| Change settings | Library, then the gear |
+
+## Permissions
+
+Internet, playback with the screen off, vibration and notifications. "Find a song by listening" opens Google's song
+search, so the app never uses the microphone.
+
+## Build from source
+
+You need JDK 17 and the Android SDK (API 36).
 
 ```bash
 ./gradlew :app:assembleRelease
 ```
 
-## What it asks for
+The file appears in `app/build/outputs/apk/release/`.
 
-Internet access, playback while the screen is off, vibration and notifications. "Find a song by listening" opens
-Google's song search, so the app never uses the microphone.
+## When songs stop playing
 
-## Licence
+YouTube changes often. Update the NewPipeExtractor version in `app/build.gradle.kts` and build again.
 
-GPL-3.0. It uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), which is GPL-3.0.
+## Contributing and licence
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [GPL-3.0](LICENSE). Uses
+[NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0).
