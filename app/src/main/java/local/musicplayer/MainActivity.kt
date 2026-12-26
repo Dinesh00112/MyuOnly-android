@@ -1710,7 +1710,7 @@ class MainActivity : AppCompatActivity() {
     private fun followBeat() {
         seek.removeCallbacks(beat)
         val seen = beatBright > 0 && if (playerOpen) beatFull else beatMini
-        val felt = beatFelt // wherever in the app the person is, but never with the app off the screen
+        val felt = beatFelt && playerOpen // the music is felt only while the full player is on the screen
         val free = player?.isPlaying == true && !settingsOpen && !mood.isOpen
         val playing = free && (seen || felt)
         Beat.watched = playing
