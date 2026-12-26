@@ -672,7 +672,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // The full player. It follows the finger, and blurs on its way to the mini player and between the cover and the lyrics.
+    // The full player. It follows the finger on its way to the mini player, and blurs between the cover and the lyrics.
 
     private var playerPart = 1f // 0 is open, 1 is closed
     private var playerMove: ValueAnimator? = null
@@ -696,11 +696,68 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Where a view is laid out inside another, whatever it is being moved or scaled by. */
+    private fun spot(view: View, inside: View): Pair<Float, Float> {
+        var x = 0f
+        var y = 0f
+        var at = view
+        while (at !== inside) { x += at.left; y += at.top; at = at.parent as? View ?: break }
+        return x to y
+    }
+
+    /** How far down the full player travels: to where the mini player stands. */
+    private fun travel(): Float {
+        val root = findViewById<View>(R.id.root)
+        val mini = findViewById<View>(R.id.mini)
+        return if (mini.height > 0) spot(mini, root).second else root.height.toFloat()
+    }
+
+    // The player shrinks into the mini player, its cover flying to the small one, while the page behind comes into focus.
     private fun placePlayer(part: Float) {
         playerPart = part
-        full.translationY = findViewById<View>(R.id.root).height * part
-        full.alpha = 1 - 0.3f * part
-        blur(full, 90 * part)
+        val root = findViewById<View>(R.id.root)
+        val mini = findViewById<View>(R.id.mini)
+        val down = travel()
+        full.translationY = down * part
+        full.alpha = ((1 - part) / 0.25f).coerceIn(0f, 1f)
+        val moving = part > 0f && part < 1f
+        blur(findViewById(R.id.content), if (moving) 45 * (1 - part) else 0f)
+
+        val small = if (mini.height > 0) spot(mini, root) else 0f to down
+        full.clipToOutline = part > 0f
+        full.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                val tall = view.height + ((if (mini.height > 0) mini.height else view.height) - view.height) * part
+                val right = view.width + (small.first + mini.width - view.width) * if (mini.width > 0) part else 0f
+                outline.setRoundRect((small.first * part).toInt(), 0, right.toInt(), tall.toInt(), dp(16) * minOf(1f, part * 4))
+            }
+        }
+        full.invalidateOutline()
+
+        val rest = (1 - part * 2.2f).coerceIn(0f, 1f)
+        val inner = findViewById<android.view.ViewGroup>(R.id.fullInner)
+        inner.getChildAt(0).alpha = rest
+        findViewById<View>(R.id.fullWords).alpha = rest
+
+        val picture = findViewById<View>(R.id.fullPicture)
+        val art = findViewById<View>(R.id.fullArt)
+        val thumb = findViewById<View>(R.id.miniArt)
+        val flies = part > 0f && lyricsPart == 0f && art.width > 0 && thumb.width > 0
+        picture.pivotX = 0f
+        picture.pivotY = 0f
+        val size = if (flies) 1 + (thumb.width.toFloat() / art.width - 1) * part else 1f
+        picture.scaleX = size
+        picture.scaleY = size
+        if (flies) {
+            val from = spot(art, full)
+            val to = spot(thumb, root)
+            val frame = spot(picture, full)
+            picture.translationX = from.first + (to.first - from.first) * part - frame.first - (from.first - frame.first) * size
+            picture.translationY = from.second + (to.second - from.second) * part - down * part - frame.second - (from.second - frame.second) * size
+        } else {
+            picture.translationX = 0f
+            picture.translationY = 0f
+        }
     }
 
     private fun openPlayer(open: Boolean) {
@@ -712,7 +769,7 @@ class MainActivity : AppCompatActivity() {
             playerMove = glide(playerPart, 0f, 420, EASE, ::placePlayer)
             drawLyrics(false)
             if (gestures && !prefs.getBoolean("gestures told", false)) { prefs.edit().putBoolean("gestures told", true).apply(); say("Swipe up for lyrics, down to close") }
-        } else playerMove = glide(playerPart, 1f, 280, if (playerPart > 0) EASE else EASE_OUT, ::placePlayer) { full.visibility = View.GONE; blur(full, 0f) }
+        } else playerMove = glide(playerPart, 1f, 280, if (playerPart > 0) EASE else EASE_OUT, ::placePlayer) { full.visibility = View.GONE }
         WindowCompat.getInsetsController(window, full).run { isAppearanceLightStatusBars = !isNight; isAppearanceLightNavigationBars = !isNight }
         updateBack()
     }
@@ -741,7 +798,7 @@ class MainActivity : AppCompatActivity() {
             when (swipe) {
                 Swipe.LYRICS -> placeLyrics((-far / (full.height * 0.4f)).coerceIn(0f, 1f))
                 Swipe.COVER -> placeLyrics((1 - far / (full.height * 0.4f)).coerceIn(0f, 1f))
-                Swipe.CLOSE -> placePlayer((far / full.height.coerceAtLeast(1)).coerceIn(0f, 1f))
+                Swipe.CLOSE -> placePlayer((far / travel().coerceAtLeast(1f)).coerceIn(0f, 1f))
             }
         }
         full.ended = { far, speed, broken ->
@@ -897,6 +954,12 @@ class MainActivity : AppCompatActivity() {
         }
         val bright = findViewById<com.google.android.material.chip.ChipGroup>(R.id.beatStrength).apply { isSingleSelection = true; isSelectionRequired = true }
         listOf("Soft", "Normal", "Bright").forEachIndexed { i, words -> bright.addView(chip(words, prefs.getInt("beat strength", 1) == i) { prefs.edit().putInt("beat strength", i).apply() }) }
+        findViewById<com.google.android.material.slider.Slider>(R.id.beatSensitivity).apply {
+            value = (prefs.getInt("beat sensitivity", 50) / 10 * 10).coerceIn(0, 100).toFloat()
+            addOnChangeListener { _, now, byHand -> if (byHand) { Haptics.play(Haptics.Kind.TAP); prefs.edit().putInt("beat sensitivity", now.toInt()).apply(); readBeat() } }
+        }
+        val colours = findViewById<com.google.android.material.chip.ChipGroup>(R.id.beatColour).apply { isSingleSelection = true; isSelectionRequired = true }
+        listOf("Album art", "My colour").forEachIndexed { i, words -> colours.addView(chip(words, prefs.getInt("beat colour", 0) == i) { prefs.edit().putInt("beat colour", i).apply() }) }
         val places = findViewById<com.google.android.material.chip.ChipGroup>(R.id.beatPlaces)
         for ((words, key) in listOf("Full player" to "beat full", "Mini player" to "beat mini")) places.addView(chip(words, prefs.getBoolean(key, true)) { prefs.edit().putBoolean(key, isChecked).apply() })
         readBeat()
@@ -1599,12 +1662,23 @@ class MainActivity : AppCompatActivity() {
     private var beatFelt = false
     private var lastHit = 0L
     private var lastTouch = 0f
+    private var beatCurve = 1f // above 1 only hard hits light up, below 1 soft ones do too
+    private var artColour: Int? = null
+
+    /** The beat lights take the colour of the song's picture, or the colour chosen for the app. */
+    private fun paintGlow() {
+        val colour = artColour.takeIf { prefs.getInt("beat colour", 0) == 0 } ?: accent()
+        glow.color = colour
+        miniGlow.color = colour
+    }
 
     private fun readBeat() {
         beatBright = if (beatOn) listOf(0.35f, 0.65f, 1f)[prefs.getInt("beat strength", 1).coerceIn(0, 2)] else 0f
         beatFull = prefs.getBoolean("beat full", true)
         beatMini = prefs.getBoolean("beat mini", true)
         beatFelt = Haptics.possible && Haptics.on && Haptics.uses(Haptics.Kind.BEAT)
+        beatCurve = Math.pow(2.0, (50 - prefs.getInt("beat sensitivity", 50)) / 25.0).toFloat()
+        paintGlow()
     }
 
     private val miniGlow by lazy { findViewById<MiniGlow>(R.id.miniGlow) }
@@ -1628,7 +1702,7 @@ class MainActivity : AppCompatActivity() {
         val free = player?.isPlaying == true && !settingsOpen && !mood.isOpen
         val playing = free && (seen || felt)
         Beat.watched = playing
-        val hit = if (playing) Beat.now() else 0f
+        val hit = if (playing) Math.pow(Beat.now().toDouble(), beatCurve.toDouble()).toFloat() else 0f
         val time = android.os.SystemClock.elapsedRealtime()
         if (felt && playing) {
             // A hit stands out from what was just felt. The bar sinks again within a fraction of a second.
@@ -1669,8 +1743,8 @@ class MainActivity : AppCompatActivity() {
         val cover = covers[url]
         if (cover == null || shownCover == url) return
         shownCover = url
-        glow.color = lively(Bitmap.createScaledBitmap(cover, 1, 1, true).getPixel(0, 0))
-        miniGlow.color = glow.color
+        artColour = lively(Bitmap.createScaledBitmap(cover, 1, 1, true).getPixel(0, 0))
+        paintGlow()
         val view = findViewById<ImageView>(R.id.backdrop)
         val next = BitmapDrawable(resources, softened(cover))
         val old = (view.drawable as? TransitionDrawable)?.getDrawable(1) ?: getDrawable(android.R.color.transparent)!!
