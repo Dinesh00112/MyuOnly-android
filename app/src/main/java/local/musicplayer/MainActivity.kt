@@ -363,10 +363,10 @@ class MainActivity : AppCompatActivity() {
         if (!ValueAnimator.areAnimatorsEnabled()) return
         splash.visibility = View.VISIBLE
         WindowCompat.getInsetsController(window, splash).run { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }
-        // The phone shows the still logo first. Continue from there: dance, then settle back into the logo.
+        // Sound bars draw an M and turn into the logo.
         findViewById<View>(R.id.splashGlow).animate().alpha(1f).setDuration(500)
         name.animate().alpha(1f).translationY(dp(92).toFloat()).setStartDelay(150).setDuration(500).setInterpolator(EASE)
-        ValueAnimator.ofFloat(0f, 1.7f).setDuration(1700).apply {
+        ValueAnimator.ofFloat(0f, 2.3f).setDuration(2300).apply {
             interpolator = null
             addUpdateListener { logo.seconds = it.animatedValue as Float }
             addListener(object : android.animation.AnimatorListenerAdapter() {

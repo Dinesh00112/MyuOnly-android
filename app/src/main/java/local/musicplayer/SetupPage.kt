@@ -21,6 +21,25 @@ class Names(context: Context) {
     fun artists(language: String) = read(all.getJSONObject(language).getJSONArray("artists"))
     fun actors(language: String) = read(all.getJSONObject(language).getJSONArray("actors"))
 
+    private val tag by lazy { Regex("[(\\[][^)\\]]*\\b(${languages.joinToString("|")})\\b", RegexOption.IGNORE_CASE) }
+    private val singersOf by lazy { languages.associateWith { one -> artists(one).map { it.lowercase() }.toSet() } }
+
+    /** The languages a song seems to be in: named in its title, or else those its singers are listed under. Often unknown. */
+    private fun languagesOf(song: Song): List<String> {
+        tag.find(song.title)?.let { found -> return languages.filter { it.equals(found.groupValues[1], true) } }
+        val who = Taste.singers(song).map { it.lowercase() }
+        return languages.filter { one -> who.any { it in singersOf.getValue(one) } }
+    }
+
+    /** Leaves out suggestions that look like another language than the song they follow. When that song does not tell, most of the suggestions do. */
+    fun sameLanguage(found: List<Song>, after: Song): List<Song> {
+        val language = languagesOf(after).singleOrNull() ?: run {
+            val votes = found.mapNotNull { languagesOf(it).singleOrNull() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+            votes.firstOrNull()?.takeIf { it.value > 1 && it.value > (votes.getOrNull(1)?.value ?: 0) }?.key
+        } ?: return found
+        return found.filter { one -> languagesOf(one).let { it.isEmpty() || language in it } }
+    }
+
     /** Whether a name is known only for other languages than this one. */
     fun elsewhere(name: String, language: String) =
         languages.filter { one -> (artists(one) + actors(one)).any { it.equals(name, true) } }.let { it.isNotEmpty() && language !in it }

@@ -170,6 +170,7 @@ class PlaybackService : MediaSessionService() {
     private val waiting = ArrayDeque<Song>() // found, but not in the playlist yet
     private val suggested = HashSet<String>()
     private var finding = false
+    private val names by lazy { Names(this) }
 
     private fun keepGoing(player: Player) {
         val song = player.currentMediaItem?.toSong() ?: return
@@ -183,7 +184,7 @@ class PlaybackService : MediaSessionService() {
             screen.post {
                 finding = false
                 Store.moodOf(song.id)?.let { mood -> for (one in found) Store.moods.putIfAbsent(one.id, mood) }
-                waiting.addAll(Taste.now().rank(found))
+                waiting.addAll(names.sameLanguage(found, song)) // YouTube's order: ranking by taste brought in favourite singers of other languages
                 suggested += song.id
                 if (found.isNotEmpty() && player.currentMediaItem?.mediaId == song.id) addSimilar(player)
             }
