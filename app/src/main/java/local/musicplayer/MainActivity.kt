@@ -152,7 +152,11 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(state: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(state)
-        Accent.entries.getOrNull(prefs.getInt("accent", 0))?.takeIf { it.style != 0 }?.let { theme.applyStyle(it.style, true) }
+        Accent.entries.getOrNull(prefs.getInt("accent", 0))?.takeIf { it.style != 0 }?.let {
+            // Putting the colour in also lays Material's own colours over the theme, so the app's theme goes back on top.
+            if (it == Accent.Custom) { applyOwnColour(this, ownColour); theme.applyStyle(R.style.Base, true) }
+            theme.applyStyle(it.style, true)
+        }
         setContentView(R.layout.main)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -551,15 +555,41 @@ class MainActivity : AppCompatActivity() {
         sheet.show()
     }
 
+    /** The quality choices, each with a line saying what it is for. */
     private fun chooseQuality() {
         val saved = player?.currentMediaItem?.let { Downloads.file(it.mediaId) } != null
-        val names = Quality.NAMES.mapIndexed { i, name -> if (i == 0 && Quality.chosen == 0 && !saved && Quality.now > 0) "$name, now ${Quality.now} kbps" else name }
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("Sound quality").setSingleChoiceItems(names.toTypedArray(), Quality.chosen) { dialog, i ->
-            Haptics.play(Haptics.Kind.TAP)
-            Quality.chosen = i
-            dialog.dismiss()
-            if (saved) say("This song is downloaded, so it stays in the best quality")
-        }.setNegativeButton("Cancel", null).show()
+        val sheet = BottomSheetDialog(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(20), dp(12), dp(20)) }
+        list.addView(TextView(this).apply { text = "Sound quality"; textSize = 20f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.text)); setPadding(dp(12), 0, dp(12), dp(12)) })
+        val hints = listOf(if (saved) "This song is downloaded, in the best quality" else if (Quality.chosen == 0 && Quality.now > 0) "Follows your internet speed. Now ${Quality.now} kbps" else "Follows your internet speed",
+            "Least data, starts fastest", "Balanced", "Best sound, most data")
+        for ((i, name) in listOf("Automatic", "Low", "Medium", "High").withIndex()) list.addView(LinearLayout(this).apply {
+            val on = i == Quality.chosen
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            minimumHeight = dp(64)
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(if (on) tint() else 0) }
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(context).apply { text = name; textSize = 16f; setTextColor(getColor(R.color.text)) })
+                addView(TextView(context).apply { text = hints[i]; textSize = 13f; setTextColor(getColor(R.color.dim)) })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            if (on) addView(ImageView(context).apply { setImageResource(R.drawable.ic_done); setColorFilter(accent()) }, LinearLayout.LayoutParams(dp(24), dp(24)))
+            isSelected = on
+            setOnClickListener {
+                Haptics.play(Haptics.Kind.TAP)
+                Quality.chosen = i
+                sheet.dismiss()
+                drawQuality()
+                if (saved) say("This song is downloaded, so it stays in the best quality")
+            }
+        }, LinearLayout.LayoutParams(-1, -2))
+        sheet.setContentView(list)
+        sheet.show()
+    }
+
+    private fun drawQuality() {
+        (findViewById<com.google.android.material.chip.ChipGroup>(R.id.qualityChips).getChildAt(Quality.chosen) as? Chip)?.isChecked = true
     }
 
     private fun blurBehind(on: Boolean) {
@@ -798,6 +828,7 @@ class MainActivity : AppCompatActivity() {
         val more = findViewById<View>(R.id.hapticsMore)
         fun show() { more.visibility = if (Haptics.possible && Haptics.on) View.VISIBLE else View.GONE }
         switch.visibility = if (Haptics.possible) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.hapticsSection).visibility = switch.visibility
         switch.isChecked = Haptics.on
         switch.setOnClickListener { Haptics.on = switch.isChecked; if (Haptics.on) Haptics.feel(); show() }
         show()
@@ -820,6 +851,10 @@ class MainActivity : AppCompatActivity() {
             isChecked = themeOf(context) == mode
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (themeOf(context) != mode) setTheme(mode, this) }
         })
+        val qualities = findViewById<com.google.android.material.chip.ChipGroup>(R.id.qualityChips).apply { isSingleSelection = true; isSelectionRequired = true }
+        listOf("Auto", "Low", "Medium", "High").forEachIndexed { i, words -> qualities.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
+            id = View.generateViewId(); text = words; isCheckable = true; isChecked = Quality.chosen == i; setOnClickListener { Haptics.play(Haptics.Kind.TAP); Quality.chosen = i }
+        }) }
         startScreen()
         showAmbient()
         findViewById<MaterialSwitch>(R.id.ambientSwitch).apply {
@@ -888,17 +923,39 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.backdrop).visibility = if (prefs.getBoolean("ambient", true)) View.VISIBLE else View.INVISIBLE
     }
 
+    private val ownColour get() = prefs.getInt("own colour", 0xFF3CCFBD.toInt())
+
+    private fun pickColour() {
+        val preview = TextView(this).apply { text = "Buttons, links and switches"; textSize = 16f; gravity = android.view.Gravity.CENTER; setPadding(0, dp(8), 0, 0) }
+        val dark = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        fun show(colour: Int) = preview.setTextColor(readable(colour, dark))
+        val picker = ColourPicker(this, ownColour) { show(it) }
+        show(ownColour)
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(preview); addView(picker) }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("Your own colour").setView(body)
+            .setPositiveButton("Use this colour") { _, _ ->
+                prefs.edit().putInt("own colour", picker.colour).putInt("accent", Accent.Custom.ordinal).apply()
+                recreate()
+            }.setNegativeButton("Cancel", null).show()
+    }
+
     private fun drawSwatches() {
         val row = findViewById<LinearLayout>(R.id.colours)
         val chosen = prefs.getInt("accent", 0)
-        for (accent in Accent.entries) row.addView(ImageView(this).apply {
-            val dot = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(getColor(accent.swatch)); setSize(dp(32), dp(32)) }
+        for (accent in Accent.entries) if (accent != Accent.Custom || Build.VERSION.SDK_INT >= 30) row.addView(ImageView(this).apply {
+            val dot = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL; setSize(dp(32), dp(32))
+                // Your own colour shows as all the colours together.
+                if (accent == Accent.Custom) { gradientType = android.graphics.drawable.GradientDrawable.SWEEP_GRADIENT; colors = intArrayOf(0xFFFF4444.toInt(), 0xFFFFCC33.toInt(), 0xFF44DD66.toInt(), 0xFF33CCFF.toInt(), 0xFF6666FF.toInt(), 0xFFEE44CC.toInt(), 0xFFFF4444.toInt()) }
+                else setColor(getColor(accent.swatch))
+            }
             if (accent.ordinal == chosen) dot.setStroke(dp(3), getColor(R.color.text))
             setImageDrawable(android.graphics.drawable.InsetDrawable(dot, dp(8)))
-            contentDescription = "${accent.name} colour"
+            contentDescription = if (accent == Accent.Custom) "Your own colour" else "${accent.name} colour"
             isSelected = accent.ordinal == chosen
             setOnClickListener {
                 Haptics.play(Haptics.Kind.TAP)
+                if (accent == Accent.Custom) return@setOnClickListener pickColour()
                 if (accent.ordinal == prefs.getInt("accent", 0)) return@setOnClickListener
                 prefs.edit().putInt("accent", accent.ordinal).apply()
                 recreate()

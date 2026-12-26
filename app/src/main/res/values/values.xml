@@ -100,4 +100,35 @@
         <item name="colorSecondary">@color/accent_red</item>
         <item name="colorSecondaryContainer">@color/tint_red</item>
     </style>
+    <style name="Section">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingHorizontal">24dp</item>
+        <item name="android:paddingTop">20dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+    </style>
+    <style name="Divider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:layout_marginStart">24dp</item>
+        <item name="android:layout_marginEnd">24dp</item>
+        <item name="android:background">@color/line</item>
+    </style>
+    <!-- Filled in with the person's own colour when the app opens -->
+    <color name="accent_custom">#0B7F74</color>
+    <color name="on_accent_custom">#FFFFFF</color>
+    <color name="tint_custom">#CDE8E4</color>
+    <style name="Accent.Custom" parent="">
+        <item name="colorPrimary">@color/accent_custom</item>
+        <item name="colorOnPrimary">@color/on_accent_custom</item>
+        <item name="colorControlActivated">@color/accent_custom</item>
+        <item name="colorSecondary">@color/accent_custom</item>
+        <item name="colorSecondaryContainer">@color/tint_custom</item>
+    </style>
 </resources>

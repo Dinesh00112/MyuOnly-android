@@ -130,13 +130,16 @@
             <ImageButton android:id="@+id/closeSettings" style="@style/Icon" android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_back" android:contentDescription="Back" />
             <TextView style="@style/Heading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="Settings" />
         </LinearLayout>
-        <ScrollView android:layout_width="match_parent" android:layout_height="match_parent"><LinearLayout android:id="@+id/settingsBody" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <ScrollView android:layout_width="match_parent" android:layout_height="match_parent"><LinearLayout android:id="@+id/settingsBody" android:paddingHorizontal="@dimen/settings_side" android:paddingBottom="24dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView style="@style/Section" android:text="Appearance" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:paddingHorizontal="24dp" android:text="Theme" android:textSize="16sp" android:textColor="@color/text" />
         <com.google.android.material.chip.ChipGroup android:id="@+id/themes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:paddingHorizontal="24dp" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="24dp" android:paddingTop="12dp" android:text="Colour" android:textSize="16sp" android:textColor="@color/text" />
         <LinearLayout android:id="@+id/colours" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingHorizontal="16dp" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/ambientSwitch" android:layout_width="match_parent" android:layout_height="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
             android:text="Colourful background" android:textSize="16sp" android:textColor="@color/text" />
+        <View style="@style/Divider" />
+        <TextView style="@style/Section" android:text="Beat glow" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/beatSwitch" android:layout_width="match_parent" android:layout_height="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
             android:text="Glow with the beat" android:textSize="16sp" android:textColor="@color/text" />
         <LinearLayout android:id="@+id/beatMore" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingBottom="8dp">
@@ -145,12 +148,19 @@
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Glow in" android:textSize="14sp" android:textColor="@color/dim" />
             <com.google.android.material.chip.ChipGroup android:id="@+id/beatPlaces" android:layout_width="match_parent" android:layout_height="wrap_content" />
         </LinearLayout>
+        <View style="@style/Divider" />
+        <TextView style="@style/Section" android:text="Playing" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/lyricsSwitch" android:layout_width="match_parent" android:layout_height="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
             android:text="Show lyrics in the full player" android:textSize="16sp" android:textColor="@color/text" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/gesturesSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
             android:text="Swipe up for lyrics, down to go back" android:textSize="16sp" android:textColor="@color/text" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/similarSwitch" android:layout_width="match_parent" android:layout_height="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
             android:text="Keep playing similar songs" android:textSize="16sp" android:textColor="@color/text" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="24dp" android:paddingTop="8dp" android:text="Sound quality" android:textSize="16sp" android:textColor="@color/text" />
+        <com.google.android.material.chip.ChipGroup android:id="@+id/qualityChips" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="24dp" />
+        <LinearLayout android:id="@+id/hapticsSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <View style="@style/Divider" />
+        <TextView style="@style/Section" android:text="Haptics" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/hapticsSwitch" android:layout_width="match_parent" android:layout_height="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
             android:text="Haptics" android:textSize="16sp" android:textColor="@color/text" />
         <LinearLayout android:id="@+id/hapticsMore" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingBottom="8dp">
@@ -159,6 +169,9 @@
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Vibrate for" android:textSize="14sp" android:textColor="@color/dim" />
             <com.google.android.material.chip.ChipGroup android:id="@+id/hapticsKinds" android:layout_width="match_parent" android:layout_height="wrap_content" />
         </LinearLayout>
+        </LinearLayout>
+        <View style="@style/Divider" />
+        <TextView style="@style/Section" android:text="Your music and data" />
         <TextView android:id="@+id/addWidget" android:layout_width="match_parent" android:layout_height="64dp" android:gravity="center_vertical" android:paddingHorizontal="24dp" android:background="?android:selectableItemBackground" android:text="Add a home screen widget" android:textSize="16sp" android:textColor="@color/text" />
         <TextView android:id="@+id/changeChoices" android:layout_width="match_parent" android:layout_height="64dp" android:gravity="center_vertical" android:paddingHorizontal="24dp" android:background="?android:selectableItemBackground" android:text="Change my languages, artists and actors" android:textSize="16sp" android:textColor="@color/text" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/googleSwitch" android:layout_width="match_parent" android:layout_height="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"

@@ -1,0 +1,5 @@
+<resources>
+    <dimen name="card">184dp</dimen>
+    <dimen name="card_picture">168dp</dimen>
+    <dimen name="settings_side">160dp</dimen>
+</resources>
