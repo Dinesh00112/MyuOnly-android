@@ -368,11 +368,7 @@ class MainActivity : AppCompatActivity() {
         name.animate().alpha(1f).translationY(dp(92).toFloat()).setStartDelay(150).setDuration(500).setInterpolator(EASE)
         ValueAnimator.ofFloat(0f, 1.7f).setDuration(1700).apply {
             interpolator = null
-            addUpdateListener {
-                val now = it.animatedValue as Float
-                logo.seconds = now
-                logo.energy = minOf(1f, now / 0.3f, (1.7f - now) / 0.4f).coerceAtLeast(0f)
-            }
+            addUpdateListener { logo.seconds = it.animatedValue as Float }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {
                     if (isDestroyed) return

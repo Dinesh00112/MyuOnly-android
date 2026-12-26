@@ -4,29 +4,45 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.util.AttributeSet
-import androidx.core.graphics.PathParser
 import android.view.View
-import kotlin.math.PI
-import kotlin.math.sin
+import androidx.core.view.animation.PathInterpolatorCompat
 
-/** The logo, the letter mu over "only", which can pulse. Same shape as drawable/ic_logo. */
+/** The opening animation: one wave runs through sound bars, which settle as the letter mu read as an M. At rest the same shape as drawable/ic_logo. */
 class LogoView(context: Context, attributes: AttributeSet) : View(context, attributes) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-    private val mu = PathParser.createPathFromPathData("M45,30V62M45,45C45,52 48,55 53,55C58,55 61,51 61,45M61,30V49C61,53.5 63,55.5 67,54")
-    private val only = PathParser.createPathFromPathData("M39,67a4,4 0,1 1,0 8a4,4 0,1 1,0 -8zM47,75V67M47,70C47,66 55,66 55,70V75M60,63V75M65,67L69,75M73,67L67,80")
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+    private val ease = PathInterpolatorCompat.create(0.3f, 0f, 0.2f, 1f)
 
-    /** 0 is the still logo, 1 is full movement. */
-    var energy = 0f
+    /** How far the wave has run. Negative shows the still letter, which is also how it looks from 1.52 on. */
+    var seconds = -1f
         set(value) { field = value; invalidate() }
-    var seconds = 0f
 
     override fun onDraw(canvas: Canvas) {
         canvas.scale(width / 108f, width / 108f)
-        val grow = 1 + 0.08f * energy * sin(2 * PI * 1.6 * seconds).toFloat()
-        canvas.scale(grow, grow, 54f, 54f)
-        paint.strokeWidth = 6.5f
-        canvas.drawPath(mu, paint)
-        paint.strokeWidth = 3f
-        canvas.drawPath(only, paint)
+        for ((index, bar) in BARS.withIndex()) {
+            val (x, top, bottom) = bar
+            val rest = (bottom - top).toFloat()
+            val time = if (seconds < 0) 1f else ((seconds - index * 0.07f) / 1.1f).coerceIn(0f, 1f)
+            val tall = when {
+                time < 0.38f -> mix(5f, rest * 1.35f, time / 0.38f)
+                time < 0.68f -> mix(rest * 1.35f, rest * 0.6f, (time - 0.38f) / 0.3f)
+                else -> mix(rest * 0.6f, rest, (time - 0.68f) / 0.32f)
+            }
+            val middle = (top + bottom) / 2f
+            canvas.drawRoundRect(x - 2.5f, middle - tall / 2, x + 2.5f, middle + tall / 2, 2.5f, 2.5f, paint)
+        }
+    }
+
+    private fun mix(from: Float, to: Float, part: Float) = from + (to - from) * ease.getInterpolation(part)
+
+    private companion object {
+        val BARS = listOf(
+            Triple(33, 34, 78),
+            Triple(40, 36, 52),
+            Triple(47, 43, 59),
+            Triple(54, 50, 66),
+            Triple(61, 43, 59),
+            Triple(68, 36, 52),
+            Triple(75, 34, 70),
+        )
     }
 }
