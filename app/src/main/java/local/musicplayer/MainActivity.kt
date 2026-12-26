@@ -395,7 +395,12 @@ class MainActivity : AppCompatActivity() {
     private fun Player.upcoming() = (currentMediaItemIndex + 1 until mediaItemCount).map { getMediaItemAt(it).toSong() }
     fun queue() = player?.upcoming().orEmpty()
 
-    private fun playNow(song: Song) = playAll(listOf(song))
+    /** A song from the film shown in the search brings the rest of its album: onwards from it, then the ones before it. */
+    private fun playNow(song: Song) {
+        val film = album?.songs.orEmpty()
+        val at = if (page == Page.SEARCH) film.indexOfFirst { it.id == song.id } else -1
+        if (at < 0) playAll(listOf(song)) else playAll(film.drop(at) + film.take(at), 0)
+    }
 
     /** Plays these songs from [start] on, or from any song when shuffling and no start is given. What was coming next is replaced, except songs the person queued. */
     fun playAll(songs: List<Song>, start: Int = -1) {
