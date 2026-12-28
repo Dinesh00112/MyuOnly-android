@@ -252,6 +252,9 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
+    /** Swiping the app away from the recent apps stops the music. */
+    override fun onTaskRemoved(rootIntent: Intent?) = pauseAllPlayersAndStopSelf()
+
     override fun onDestroy() {
         SleepTimer.changed = null
         Quality.changed = null
