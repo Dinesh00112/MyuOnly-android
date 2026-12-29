@@ -337,8 +337,12 @@ class MainActivity : AppCompatActivity() {
         if (state == null) follow(intent)
     }
 
+    fun redraw() = draw()
+
     override fun onStart() {
         super.onStart()
+        Updates.screen = this
+        if (!setup.isOpen) Updates.look(this)
         calm.listen(calm.isOpen) // also ends it on Android 10 and later if the app was closed by force in the full screen
         val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         connecting = future
@@ -352,6 +356,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        if (Updates.screen === this) Updates.screen = null
         calm.listen(false)
         // The home screen icon changes once the app is out of sight, as some phones close an app whose icon changes while it is open.
         if (!isChangingConfigurations) AppIcon.show(this, AppIcon.nearest(Accent.entries.getOrNull(prefs.getInt("accent", 0)) ?: Accent.Teal, ownColour))

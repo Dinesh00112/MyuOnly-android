@@ -9,8 +9,8 @@ android {
         applicationId = "local.musicplayer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.11"
+        versionCode = 14
+        versionName = "1.13"
     }
     buildTypes {
         // The version for daily use: smaller and faster. It is signed like the debug version, so either installs over the other.

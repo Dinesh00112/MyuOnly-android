@@ -184,13 +184,13 @@ class LibraryPage(private val main: MainActivity) {
     private fun downloadsSize() = count(Downloads.songs) + ", ${Downloads.size() / 1_000_000} MB" + if (Downloads.waiting.isEmpty()) "" else ", ${Downloads.waiting.size} on the way"
 
     private fun drawEntries() {
-        val icons = mapOf(QUEUE to R.drawable.ic_queue, DOWNLOADS to R.drawable.ic_download, LIKED to R.drawable.ic_heart, RECENT to R.drawable.ic_history, MOST to R.drawable.ic_most, MOOD to R.drawable.ic_mood, PARTY to R.drawable.ic_party)
+        val icons = mapOf(QUEUE to R.drawable.ic_queue, DOWNLOADS to R.drawable.ic_download, LIKED to R.drawable.ic_heart, RECENT to R.drawable.ic_history, MOST to R.drawable.ic_most, MOOD to R.drawable.ic_mood, PARTY to R.drawable.ic_party, VERSION to R.drawable.ic_logo)
         val lists = Store.playlists
         val entries = listOf(
             Triple(QUEUE, "Queue", count(main.queue()) + " next"), Triple(DOWNLOADS, "Downloads", downloadsSize()), Triple(LIKED, "Liked songs", count(Store.liked)),
             Triple(PARTY, "Party mode", Party.words().ifEmpty { "Play the same music on up to ${Party.MOST} more phones" }),
             Triple(MOOD, "My mood", (Mood.now()?.let { "${it.title} right now" } ?: "Your moods and weekly report")), Triple(RECENT, "Recently played", count(Store.recent)), Triple(MOST, "Most played", count(Store.most))
-        ) + lists.map { Triple(it.id, it.name, count(it.songs) + (it.songs.firstOrNull()?.let { song -> ", ${song.title}" } ?: "")) }
+        ) + lists.map { Triple(it.id, it.name, count(it.songs) + (it.songs.firstOrNull()?.let { song -> ", ${song.title}" } ?: "")) } + Triple(VERSION, "Version ${Updates.installed(main).second}", Updates.words(main))
         val place = view<LinearLayout>(R.id.entries)
         if (entries == entriesShown) return
         entriesShown = entries
@@ -202,7 +202,7 @@ class LibraryPage(private val main: MainActivity) {
             val first = lists.firstOrNull { it.id == key }?.songs?.firstOrNull()
             if (first != null) { art.clipToOutline = true; art.scaleType = ImageView.ScaleType.CENTER_CROP; main.showCover(art, first, 160) }
             else { art.setImageResource(icons[key] ?: R.drawable.ic_list); art.setColorFilter(main.accent()) }
-            setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else open(key) }
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else if (key == VERSION) Updates.check(main) else open(key) }
         })
     }
 
@@ -246,6 +246,7 @@ class LibraryPage(private val main: MainActivity) {
         const val ROW = "row:" // followed by the words the row was found with
         const val MOOD = "@mood"
         const val PARTY = "@party"
+        const val VERSION = "@version"
         var category: Pair<String, String>? = null // the Home row that is open: its key and title
         var opened: String? = null // kept when Android redraws the screen for a new theme
     }
