@@ -185,7 +185,7 @@ class LibraryPage(private val main: MainActivity) {
     private fun downloadsSize() = count(Downloads.songs) + ", ${Downloads.size() / 1_000_000} MB" + if (Downloads.waiting.isEmpty()) "" else ", ${Downloads.waiting.size} on the way"
 
     private fun drawEntries() {
-        val icons = mapOf(QUEUE to R.drawable.ic_queue, DOWNLOADS to R.drawable.ic_download, LIKED to R.drawable.ic_heart, RECENT to R.drawable.ic_history, MOST to R.drawable.ic_most, MOOD to R.drawable.ic_mood, PARTY to R.drawable.ic_party)
+        val icons = mapOf(QUEUE to R.drawable.ic_queue, DOWNLOADS to R.drawable.ic_download, LIKED to R.drawable.ic_heart, RECENT to R.drawable.ic_history, MOST to R.drawable.ic_most, MOOD to R.drawable.ic_mood, PARTY to R.drawable.ic_party, ABOUT to R.drawable.ic_logo)
         val lists = Store.playlists
         val entries = listOf(
             Triple(QUEUE, "Queue", count(main.queue()) + " next"), Triple(DOWNLOADS, "Downloads", downloadsSize()), Triple(LIKED, "Liked songs", count(Store.liked)),
@@ -207,7 +207,7 @@ class LibraryPage(private val main: MainActivity) {
             val first = lists.firstOrNull { it.id == key }?.songs?.firstOrNull()
             if (first != null) { art.clipToOutline = true; art.scaleType = ImageView.ScaleType.CENTER_CROP; main.showCover(art, first, 160) }
             else { art.setImageResource(icons[key] ?: R.drawable.ic_list); art.setColorFilter(main.accent()) }
-            into.setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else open(key) }
+            into.setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else if (key == ABOUT) AboutPage.open(main) else open(key) }
             return into
         }
 
@@ -241,6 +241,9 @@ class LibraryPage(private val main: MainActivity) {
         version.findViewById<TextView>(R.id.update).text = words
         version.setOnClickListener { Haptics.play(Haptics.Kind.TAP); Updates.tap(main) }
         place.addView(version)
+        val about = main.layoutInflater.inflate(R.layout.entry, place, false)
+        fill(about, Triple(ABOUT, "About μOnly", "Who made it, and the code"))
+        place.addView(about)
         place.setPadding(dp(9), 0, dp(9), dp(16))
     }
 
@@ -285,6 +288,7 @@ class LibraryPage(private val main: MainActivity) {
         const val MOOD = "@mood"
         const val PARTY = "@party"
         const val VERSION = "@version"
+        const val ABOUT = "@about"
         var category: Pair<String, String>? = null // the Home row that is open: its key and title
         var opened: String? = null // kept when Android redraws the screen for a new theme
     }

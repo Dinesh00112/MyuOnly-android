@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- About the app. The thanks sits at the very bottom of the screen. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal" android:paddingHorizontal="24dp" android:paddingBottom="24dp">
+        <ImageButton android:id="@+id/aboutClose" style="@style/Icon" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="start" android:layout_marginTop="8dp" android:layout_marginStart="-12dp" android:src="@drawable/ic_back" android:contentDescription="Close" />
+        <ImageView android:id="@+id/aboutIcon" android:layout_width="88dp" android:layout_height="88dp" android:background="@drawable/tile" android:src="@drawable/ic_logo" android:scaleType="fitCenter" android:importantForAccessibility="no" />
+        <TextView style="@style/Heading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="μOnly" />
+        <TextView android:id="@+id/aboutVersion" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textSize="14sp" android:textColor="@color/dim" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="Made by Dinesh" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text" />
+        <Button android:id="@+id/aboutCode" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="52dp" android:layout_marginTop="12dp" android:text="View the code on GitHub" />
+        <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" android:minHeight="40dp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="32dp" android:gravity="center" android:text="Thank me later, feed me better." android:textSize="18sp" android:textStyle="italic" android:textColor="@color/text" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:gravity="center_vertical">
+            <Button android:id="@+id/aboutLess" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="56dp" android:layout_height="52dp" android:text="−" android:textSize="20sp" android:contentDescription="Less" />
+            <TextView android:id="@+id/aboutAmount" android:layout_width="120dp" android:layout_height="wrap_content" android:gravity="center" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/text" android:accessibilityLiveRegion="polite" />
+            <Button android:id="@+id/aboutMore" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="56dp" android:layout_height="52dp" android:text="+" android:textSize="20sp" android:contentDescription="More" />
+        </LinearLayout>
+        <Button android:id="@+id/aboutPay" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="16dp" />
+        <TextView android:id="@+id/aboutId" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center" android:textSize="13sp" android:textColor="@color/dim" />
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>
