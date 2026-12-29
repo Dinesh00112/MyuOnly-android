@@ -124,6 +124,8 @@ try:
     say('Song 9' in words(GUEST), 'the guest has its own list back'); shot(GUEST, 'guest-after')
 
     print('--- The big screen of a phone on its side')
+    sh(HOST, 'input keyevent 127') # the main phone keeps its songs for the last part
+    sh(GUEST, 'settings put secure immersive_mode_confirmations confirmed') # Android's own hint, shown once
     CLOSE = 'Close the big screen'
     sh(GUEST, 'settings put system accelerometer_rotation 0; settings put system user_rotation 1')
     say(wait(GUEST, CLOSE, 15), 'the big screen appears'); shot(GUEST, 'hud')
@@ -152,6 +154,7 @@ try:
     sh(GUEST, 'input keyevent 4'); time.sleep(3); say(zen() == '0' and not named(GUEST, 'calmBar')[1][2], 'going back leaves the full screen')
 
     print('--- Directly, with the link of the QR code')
+    sh(HOST, 'input keyevent 126')
     tap(HOST, 'Start a party'); code = wait(HOST, r'^\d{3} \d{3}$').replace(' ', '')
     run('adb', '-s', f'emulator-{HOST}', 'forward', 'tcp:47700', 'tcp:47655')
     sh(GUEST, f"am start -a android.intent.action.VIEW -d 'myuonly://join?c={code}&p=47700&a=10.0.2.2' {APP}")

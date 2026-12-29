@@ -13,5 +13,5 @@
             <ImageButton android:id="@+id/calmNext" style="@style/Icon" android:layout_width="72dp" android:layout_height="72dp" android:scaleType="fitCenter" android:padding="18dp" android:src="@drawable/ic_next" android:tint="#FFFFFF" android:contentDescription="Next song" />
         </LinearLayout>
     </LinearLayout>
-    <ImageButton android:id="@+id/calmClose" style="@style/Icon" android:layout_width="56dp" android:layout_height="56dp" android:layout_gravity="top|end" android:layout_margin="16dp" android:src="@drawable/ic_add" android:rotation="45" android:tint="#FFFFFF" android:contentDescription="Leave full screen" android:visibility="invisible" />
+    <ImageButton android:id="@+id/calmClose" style="@style/Icon" android:layout_width="56dp" android:layout_height="56dp" android:layout_gravity="top|end" android:layout_margin="16dp" android:src="@drawable/ic_close" android:tint="#FFFFFF" android:contentDescription="Leave full screen" android:visibility="invisible" />
 </FrameLayout>
