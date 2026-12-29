@@ -35,7 +35,14 @@ class SignInPage(private val main: MainActivity) {
         main.updateBack()
     }
 
+    /** The first time, the person confirms that they know what they miss. */
     fun skip() {
+        if (main.getSharedPreferences("drive", 0).contains("later")) return leave()
+        MaterialAlertDialogBuilder(main).setTitle("Continue without signing in?").setMessage("Your data won’t be synced, and your feed and recommendations may be less accurate. You can sign in later in Settings.")
+            .setNegativeButton("Go back", null).setPositiveButton("Continue") { _, _ -> leave() }.show()
+    }
+
+    private fun leave() {
         show(false)
         later()
         main.signInDone()
@@ -49,7 +56,7 @@ class SignInPage(private val main: MainActivity) {
     private fun ended(failure: String?) {
         if (main.isDestroyed) return
         if (failure == null) {
-            main.say("Backed up to your Google Drive")
+            main.say("Synced with your Google Drive")
             show(false)
             main.signInDone(restored = true)
         } else {
@@ -61,9 +68,6 @@ class SignInPage(private val main: MainActivity) {
     fun draw() {
         drawRow()
         if (!isOpen) return
-        val risk = atRisk()
-        main.findViewById<TextView>(R.id.signInRisk).text =
-            (if (risk.isEmpty()) "Your likes, playlists and suggestions stay on this phone only." else "Only on this phone now: $risk.") + " They are lost if the phone is lost or reset, or the app is removed."
         main.findViewById<TextView>(R.id.signInProblem).apply { text = problem.orEmpty(); visibility = if (problem == null) View.GONE else View.VISIBLE }
         main.findViewById<Button>(R.id.signInGo).apply { isEnabled = !DriveBackup.busy; text = if (DriveBackup.busy) "One moment…" else "Sign in with Google" }
         main.findViewById<View>(R.id.signInSkip).isEnabled = !DriveBackup.busy
@@ -72,10 +76,10 @@ class SignInPage(private val main: MainActivity) {
     /** The row in Settings. */
     private fun drawRow() {
         main.findViewById<TextView>(R.id.driveAbout).text = when {
-            DriveBackup.busy -> "Backing up…"
-            !DriveBackup.isOn -> atRisk().let { if (it.isEmpty()) "Off" else "Off. Only on this phone: $it" }
+            DriveBackup.busy -> "Syncing…"
+            !DriveBackup.isOn -> "Not signed in. Your data is not synced."
             DriveBackup.problem != null -> DriveBackup.problem
-            else -> "Backed up ${android.text.format.DateUtils.getRelativeTimeSpanString(DriveBackup.last, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString().replaceFirstChar { it.lowercase() }}" +
+            else -> "Synced ${android.text.format.DateUtils.getRelativeTimeSpanString(DriveBackup.last, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString().replaceFirstChar { it.lowercase() }}" +
                 if (DriveBackup.account.isEmpty()) "" else " as ${DriveBackup.account}"
         }
     }
@@ -83,10 +87,10 @@ class SignInPage(private val main: MainActivity) {
     private fun manage() {
         if (DriveBackup.busy) return
         val again = DriveBackup.problem != null
-        MaterialAlertDialogBuilder(main).setTitle("Google Drive backup")
-            .setItems(arrayOf(if (again) "Sign in again" else "Back up now", "Sign out and keep the backup", "Sign out and delete the backup")) { _, which ->
+        MaterialAlertDialogBuilder(main).setTitle("Google Drive sync")
+            .setItems(arrayOf(if (again) "Sign in again" else "Sync now", "Sign out and keep the backup", "Sign out and delete the backup")) { _, which ->
                 when (which) {
-                    0 -> if (again) go() else DriveBackup.sync(main, now = true) { main.say(it ?: "Backed up to your Google Drive") }
+                    0 -> if (again) go() else DriveBackup.sync(main, now = true) { main.say(it ?: "Synced with your Google Drive") }
                     1 -> DriveBackup.signOut(main, delete = false) { main.say("Signed out. The backup is still in your Drive.") }
                     else -> MaterialAlertDialogBuilder(main).setTitle("Delete the backup?").setMessage("The backup in your Google Drive is deleted for good. Your music on this phone stays.")
                         .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ -> DriveBackup.signOut(main, delete = true) { main.say(it ?: "Signed out, and the backup is deleted") } }.show()
@@ -94,22 +98,21 @@ class SignInPage(private val main: MainActivity) {
             }.show()
     }
 
-    /** A card for Home: what would be lost without a backup, or that the backup has stopped. Null when there is nothing to say. */
+    /** A card for Home: what is missing without signing in, or that syncing has stopped. Null when there is nothing to say. */
     fun card(): View? {
         val broken = DriveBackup.isOn && DriveBackup.problem != null && System.currentTimeMillis() - DriveBackup.last > 3 * 24 * 3600_000L
-        val risk = atRisk()
         val quiet = System.currentTimeMillis() - main.getSharedPreferences("drive", 0).getLong("later", 0) < 30L * 24 * 3600_000
         if (!broken && (DriveBackup.isOn || quiet || Store.heard.values.sumOf { it.plays } < 20 && Store.liked.size < 5) || broken && quiet) return null
         fun dp(size: Int) = (size * main.resources.displayMetrics.density).toInt()
         fun words(text: String, size: Float, color: Int) = TextView(main).apply { this.text = text; textSize = size; setTextColor(main.getColor(color)) }
         val inside = LinearLayout(main).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(12), dp(4)) }
-        inside.addView(words(if (broken) "Your backup has stopped" else "Not backed up", 17f, R.color.text).apply { setTypeface(typeface, android.graphics.Typeface.BOLD) })
-        inside.addView(words(if (broken) DriveBackup.problem!! else "$risk are only on this phone.", 14f, R.color.dim).apply { setPadding(0, dp(4), dp(8), 0) })
+        inside.addView(words(if (broken) "Sync has stopped" else "You are not signed in", 17f, R.color.text).apply { setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        inside.addView(words(if (broken) DriveBackup.problem!! else "Your data is not synced, and your feed and recommendations may be less accurate.", 14f, R.color.dim).apply { setPadding(0, dp(4), dp(8), 0) })
         val buttons = LinearLayout(main).apply { gravity = android.view.Gravity.END }
         fun button(text: String, run: () -> Unit) = buttons.addView(com.google.android.material.button.MaterialButton(main, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply { this.text = text; minHeight = dp(48); setOnClickListener { Haptics.play(Haptics.Kind.TAP); run() } })
         val card = MaterialCardView(main).apply { radius = dp(22).toFloat(); cardElevation = 0f; strokeWidth = 0; setCardBackgroundColor(main.getColor(R.color.panel)) }
         button("Not now") { later(); card.visibility = View.GONE }
-        button(if (broken) "Sign in again" else "Back up") { if (broken) go() else open() }
+        button(if (broken) "Sign in again" else "Sign in") { if (broken) go() else open() }
         inside.addView(buttons)
         card.addView(inside)
         card.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), dp(8), dp(16), dp(4)) }

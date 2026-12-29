@@ -180,11 +180,3 @@ object DriveBackup {
         else -> "The backup did not work. Please try again."
     }
 }
-
-/** What is only on this phone while there is no backup. Empty when there is nothing to lose yet. */
-fun atRisk(liked: Int, playlists: Int, plays: Int): String {
-    fun some(count: Int, one: String, many: String) = if (count == 0) null else if (count == 1) "1 $one" else "$count $many"
-    val all = listOfNotNull(some(liked, "liked song", "liked songs"), some(playlists, "playlist", "playlists"), some(plays, "play", "plays"))
-    return if (all.size < 2) all.joinToString() else all.dropLast(1).joinToString() + " and " + all.last()
-}
-fun atRisk() = atRisk(Store.liked.size, Store.playlists.size, Store.heard.values.sumOf { it.plays })

@@ -1,20 +1,9 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/signIn" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/bg" android:clickable="true" android:visibility="gone">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/signIn" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/bg" android:clickable="true" android:visibility="gone">
     <ScrollView android:id="@+id/signInScroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingTop="28dp" android:paddingBottom="16dp">
-            <TextView style="@style/Heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Keep your music safe" android:textSize="28sp" android:accessibilityHeading="true" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Sign in with Google to back up μOnly to your own Google Drive. You can skip this. Everything else works the same." android:textSize="15sp" android:textColor="@color/dim" />
-            <com.google.android.material.card.MaterialCardView style="@style/Widget.Material3.CardView.Filled" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" app:cardBackgroundColor="@color/panel" app:cardCornerRadius="22dp">
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="When you sign in" android:textSize="17sp" android:textStyle="bold" android:textColor="?attr/colorPrimary" />
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Your likes, playlists and history come back on a new phone.\n\nSuggestions go on from what you already played.\n\nThe backup is in a hidden folder of your Drive. μOnly cannot see your other files." android:textSize="15sp" android:textColor="@color/text" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-            <com.google.android.material.card.MaterialCardView style="@style/Widget.Material3.CardView.Filled" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:cardBackgroundColor="@color/panel" app:cardCornerRadius="22dp">
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Without signing in" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/text" />
-                    <TextView android:id="@+id/signInRisk" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textSize="15sp" android:textColor="@color/text" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+            <TextView style="@style/Heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Sign in to sync" android:textSize="28sp" android:accessibilityHeading="true" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Your likes, playlists and history are saved in your own Google Drive and come back when you sign in on another phone." android:textSize="16sp" android:textColor="@color/dim" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="Without signing in, your data won’t be synced, and your feed and recommendations may be less accurate." android:textSize="16sp" android:textColor="@color/text" />
             <TextView android:id="@+id/signInProblem" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:textSize="15sp" android:textColor="?attr/colorError" android:accessibilityLiveRegion="polite" android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
