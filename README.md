@@ -18,7 +18,8 @@
 - **Full screen:** only the song and the time on a dim, black screen that stays on, without the phone's bars. Swipe sideways
   to change the song, up or down to pause or play, and double tap to leave.
 - **Updates:** when it starts, the app looks for a newer version, fetches it quietly, and asks you to restart to apply it; you can say later.
-  Library, under About, shows the version with an "Update μOnly" line that checks at once.
+  Library, then About, then "Check for updates" checks at once, and asks before it downloads and before it installs.
+- **Found a bug?** Library, then About, lets anyone report a problem or an idea without a GitHub account.
 - **Party mode:** up to ten phones join one phone by QR code or a six-digit code, and play the same music in time with it,
   on the same Wi-Fi or hotspot or over mobile data.
 - **Backup:** save and restore your library as a file.
@@ -69,11 +70,23 @@ YouTube changes often. Update the NewPipeExtractor version in `app/build.gradle.
 See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [GPL-3.0](LICENSE). Uses
 [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0).
 
+## Branches
+
+Work and try things on `dev`. `main` holds only what is meant for everyone: merge `dev` into it when a version is ready
+to go out, and publish only from `main`. On a new computer, start with `git switch dev`.
+
 ## Publishing an update
 
-On `main`, raise `versionCode` and `versionName` in `app/build.gradle.kts`, commit, and run `./publish.sh "What is new"`.
+On `dev`, raise `versionCode` and `versionName` in `app/build.gradle.kts` and commit. Then merge `dev` into `main` and, on `main`, run `./publish.sh "What is new"`.
 Add `--required` when older versions must update before they can be used. The app is signed on your computer;
 the signing key is never in this repository.
+
+## Reports from the app
+
+The app leaves what people write at a public [ntfy.sh](https://ntfy.sh) topic. The [Reports workflow](.github/workflows/reports.yml)
+runs from `main`, collects it twice an hour and opens an issue labelled `from-app`, so neither the app nor this repository holds a GitHub key.
+ntfy.sh keeps a message for 12 hours, so one is lost if the workflow does not run for that long. Close bad reports instead of deleting
+them, as a deleted one can come back within those 12 hours.
 
 ## Setting up another computer
 

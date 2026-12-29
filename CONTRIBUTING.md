@@ -4,7 +4,7 @@ Thank you for helping.
 
 ## Reporting a problem
 
-Open an issue with:
+In the app, open Library, then About, then "Find a bug, help me improve". No account is needed. Or open an issue here with:
 
 - what you did, step by step
 - what you expected and what happened

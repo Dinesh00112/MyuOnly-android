@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Telling what is wrong or missing, without an account anywhere. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical" android:paddingHorizontal="8dp">
+        <ImageButton android:id="@+id/reportClose" style="@style/Icon" android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_back" android:contentDescription="Back" />
+        <TextView style="@style/Heading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:accessibilityHeading="true" android:text="Help me improve" />
+    </LinearLayout>
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="20dp" android:paddingBottom="20dp">
+            <com.google.android.material.chip.ChipGroup android:id="@+id/reportKind" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" app:singleSelection="true" app:selectionRequired="true">
+                <com.google.android.material.chip.Chip android:id="@+id/reportBug" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Something is broken" />
+                <com.google.android.material.chip.Chip android:id="@+id/reportIdea" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="I have an idea" />
+            </com.google.android.material.chip.ChipGroup>
+            <EditText android:id="@+id/reportText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:minHeight="180dp" android:gravity="top|start" android:padding="18dp" android:background="@drawable/field" android:inputType="textMultiLine|textCapSentences" android:maxLength="1000" android:textSize="16sp" android:textColor="@color/text" android:textColorHint="@color/dim" android:importantForAutofill="no" />
+            <TextView android:id="@+id/reportNote" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textSize="13sp" android:textColor="@color/dim" />
+            <Button android:id="@+id/reportSend" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="16dp" android:text="Send" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

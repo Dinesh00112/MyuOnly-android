@@ -191,7 +191,7 @@ class LibraryPage(private val main: MainActivity) {
             Triple(QUEUE, "Queue", count(main.queue()) + " next"), Triple(DOWNLOADS, "Downloads", downloadsSize()), Triple(LIKED, "Liked songs", count(Store.liked)),
             Triple(PARTY, "Party mode", Party.words().ifEmpty { "Play the same music on up to ${Party.MOST} more phones" }),
             Triple(MOOD, "My mood", (Mood.now()?.let { "${it.title} right now" } ?: "Your moods and weekly report")), Triple(RECENT, "Recently played", count(Store.recent)), Triple(MOST, "Most played", count(Store.most))
-        ) + lists.map { Triple(it.id, it.name, count(it.songs) + (it.songs.firstOrNull()?.let { song -> ", ${song.title}" } ?: "")) } + Triple(VERSION, "μOnly version", "${Updates.installed(main).second}\n${Updates.words()}")
+        ) + lists.map { Triple(it.id, it.name, count(it.songs) + (it.songs.firstOrNull()?.let { song -> ", ${song.title}" } ?: "")) } + Triple(ABOUT, "About", Updates.words() ?: "Updates, code, bugs and support")
         val place = view<LinearLayout>(R.id.entries)
         if (entries == entriesShown) return
         entriesShown = entries
@@ -233,17 +233,7 @@ class LibraryPage(private val main: MainActivity) {
         heading("Playlists")
         if (lists.isEmpty()) place.addView(TextView(main).apply { text = "No playlists yet. Touch “New playlist” to make one."; textSize = 14f; setTextColor(main.getColor(R.color.dim)); setPadding(dp(10), dp(8), dp(10), 0) })
         else panel(lists.map { byKey.getValue(it.id) })
-        heading("About")
-        val version = main.layoutInflater.inflate(R.layout.version, place, false)
-        val (number, words) = byKey.getValue(VERSION).third.split("\n", limit = 2)
-        version.findViewById<TextView>(R.id.name).text = byKey.getValue(VERSION).second
-        version.findViewById<TextView>(R.id.by).text = number
-        version.findViewById<TextView>(R.id.update).text = words
-        version.setOnClickListener { Haptics.play(Haptics.Kind.TAP); Updates.tap(main) }
-        place.addView(version)
-        val about = main.layoutInflater.inflate(R.layout.entry, place, false)
-        fill(about, Triple(ABOUT, "About μOnly", "Who made it, and the code"))
-        place.addView(about)
+        panel(listOf(byKey.getValue(ABOUT)))
         place.setPadding(dp(9), 0, dp(9), dp(16))
     }
 
@@ -287,7 +277,6 @@ class LibraryPage(private val main: MainActivity) {
         const val ROW = "row:" // followed by the words the row was found with
         const val MOOD = "@mood"
         const val PARTY = "@party"
-        const val VERSION = "@version"
         const val ABOUT = "@about"
         var category: Pair<String, String>? = null // the Home row that is open: its key and title
         var opened: String? = null // kept when Android redraws the screen for a new theme

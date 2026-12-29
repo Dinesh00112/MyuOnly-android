@@ -8,11 +8,10 @@ import android.net.Uri
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
 
-/** Who made the app, where its code is, and a way to say thanks. */
+/** Updates, the code, a place to report problems, and a way to say thanks. */
 object AboutPage {
     private const val CODE = "https://github.com/Dinesh00112/MyuOnly-android"
     private const val UPI = "raj-kasarapu@ptaxis"
@@ -20,20 +19,34 @@ object AboutPage {
     private const val STEP = 5
     private const val MOST = 100_000 // UPI itself takes no more
 
+    private var redraw: (() -> Unit)? = null // set while the page is open
+
+    /** Shows how far an update is. */
+    fun draw() { redraw?.invoke() }
+
     fun open(main: MainActivity) {
-        val sheet = BottomSheetDialog(main)
-        val page = main.layoutInflater.inflate(R.layout.about, null)
-        sheet.setContentView(page)
-        page.minimumHeight = main.resources.displayMetrics.heightPixels * 9 / 10
-        sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        sheet.behavior.skipCollapsed = true
-        page.findViewById<ImageView>(R.id.aboutIcon).setColorFilter(main.accent())
-        page.findViewById<ImageButton>(R.id.aboutClose).setOnClickListener { sheet.dismiss() }
-        page.findViewById<TextView>(R.id.aboutVersion).text = "Version ${Updates.installed(main).second}"
-        page.findViewById<android.view.View>(R.id.aboutCode).setOnClickListener {
-            Haptics.play(Haptics.Kind.TAP)
+        val screen = Screen(main, R.layout.about)
+        val page = screen.page
+        page.findViewById<ImageButton>(R.id.aboutClose).setOnClickListener { screen.dismiss() }
+        val list = page.findViewById<LinearLayout>(R.id.aboutList)
+        fun row(icon: Int, name: String, about: String, run: () -> Unit): TextView {
+            val row = main.layoutInflater.inflate(R.layout.entry, list, false)
+            row.findViewById<ImageView>(R.id.art).apply { setImageResource(icon); setColorFilter(main.accent()) }
+            row.findViewById<TextView>(R.id.name).text = name
+            row.setOnClickListener { Haptics.play(Haptics.Kind.TAP); run() }
+            list.addView(row)
+            return row.findViewById<TextView>(R.id.by).apply { text = about }
+        }
+        val version = "You have version ${Updates.installed(main).second}"
+        val update = row(R.drawable.ic_download, "Check for updates", version) { Updates.tap(main) }
+        row(R.drawable.ic_code, "Take me to the app repo", "The code, on GitHub") {
             try { main.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CODE))) } catch (e: ActivityNotFoundException) { main.say("No browser to open it with") }
         }
+        row(R.drawable.ic_bug, "Find a bug, help me improve", "Or ask for something new. No account needed") { ReportPage.open(main) }
+        val mine = { update.text = Updates.words() ?: version }
+        redraw = mine
+        screen.setOnDismissListener { if (redraw === mine) redraw = null }
+        mine()
 
         var rupees = LEAST
         val less = page.findViewById<Button>(R.id.aboutLess)
@@ -63,6 +76,6 @@ object AboutPage {
             }
         }
         show()
-        sheet.show()
+        screen.show()
     }
 }

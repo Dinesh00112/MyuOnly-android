@@ -337,7 +337,7 @@ class MainActivity : AppCompatActivity() {
         if (state == null) follow(intent)
     }
 
-    fun redraw() = draw()
+    fun redraw() { draw(); AboutPage.draw() }
 
     override fun onStart() {
         super.onStart()

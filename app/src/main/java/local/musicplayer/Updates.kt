@@ -54,12 +54,12 @@ object Updates {
         code to it.versionName.orEmpty()
     }
 
-    /** The line under the version number. */
+    /** What an update is doing, or null when there is nothing to say. */
     fun words() = when {
         working && size > 0 -> "Downloading ${fetched * 100 / size}%"
         working -> "Checking for updates…"
         ready != null -> "Restart to update to ${ready!!.name}"
-        else -> "Update μOnly"
+        else -> null
     }
 
     private fun file(context: Context) = File(context.cacheDir, "update.apk")
@@ -81,7 +81,7 @@ object Updates {
         }
     }
 
-    /** The person touched the version: looks now and says either way. It downloads only if they want it. */
+    /** The person touched "Check for updates": looks now and says either way. It downloads only if they want it. */
     fun tap(context: MainActivity) {
         ready?.let { return offerRestart(it) }
         if (working) return context.say("Already on it…")
@@ -185,7 +185,7 @@ object Updates {
                 val part = ByteArray(65536)
                 var all = 0L
                 while (true) { val n = from.read(part); if (n < 0) break; all += n; require(all <= release.size) { "Larger than it should be" }; out.write(part, 0, n)
-                    if (all * 100 / release.size != fetched * 100 / release.size) { fetched = all; main.post { screen?.redraw(); gate?.setMessage(words()) } } }
+                    if (all * 100 / release.size != fetched * 100 / release.size) { fetched = all; main.post { screen?.redraw(); gate?.setMessage(words().orEmpty()) } } }
             }
         }
         if (to.length() != release.size || sum(to) != release.sha256) { to.delete(); error("The file arrived damaged") }
