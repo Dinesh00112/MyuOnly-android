@@ -24,12 +24,13 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * New versions of the app come from a folder in Google Drive. A document there names the newest one:
- * {"versionCode": 14, "versionName": "1.13", "apk": "<the file's id in Drive>", "size": 0, "sha256": ""}
+ * New versions of the app come from a folder in Google Drive that anyone with the link can read. Each release
+ * adds the app and a file named version-<versionCode>.json:
+ * {"versionCode": 14, "versionName": "1.13", "apk": "<the app's id in Drive>", "size": 0, "sha256": ""}
  * Android itself only accepts an update signed with the same key as the installed app.
  */
 object Updates {
-    private const val VERSION_FILE = "https://docs.google.com/document/d/1OfbSjZTRsslA4FwwdnSlSK2jqxemmSBmhFvEnJUUhAE/export?format=txt"
+    private const val FOLDER = "https://drive.google.com/embeddedfolderview?id=1ZLRPat3V2oDbDC6TkWm8Ec2DvhNbr3dR"
     private const val BETWEEN = 6 * 60 * 60_000L
 
     class Release(val code: Long, val name: String, val apk: String, val size: Long, val sha256: String)
@@ -118,17 +119,27 @@ object Updates {
         if (responseCode != 200) error("HTTP $responseCode")
     }
 
+    private fun address(id: String): String {
+        require(id.matches(Regex("[A-Za-z0-9_-]{10,}"))) { "Not a file in Drive" }
+        return "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t"
+    }
+
     private fun newest(): Release {
-        val words = open(VERSION_FILE).inputStream.bufferedReader().use { it.readText() }
-        val json = JSONObject(words.substring(words.indexOf('{'), words.lastIndexOf('}') + 1))
+        // The folder's page names each file and its id. The version file with the highest number counts.
+        val page = open(FOLDER).inputStream.bufferedReader().use { it.readText() }
+        val newest = page.split("id=\"entry-").drop(1).mapNotNull { entry ->
+            val number = Regex("flip-entry-title\">version-(\\d{1,9})\\.json<").find(entry)?.groupValues?.get(1)?.toInt() ?: return@mapNotNull null
+            number to entry.substringBefore('"')
+        }.maxByOrNull { it.first } ?: error("No version file in the folder")
+        val json = JSONObject(open(address(newest.second)).inputStream.bufferedReader().use { it.readText() })
         return Release(json.getLong("versionCode"), json.getString("versionName").take(20), json.getString("apk"), json.getLong("size"), json.getString("sha256").lowercase())
     }
 
     private fun download(app: Context, release: Release) {
         val to = file(app)
         if (to.length() == release.size && sum(to) == release.sha256) return
-        require(release.apk.matches(Regex("[A-Za-z0-9_-]{10,}")) && release.size in 1..200_000_000) { "The version file is wrong" }
-        open("https://drive.usercontent.google.com/download?id=${release.apk}&export=download&confirm=t").inputStream.use { from ->
+        require(release.size in 1..200_000_000) { "The version file is wrong" }
+        open(address(release.apk)).inputStream.use { from ->
             to.outputStream().use { out ->
                 val part = ByteArray(65536)
                 var all = 0L
