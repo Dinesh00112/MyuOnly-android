@@ -64,7 +64,7 @@ import java.util.concurrent.Executors
 class MainActivity : AppCompatActivity() {
     enum class Page { HOME, SEARCH, PLAYLIST }
 
-    private val lookups = Executors.newFixedThreadPool(4)
+    val lookups = Executors.newFixedThreadPool(4)
     private val pictures = Executors.newFixedThreadPool(4)
     private val covers = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8 / 1024).toInt()) { override fun sizeOf(url: String, picture: Bitmap) = picture.byteCount / 1024 }
     private val prefs by lazy { getSharedPreferences("playlist", MODE_PRIVATE) }
@@ -80,6 +80,7 @@ class MainActivity : AppCompatActivity() {
     private var lastTick = 0
     private lateinit var setup: SetupPage
     val signIn = SignInPage(this)
+    private val searchStart = SearchStart(this)
     /** Whether the first questions cover the app. */
     private val asking get() = ::setup.isInitialized && (setup.isOpen || signIn.isOpen)
     private val names by lazy { Names(this) }
@@ -209,7 +210,6 @@ class MainActivity : AppCompatActivity() {
             val next = when (item.itemId) { R.id.tabHome -> Page.HOME; R.id.tabSearch -> Page.SEARCH; else -> Page.PLAYLIST }
             rail.menu.findItem(item.itemId).isChecked = true
             if (next != page) { LibraryPage.category = null; beforeQueue = null; if (started) Haptics.play(Haptics.Kind.TABS); open(next) }
-            if (next == Page.SEARCH && results.isEmpty() && !returning) typeSearch()
             true
         }
         tabs.setOnItemReselectedListener { if (page == Page.SEARCH) typeSearch() else library.open(null) }
@@ -217,7 +217,7 @@ class MainActivity : AppCompatActivity() {
         rail.setOnItemReselectedListener { if (page == Page.SEARCH) typeSearch() else library.open(null) }
         library = LibraryPage(this)
         click(R.id.openSettings) { openSettings(true) }
-        click(R.id.listen) { listen() }
+        click(R.id.listen) { if (query.text.isEmpty()) listen() else clearSearch() }
         click(R.id.openQueue) { openQueue() }
         Downloads.changed = { draw() }
         Party.changed = { draw(); party.draw() }
@@ -272,6 +272,10 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 query.removeCallbacks(askSuggestions)
+                findViewById<ImageButton>(R.id.listen).run {
+                    setImageResource(if (query.text.isEmpty()) R.drawable.ic_mic else R.drawable.ic_close)
+                    contentDescription = if (query.text.isEmpty()) "Find a song by listening" else "Clear the search"
+                }
                 if (query.hasFocus()) query.postDelayed(askSuggestions, 150)
             }
         })
@@ -449,7 +453,7 @@ class MainActivity : AppCompatActivity() {
     private fun led(): Boolean = Party.isGuest.also { if (it) say("${Party.hostName} chooses the songs. Leave the party to play your own.") }
 
     /** A song from the film shown in the search brings the rest of its album: onwards from it, then the ones before it. */
-    private fun playNow(song: Song) {
+    fun playNow(song: Song) {
         val film = album?.songs.orEmpty()
         val at = if (page == Page.SEARCH) film.indexOfFirst { it.id == song.id } else -1
         if (at < 0) playAll(listOf(song)) else playAll(film.drop(at) + film.take(at), 0)
@@ -689,6 +693,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.playlistPage).visibility = if (page == Page.PLAYLIST) View.VISIBLE else View.GONE
         if (page != Page.SEARCH) hideKeyboard()
         if (page == Page.HOME) drawHome()
+        if (page == Page.SEARCH && lastSearch.isEmpty()) searchStart.draw()
         draw()
         updateBack()
     }
@@ -891,7 +896,6 @@ class MainActivity : AppCompatActivity() {
 
     class Place(val page: Page, val opened: String?, val category: Pair<String, String>?)
     var beforeQueue: Place? = null
-    private var returning = false
 
     private fun openQueue() {
         val from = Place(page, LibraryPage.opened, LibraryPage.category)
@@ -905,9 +909,7 @@ class MainActivity : AppCompatActivity() {
     fun leaveQueue(): Boolean {
         val from = beforeQueue ?: return false
         beforeQueue = null
-        returning = true
         show(from.page)
-        returning = false
         LibraryPage.opened = from.opened
         LibraryPage.category = from.category
         library.draw()
@@ -937,6 +939,7 @@ class MainActivity : AppCompatActivity() {
                 beforeQueue != null -> leaveQueue()
                 page == Page.PLAYLIST && LibraryPage.opened != null || page == Page.HOME && LibraryPage.category != null -> library.open(null)
                 suggesting -> { suggesting = false; hideKeyboard(); draw(); updateBack() }
+                page == Page.SEARCH && (lastSearch.isNotEmpty() || query.text.isNotEmpty()) -> { hideKeyboard(); clearSearch() }
                 else -> show(Page.HOME)
             }
         }
@@ -1302,7 +1305,7 @@ class MainActivity : AppCompatActivity() {
     private val askSuggestions = Runnable {
         val words = query.text.toString().trim()
         val mine = ++suggestNumber
-        if (words.isEmpty()) return@Runnable showSuggestions(emptyList())
+        if (words.isEmpty()) return@Runnable if (lastSearch.isEmpty()) showSuggestions(emptyList()) else clearSearch()
         lookups.execute {
             val found = runCatching { YouTube.suggest(words) }.getOrDefault(emptyList())
             runOnUiThread { if (mine == suggestNumber) showSuggestions(found) }
@@ -1316,9 +1319,46 @@ class MainActivity : AppCompatActivity() {
         updateBack()
     }
 
-    private fun search(words: String) {
+    /** Back to the start of the Search page. */
+    private fun clearSearch() {
+        query.setText("")
+        query.removeCallbacks(askSuggestions)
+        searchNumber++
+        suggestNumber++
+        suggesting = false
+        lastSearch = ""
+        albums = emptyList()
+        others = emptyList()
+        pick(null)
+        more = null
+        loadingMore = false
+        findViewById<SwipeRefreshLayout>(R.id.searchReload).isRefreshing = false
+        searchStart.draw()
+        draw()
+        updateBack()
+    }
+
+    /** Opens an album without searching for it. */
+    fun showAlbum(one: Album) {
+        hideKeyboard()
+        query.setText(one.name)
+        query.removeCallbacks(askSuggestions)
+        searchNumber++
+        suggestNumber++
+        suggesting = false
+        lastSearch = one.name
+        albums = listOf(one)
+        others = emptyList()
+        more = null
+        loadingMore = false
+        openAlbum(one)
+        updateBack()
+    }
+
+    fun search(words: String, remember: Boolean = true) {
         val text = words.trim()
         if (text.isEmpty()) return
+        if (remember) searchStart.remember(text)
         hideKeyboard()
         query.setText(text)
         query.removeCallbacks(askSuggestions)
@@ -1407,6 +1447,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isDestroyed || mine != searchNumber) return@runOnUiThread
                 val songs = found.getOrDefault(emptyList())
+                if (songs.isEmpty() && albums.size == 1) return@runOnUiThread runSearch(reload = false) // the search says what is wrong, or finds it
                 if (songs.isEmpty()) return@runOnUiThread Toast.makeText(this, "Could not open this album. Tap it to try again.", Toast.LENGTH_SHORT).show()
                 val full = chosen.copy(songs = songs)
                 albums = albums.map { if (it.id == chosen.id) full else it }
@@ -1615,6 +1656,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Titles and search words for the tiles of the Search page. */
+    val browse get() = MOODS.map { it.first.format(language) to it.second.format(language) }
+
     private fun moodOf(words: String) = MOODS.firstOrNull { it.second.format(language) == words && it.third.isNotEmpty() }?.third
 
     /** Home rows are kept for a day, so opening the app does not search YouTube each time. */
@@ -1697,21 +1741,22 @@ class MainActivity : AppCompatActivity() {
     fun songsOf(words: String) = shelves[words]?.songs
     fun loadMoreOf(words: String, done: () -> Unit) { shelves[words]?.let { loadMoreOf(it, done) } }
 
-    private fun heading(words: String, size: Float) = TextView(this, null, 0, R.style.Heading).apply {
+    fun heading(words: String, size: Float) = TextView(this, null, 0, R.style.Heading).apply {
         text = words
         textSize = size
         setPadding(dp(20), dp(16), dp(20), dp(8))
     }
 
-    private fun sideways(row: View) = SidewaysScroll(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
-    private fun dp(size: Int) = (size * resources.displayMetrics.density).toInt()
+    fun sideways(row: View) = SidewaysScroll(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+    fun dp(size: Int) = (size * resources.displayMetrics.density).toInt()
 
     // Drawing
 
     private fun draw() {
         library.draw()
         findViewById<View>(R.id.suggestions).visibility = if (suggesting) View.VISIBLE else View.GONE
-        text(R.id.note, if (suggesting || results.isNotEmpty()) "" else note)
+        findViewById<View>(R.id.searchStart).visibility = if (!suggesting && lastSearch.isEmpty()) View.VISIBLE else View.GONE
+        text(R.id.note, if (suggesting || results.isNotEmpty() || lastSearch.isEmpty()) "" else note)
         drawAlbum()
         drawMore()
         findViewById<ImageButton>(R.id.openParty).isSelected = Party.role != Party.Role.NONE
@@ -1728,7 +1773,7 @@ class MainActivity : AppCompatActivity() {
             // The mini player floats over the lists, so their ends can be scrolled clear of it.
             val room = if (song == null) 0 else dp(80)
             findViewById<View>(R.id.home).updatePadding(bottom = dp(16) + room)
-            findViewById<View>(R.id.results).updatePadding(bottom = room)
+            for (id in listOf(R.id.results, R.id.searchStart)) findViewById<View>(id).updatePadding(bottom = room)
             library.setRoom(room)
             mini.alpha = 0f
             mini.animate().alpha(1f).setDuration(300)

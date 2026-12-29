@@ -160,6 +160,23 @@ object Recommend {
         return mixed(spread(theirs, count, random, alone = true), near, count)
     }
 
+    /** Singers the person does not play yet, whose songs go well with their favourites. Each comes with one of those songs. */
+    fun artists(who: Listening, links: (String) -> List<Song>?, known: List<String>, count: Int = 10): List<Pair<String, Song>> {
+        val old = (known + who.loved.flatMap { Taste.singers(it.first) }).map { it.lowercase() }.toSet()
+        val points = HashMap<String, Double>()
+        val best = HashMap<String, Pair<String, Song>>()
+        for ((song, much) in related(who, links).sortedByDescending { it.second }) if (who.allows(song)) for (name in Taste.singers(song)) if (name.lowercase() !in old) {
+            points.merge(name.lowercase(), much.coerceAtLeast(0.0), Double::plus)
+            best.putIfAbsent(name.lowercase(), name to song)
+        }
+        return points.entries.sortedByDescending { it.value }.take(count).map { best.getValue(it.key) }
+    }
+
+    /** The albums of the favourite songs, the most loved first. A single is left out, as it is only the song again. */
+    fun albums(songs: List<Song>, albumOf: Map<String, Music.Listed>, weights: Map<String, Double>, count: Int = 10): List<Music.Listed> =
+        songs.mapNotNull { song -> albumOf[song.id]?.takeIf { it.id.isNotEmpty() && Films.withoutNotes(it.title) != Films.withoutNotes(song.title) }?.let { it to (weights[song.id] ?: 0.0) } }
+            .groupBy { it.first.id }.values.sortedByDescending { all -> all.sumOf { it.second } }.take(count).map { it.first().first }
+
     /** Songs that were played often, but not for three weeks. */
     fun forgotten(heard: Collection<Heard>, unwanted: Set<String>, now: Long = System.currentTimeMillis()) =
         heard.filter { it.plays >= 3 && it.plays > it.skips && now - it.last > 21L * 24 * 3600_000 && it.song.id !in unwanted && isSong(it.song) }

@@ -39,6 +39,24 @@ object Music {
         Listed(id, texts[0], about.drop(1).dropLast(1).joinToString(" • "), about.last(), art)
     }
 
+    /** The photo of a singer, or nothing when YouTube Music does not know them. */
+    fun photo(name: String): String {
+        val first = all(ask("search", JSONObject().put("query", name).put("params", "EgWKAQIgAWoKEAkQBRAKEAMQBA==")), "musicResponsiveListItemRenderer").firstOrNull() as? JSONObject ?: return ""
+        val found = words((first.optJSONArray("flexColumns").objects().firstOrNull()?.optJSONObject("musicResponsiveListItemFlexColumnRenderer"))?.optJSONObject("text"))
+        fun plain(text: String) = text.lowercase().filter { it.isLetterOrDigit() } // "A.R. Rahman" is "A. R. Rahman"
+        if (plain(found) != plain(name)) return ""
+        return all(first.opt("thumbnail"), "thumbnails").flatMap { (it as? JSONArray).objects() }.lastOrNull()?.optString("url").orEmpty()
+    }
+
+    /** The album a song is on. Its id is empty when there is none. */
+    fun albumOf(song: Song): Listed {
+        val name = Films.withoutNotes(song.title)
+        val singers = Taste.singers(song).map { it.lowercase() }
+        val all = search("${song.title} ${singers.firstOrNull().orEmpty()}").songs.filter { it.albumId != null }
+        val found = all.firstOrNull { it.song.id == song.id } ?: all.firstOrNull { Films.withoutNotes(it.song.title) == name && Taste.singers(it.song).any { one -> one.lowercase() in singers } }
+        return Listed(found?.albumId.orEmpty(), found?.album.orEmpty(), found?.song?.channel.orEmpty(), "", found?.song?.art.orEmpty())
+    }
+
     /** The album with its songs, and its year when that was not known. */
     fun open(album: Listed): Listed {
         val reply = ask("browse", JSONObject().put("browseId", album.id))

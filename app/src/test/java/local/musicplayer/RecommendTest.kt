@@ -82,4 +82,17 @@ class RecommendTest {
         assertTrue(Recommend.quick(who(emptyList()), { null }).isEmpty())
         assertTrue(Recommend.discover(who(emptyList()), { null }).isEmpty())
     }
+
+    @Test fun `new singers come from songs near the favourites, without the ones already played`() {
+        val links = mapOf("a" to listOf(song("x", "New One & Singer b"), song("hidden", "Unwanted")), "b" to listOf(song("y", "New One"), song("z", "Other")))
+        val found = Recommend.artists(who(listOf(a to 5.0, b to 5.0), unwanted = setOf("hidden")), links::get, listOf("other"))
+        assertEquals(listOf("New One"), found.map { it.first })
+    }
+
+    @Test fun `albums are ordered by how much their songs are loved, without singles`() {
+        fun album(id: String, title: String) = Music.Listed(id, title, "", "", "")
+        val c = song("c"); val d = song("d")
+        val of = mapOf("a" to album("one", "Film"), "b" to album("two", "Other film"), "c" to album("two", "Other film"), "d" to album("three", "Song d (Single)"))
+        assertEquals(listOf("two", "one"), Recommend.albums(listOf(a, b, c, d), of, mapOf("a" to 3.0, "b" to 2.0, "c" to 2.0, "d" to 9.0)).map { it.id })
+    }
 }

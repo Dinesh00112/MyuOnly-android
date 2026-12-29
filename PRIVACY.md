@@ -2,7 +2,7 @@
 
 Last changed on 29 December 2026.
 
-μOnly has no accounts of its own, no ads, no tracking and no server of its own. What you play, like, skip and add to playlists
+μOnly has no accounts of its own, no ads, no tracking and no server of its own. What you play, like, skip, search for and add to playlists
 is kept on your phone, and the suggestions are worked out there.
 
 ## Signing in with Google
