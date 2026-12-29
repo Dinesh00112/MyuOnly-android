@@ -174,6 +174,8 @@ object DriveBackup {
         e is Refused -> "Google Drive has a problem. Please try again later."
         e is ApiException && e.statusCode == CommonStatusCodes.NETWORK_ERROR || e is IOException -> "Could not reach Google Drive. Check your internet."
         e is ApiException && e.statusCode in listOf(CommonStatusCodes.API_NOT_CONNECTED, 1, 2, 3, 9) -> "This phone has no working Google Play services, which sign-in needs."
+        // Google Cloud has no Android client with this package name and signing key.
+        e is ApiException && (e.statusCode == CommonStatusCodes.DEVELOPER_ERROR || "UNREGISTERED_ON_API_CONSOLE" in e.message.orEmpty()) -> "Google sign-in is not set up for this version of μOnly yet."
         e is ApiException -> "Google sign-in did not work (${e.statusCode}).".also { android.util.Log.w("MusicPlayer", "Sign-in failed", e) }
         else -> "The backup did not work. Please try again."
     }
