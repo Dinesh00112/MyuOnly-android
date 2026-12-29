@@ -33,12 +33,22 @@ object Updates {
     private const val FOLDER = "https://drive.google.com/embeddedfolderview?id=1ZLRPat3V2oDbDC6TkWm8Ec2DvhNbr3dR"
     private const val BETWEEN = 6 * 60 * 60_000L
 
-    class Release(val code: Long, val name: String, val apk: String, val size: Long, val sha256: String)
+    class Release(val code: Long, val name: String, val apk: String, val size: Long, val sha256: String, val notes: String)
 
     var screen: MainActivity? = null // set while the app is in sight
     var working = false
         private set
-    private var ready: Release? = null // downloaded and checked
+    var ready: Release? = null // downloaded and checked
+        private set
+    var found: Release? = null // the newest there is, from the last look
+        private set
+    @Volatile var fetched = 0L // bytes of the download so far
+        private set
+    var fetching = false
+        private set
+    var problem: String? = null // why the last thing asked for did not happen
+        private set
+    var changed: (() -> Unit)? = null // the update page, while it is open
     private var offered = false // "Later" holds until the app is opened afresh
     private val main = Handler(Looper.getMainLooper())
 
@@ -60,35 +70,30 @@ object Updates {
         work {
             val release = newest()
             prefs.edit().putLong("looked", System.currentTimeMillis()).apply()
-            if (release.code <= installed(app).first) { file(app).delete(); return@work {} }
+            if (release.code <= installed(app).first) { file(app).delete(); return@work { found = release } }
+            main.post { found = release; fetching = true; changed?.invoke() }
             download(app, release)
-            return@work { ready = release; offerRestart(release) }
+            return@work { ready = release; if (changed == null) offerRestart(release) }
         }
     }
 
-    /** The person asked. Says either way, and downloads only if they want it. */
-    fun check(context: MainActivity) {
-        if (working) return context.say("Already on it…")
-        context.say("Checking for updates…")
-        val app = context.applicationContext
-        work({ screen?.say("Could not check. Is the internet on?") }) {
+    /** The person asked: looks now, and says on the update page what it finds. */
+    fun check() {
+        if (working) return
+        work({ problem = "Could not check. Is the internet on?" }) {
             val release = newest()
-            val now = installed(app)
-            return@work {
-                screen?.let { at ->
-                    val dialog = MaterialAlertDialogBuilder(at)
-                    if (release.code <= now.first) dialog.setTitle("You’re up to date").setMessage("Version ${now.second} is the newest.").setPositiveButton("OK", null).show()
-                    else dialog.setTitle("Version ${release.name} is available").setMessage("You have ${now.second}. Download and install it now? Music stops while it installs.")
-                        .setPositiveButton("Install") { _, _ -> fetch(app, release) }.setNegativeButton("Not now", null).show()
-                }
-                Unit
-            }
+            return@work { found = release }
         }
     }
 
-    private fun fetch(app: Context, release: Release) {
-        screen?.say("Downloading…")
-        work({ screen?.say("The download failed. Please try again.") }) {
+    /** The person chose Update: downloads, then installs. */
+    fun fetch(context: Context) {
+        val release = found ?: return
+        val app = context.applicationContext
+        if (working) return
+        fetched = 0
+        fetching = true
+        work({ problem = "The download failed. Please try again." }) {
             download(app, release)
             return@work { ready = release; install(app) }
         }
@@ -105,10 +110,12 @@ object Updates {
     /** Runs [job] away from the screen. What it returns is then run on the screen. */
     private fun work(failed: () -> Unit = {}, job: () -> (() -> Unit)) {
         working = true
+        problem = null
         screen?.redraw()
+        changed?.invoke()
         Thread {
             val after = runCatching(job).onFailure { Log.w("MusicPlayer", "Update", it) }.getOrNull()
-            main.post { working = false; if (after == null) failed() else after(); screen?.redraw() }
+            main.post { working = false; fetching = false; if (after == null) failed() else after(); screen?.redraw(); changed?.invoke() }
         }.start()
     }
 
@@ -132,18 +139,20 @@ object Updates {
             number to entry.substringBefore('"')
         }.maxByOrNull { it.first } ?: error("No version file in the folder")
         val json = JSONObject(open(address(newest.second)).inputStream.bufferedReader().use { it.readText() })
-        return Release(json.getLong("versionCode"), json.getString("versionName").take(20), json.getString("apk"), json.getLong("size"), json.getString("sha256").lowercase())
+        return Release(json.getLong("versionCode"), json.getString("versionName").take(20), json.getString("apk"), json.getLong("size"), json.getString("sha256").lowercase(), json.optString("notes").take(600))
     }
 
     private fun download(app: Context, release: Release) {
         val to = file(app)
+        fetched = 0
         if (to.length() == release.size && sum(to) == release.sha256) return
         require(release.size in 1..200_000_000) { "The version file is wrong" }
         open(address(release.apk)).inputStream.use { from ->
             to.outputStream().use { out ->
                 val part = ByteArray(65536)
                 var all = 0L
-                while (true) { val n = from.read(part); if (n < 0) break; all += n; require(all <= release.size) { "Larger than it should be" }; out.write(part, 0, n) }
+                while (true) { val n = from.read(part); if (n < 0) break; all += n; require(all <= release.size) { "Larger than it should be" }; out.write(part, 0, n)
+                    if (all * 100 / release.size != fetched * 100 / release.size) { fetched = all; main.post { changed?.invoke() } } }
             }
         }
         if (to.length() != release.size || sum(to) != release.sha256) { to.delete(); error("The file arrived damaged") }
@@ -155,7 +164,7 @@ object Updates {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun install(app: Context) {
+    fun install(app: Context) {
         runCatching {
             val installer = app.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)

@@ -207,7 +207,7 @@ class LibraryPage(private val main: MainActivity) {
             val first = lists.firstOrNull { it.id == key }?.songs?.firstOrNull()
             if (first != null) { art.clipToOutline = true; art.scaleType = ImageView.ScaleType.CENTER_CROP; main.showCover(art, first, 160) }
             else { art.setImageResource(icons[key] ?: R.drawable.ic_list); art.setColorFilter(main.accent()) }
-            into.setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else if (key == VERSION) Updates.check(main) else open(key) }
+            into.setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else if (key == VERSION) UpdatePage.open(main) else open(key) }
             return into
         }
 

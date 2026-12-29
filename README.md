@@ -16,11 +16,9 @@
 - **Feel:** optional haptics, including vibration with the beat while the full player is open.
 - **On its side:** turn the phone and the player opens by itself, without the phone's bars, and the screen stays on.
 - **Full screen:** only the song and the time on a dim, black screen that stays on, without the phone's bars. Swipe sideways
-  to change the song, up or down to pause or play, and double tap to leave. If you allow it,
-  a notification runs as a light around the edge and shows in a small card, in place of the phone's own pop-up and sound.
-  The app looks at notifications only while this screen shows, and never keeps or sends them.
+  to change the song, up or down to pause or play, and double tap to leave.
 - **Updates:** the app looks for a newer version now and then, fetches it, and asks you to restart; you can say later.
-  Library, then Version, checks at once.
+  Library, then Version, opens the app's version page, which checks at once.
 - **Party mode:** up to ten phones join one phone by QR code or a six-digit code, and play the same music in time with it,
   on the same Wi-Fi or hotspot or over mobile data.
 - **Backup:** save and restore your library as a file.

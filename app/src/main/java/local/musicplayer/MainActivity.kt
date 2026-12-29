@@ -343,7 +343,6 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         Updates.screen = this
         if (!setup.isOpen) Updates.look(this)
-        calm.listen(calm.isOpen) // also ends it on Android 10 and later if the app was closed by force in the full screen
         val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         connecting = future
         future.addListener({
@@ -357,7 +356,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         if (Updates.screen === this) Updates.screen = null
-        calm.listen(false)
         // The home screen icon changes once the app is out of sight, as some phones close an app whose icon changes while it is open.
         if (!isChangingConfigurations) AppIcon.show(this, AppIcon.nearest(Accent.entries.getOrNull(prefs.getInt("accent", 0)) ?: Accent.Teal, ownColour))
         shelfStore.edit().putLong("paused until", YouTube.songsPausedUntil).apply()
@@ -988,7 +986,6 @@ class MainActivity : AppCompatActivity() {
             isChecked = prefs.getBoolean("hud", true)
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putBoolean("hud", isChecked).apply() }
         }
-        click(R.id.quiet) { if (Notices.isAllowed(this)) say("It is on. Notifications shine around the full screen.") else calm.askForNotices() }
         findViewById<MaterialSwitch>(R.id.similarSwitch).apply {
             isChecked = prefs.getBoolean("similar", true)
             setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("similar", on).apply() }
