@@ -44,7 +44,7 @@ def wait(p, pattern, seconds=30):
     shot(p, f'waited-{p}'); print('on screen:', now); return None
 def shot(p, name):
     with open(f'{OUT}/{re.sub("[^a-zA-Z0-9-]", "_", name)}.png', 'wb') as f: f.write(subprocess.run(['adb', '-s', f'emulator-{p}', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
-def log(p): return [l for l in sh(p, 'logcat -d -v epoch').splitlines() if re.search('MusicPlayer|AndroidRuntime', l)]
+def log(p): return [l for l in sh(p, 'logcat -d -v epoch').splitlines() if re.search(' MusicPlayer|E AndroidRuntime', l)]
 
 def clock(p):
     """How far this computer's clock is ahead of the phone's, to about 10 ms."""
@@ -64,6 +64,7 @@ def prepare(p, songs):
     yes = lambda *names: ''.join(f'<boolean name="{n}" value="true" />' for n in names)
     prefs = f'<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map>{text("choices", {})}{text("songs", songs)}{text("downloads", SONGS)}<int name="current" value="0" />{yes("notices asked", "gestures told")}<boolean name="similar" value="false" /></map>'
     run('adb', '-s', f'emulator-{p}', 'shell', f'run-as {APP} sh -c "cat > shared_prefs/playlist.xml"', input=prefs)
+    sh(p, 'svc power stayon true; input keyevent KEYCODE_WAKEUP')
     sh(p, f'pm grant {APP} android.permission.POST_NOTIFICATIONS; am start -n {APP}/.MainActivity')
 
 def places(p, since):
@@ -109,7 +110,7 @@ try:
     tap(HOST, 'Pause'); time.sleep(3)
     say('state=PLAYING' not in sh(GUEST, f'dumpsys media_session | grep -A12 "{APP}"').replace('(3)', ''), 'the guest pauses with the main phone')
     tap(HOST, 'Play'); together('after a pause', 120)
-    tap(GUEST, 'Pause'); time.sleep(4); say('Play' in words(GUEST), 'the guest can pause alone')
+    tap(GUEST, 'Pause'); time.sleep(4); shot(GUEST, 'alone'); say('Play' in words(GUEST), 'the guest can pause alone')
     tap(GUEST, 'Play'); together('after the guest rejoined', 120)
     tap(HOST, 'Party mode'); tap(HOST, 'End the party'); time.sleep(4)
     say('Song 9' in words(GUEST), 'the guest has its own list back'); shot(GUEST, 'guest-after')

@@ -264,6 +264,7 @@ class PartySync(private val player: ExoPlayer, private val joined: () -> Unit, p
         val off = middle(drifts)
         if (learning) { learning = false; if (abs(off) < 400) startTime = (startTime + off * 0.6).coerceIn(0.0, 400.0) }
         exact = abs(off) < 40
+        if (Party.myNow - lastNote > 2000) { lastNote = Party.myNow; note(); android.util.Log.i("MusicPlayer", "Party: off by ${"%.1f".format(off)} ms") }
         when {
             abs(off) > 250 -> {
                 if (Party.myNow - lastAim < patience) return
@@ -271,14 +272,12 @@ class PartySync(private val player: ExoPlayer, private val joined: () -> Unit, p
                 android.util.Log.i("MusicPlayer", "Party: off by ${off.toInt()} ms, starting again")
                 aim(now)
             }
-            abs(off) > 12 -> {
+            abs(off) > 20 -> { // less cannot be heard
                 val change = sign(off) * (abs(off) / 3000).coerceIn(0.01, 0.04)
-                android.util.Log.i("MusicPlayer", "Party: off by ${off.toInt()} ms")
                 settled = Double.MAX_VALUE
                 player.playbackParameters = PlaybackParameters((1 + change).toFloat())
                 screen.postDelayed(normal, (abs(off) / abs(change)).toLong())
             }
-            Party.myNow - lastNote > 5000 -> { lastNote = Party.myNow; note(); android.util.Log.i("MusicPlayer", "Party: in time, off by ${"%.1f".format(off)} ms") }
         }
     }
     private var lastNote = 0.0
