@@ -74,3 +74,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [GPL-3.0](LICENSE). Uses
 On `main`, raise `versionCode` and `versionName` in `app/build.gradle.kts`, commit, and run `./publish.sh "What is new"`.
 Add `--required` when older versions must update before they can be used. The app is signed on your computer;
 the signing key is never in this repository.
+
+## Setting up another computer
+
+1. Install JDK 17 and the Android SDK (platform 36), and clone this repository.
+2. Copy `~/.android/debug.keystore` from the old computer to the same place on the new one, before the first build.
+   It signs the app. Installed apps refuse an update signed with any other key, and it must never be committed.
+3. Give git on the new computer push access to this repository.
+4. Build with `ANDROID_HOME=~/Android/Sdk ./gradlew assembleRelease`. Publish as described above.
