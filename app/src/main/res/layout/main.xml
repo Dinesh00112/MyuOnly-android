@@ -162,7 +162,7 @@
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/gesturesSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
             android:text="Swipe up for lyrics, down to go back" android:textSize="16sp" android:textColor="@color/text" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/hudSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
-            android:text="Big, simple player when the phone is on its side" android:textSize="16sp" android:textColor="@color/text" />
+            android:text="Open the player when the phone is on its side" android:textSize="16sp" android:textColor="@color/text" />
         <TextView android:id="@+id/quiet" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:gravity="center_vertical" android:paddingHorizontal="24dp" android:background="?android:selectableItemBackground"
             android:text="Notifications as light in full screen" android:textSize="16sp" android:textColor="@color/text" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/similarSwitch" android:layout_width="match_parent" android:layout_height="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
@@ -200,7 +200,6 @@
             <LinearLayout android:id="@+id/moodBody" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
         </ScrollView>
     </LinearLayout>
-    <include layout="@layout/hud" />
     <include layout="@layout/calm" />
     <include layout="@layout/setup" />
     <FrameLayout android:id="@+id/splash" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/splash" android:clickable="true" android:visibility="gone">

@@ -123,21 +123,16 @@ try:
     tap(HOST, 'Party mode'); tap(HOST, 'End the party'); time.sleep(4)
     say('Song 9' in words(GUEST), 'the guest has its own list back'); shot(GUEST, 'guest-after')
 
-    print('--- The big screen of a phone on its side')
+    print('--- The player of a phone on its side')
     sh(HOST, 'input keyevent 127') # the main phone keeps its songs for the last part
     sh(GUEST, 'settings put secure immersive_mode_confirmations confirmed') # Android's own hint, shown once
-    CLOSE = 'Close the big screen'
-    sh(GUEST, 'settings put system accelerometer_rotation 0; settings put system user_rotation 1')
-    say(wait(GUEST, CLOSE, 15), 'the big screen appears'); shot(GUEST, 'hud')
-    before = named(GUEST, 'hudPlay')[0]; press(GUEST, 'hudPlay'); time.sleep(3); now = named(GUEST, 'hudPlay')[0]
-    say({before, now} == {'Play', 'Pause'}, f'its big button works: {before}, then {now}')
-    press(GUEST, 'hudMirror'); time.sleep(1); shot(GUEST, 'hud-mirror')
-    press(GUEST, 'hudPlay'); time.sleep(3); say(named(GUEST, 'hudPlay')[0] == before, 'its big button works while mirrored')
-    press(GUEST, 'hudMirror'); time.sleep(1)
-    press(GUEST, 'hudClose'); time.sleep(2); say(CLOSE not in words(GUEST), 'it closes'); shot(GUEST, 'hud-closed')
+    if named(GUEST, 'close')[0]: press(GUEST, 'close'); time.sleep(1)
+    sh(GUEST, 'settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(3)
+    say(bool(named(GUEST, 'close')[0]), 'the player opens by itself'); shot(GUEST, 'hud')
+    press(GUEST, 'close'); time.sleep(2); say(not named(GUEST, 'close')[0], 'it closes')
     sh(GUEST, 'settings put system user_rotation 0'); time.sleep(3)
-    sh(GUEST, 'settings put system user_rotation 1'); say(wait(GUEST, CLOSE, 15), 'it comes back at the next turn')
-    sh(GUEST, 'settings put system user_rotation 0'); time.sleep(3); say(CLOSE not in words(GUEST), 'it leaves when the phone is upright')
+    sh(GUEST, 'settings put system user_rotation 1'); time.sleep(3); say(bool(named(GUEST, 'close')[0]), 'it comes back at the next turn')
+    sh(GUEST, 'settings put system user_rotation 0'); time.sleep(3); say(not named(GUEST, 'close')[0], 'it leaves when the phone is upright')
 
     print('--- The dim full screen')
     zen = lambda: sh(GUEST, 'settings get global zen_mode').strip()

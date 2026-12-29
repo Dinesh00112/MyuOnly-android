@@ -150,12 +150,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHud() {
+        if (player == null) return // still connecting
         val root = findViewById<View>(R.id.root)
         val busy = typing || settingsOpen || mood.isOpen || ::setup.isInitialized && setup.isOpen
-        val changed = hud.update(prefs.getBoolean("hud", true) && !calm.isOpen, root.width > root.height, player?.currentMediaItem != null, busy, player?.isOn() == true)
-        if (hud.isOpen) player?.currentMediaItem?.let { showCover(findViewById(R.id.hudArt), it.toSong(), 1000) }
-        if (changed) tick()
+        hud.update(prefs.getBoolean("hud", true) && player?.currentMediaItem != null, root.width > root.height, busy, playerOpen)
+        full.keepScreenOn = hud.isOpen && player?.isOn() == true // a paused song lets the phone sleep
+        showBars()
     }
+
+    /** The phone's own bars leave for the full screen, and for the player of a phone on its side. */
+    private fun showBars() {
+        val hide = hud.isOpen || calm.isOpen
+        if (hide == barsHidden) return
+        barsHidden = hide
+        WindowCompat.getInsetsController(window, full).run {
+            systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (hide) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+    private var barsHidden = false
     private val query by lazy { findViewById<EditText>(R.id.query) }
     private val seek by lazy { findViewById<WaveSeek>(R.id.seek) }
     private val full by lazy { findViewById<SwipeLayout>(R.id.full) }
@@ -176,7 +189,6 @@ class MainActivity : AppCompatActivity() {
             for (id in listOf(R.id.settings, R.id.mood)) findViewById<View>(id).setPadding(bars.left, bars.top, bars.right, bars.bottom)
             findViewById<View>(R.id.setup).setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
             findViewById<View>(R.id.fullInner).updatePadding(top = bars.top, bottom = bars.bottom + dp(16))
-            findViewById<View>(R.id.hud).setPadding(bars.left + dp(24), bars.top + dp(4), bars.right + dp(24), bars.bottom + dp(12))
             sideBars = bars.left + bars.right
             typing = insets.isVisible(WindowInsetsCompat.Type.ime())
             fit()
@@ -187,7 +199,7 @@ class MainActivity : AppCompatActivity() {
             if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) view.post { fit(); if (page == Page.HOME && oldRight > 0) drawHome() }
         }
         onBackPressedDispatcher.addCallback(this, back)
-        for (id in listOf(R.id.miniArt, R.id.fullArt, R.id.hudArt, R.id.calmArt)) findViewById<View>(id).clipToOutline = true
+        for (id in listOf(R.id.miniArt, R.id.fullArt, R.id.calmArt)) findViewById<View>(id).clipToOutline = true
 
         tabs.setOnItemSelectedListener { item ->
             val next = when (item.itemId) { R.id.tabHome -> Page.HOME; R.id.tabSearch -> Page.SEARCH; else -> Page.PLAYLIST }
@@ -220,19 +232,12 @@ class MainActivity : AppCompatActivity() {
         swipeSongs(findViewById(R.id.fullArt), listOf(findViewById(R.id.fullArt)))
         click(R.id.fullMore) { player?.currentMediaItem?.let { showOptions(it.toSong(), inPlayer = true) } }
         for (id in listOf(R.id.openParty, R.id.partyNote)) click(id) { party.open() }
-        for (id in listOf(R.id.prev, R.id.hudPrev)) click(id) { if (!led()) player?.run { seekToPreviousMediaItem(); begin() } }
-        for (id in listOf(R.id.next, R.id.miniNext, R.id.hudNext)) click(id) { if (!led()) player?.run { seekToNextMediaItem(); begin() } }
-        for (id in listOf(R.id.play, R.id.miniPlay, R.id.hudPlay)) click(id) {
+        click(R.id.prev) { if (!led()) player?.run { seekToPreviousMediaItem(); begin() } }
+        for (id in listOf(R.id.next, R.id.miniNext)) click(id) { if (!led()) player?.run { seekToNextMediaItem(); begin() } }
+        for (id in listOf(R.id.play, R.id.miniPlay)) click(id) {
             player?.run { if (isOn()) pause() else { if (playbackState == Player.STATE_ENDED) seekToDefaultPosition(); begin() } }
         }
-        for (id in listOf(R.id.openCalm, R.id.hudCalm)) click(id) { openCalm(true) }
-        click(R.id.hudClose) { closeHud() }
-        hud.mirror(prefs.getBoolean("hud mirror", false))
-        click(R.id.hudMirror) {
-            val on = !prefs.getBoolean("hud mirror", false)
-            prefs.edit().putBoolean("hud mirror", on).apply()
-            hud.mirror(on)
-        }
+        click(R.id.openCalm) { openCalm(true) }
         click(R.id.shuffle) { shuffle(!shuffled); draw() }
         click(R.id.repeat) {
             if (led()) return@click
@@ -799,8 +804,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun openPlayer(open: Boolean) {
+    fun openPlayer(open: Boolean) {
         playerOpen = open
+        hud.moved(open)
         tick()
         playerMove?.cancel()
         if (open) {
@@ -811,6 +817,7 @@ class MainActivity : AppCompatActivity() {
         } else playerMove = glide(playerPart, 1f, 280, if (playerPart > 0) EASE else EASE_OUT, ::placePlayer) { full.visibility = View.GONE }
         WindowCompat.getInsetsController(window, full).run { isAppearanceLightStatusBars = !isNight; isAppearanceLightNavigationBars = !isNight }
         updateBack()
+        showHud()
     }
 
     private enum class Swipe { LYRICS, COVER, CLOSE }
@@ -881,21 +888,19 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
-    /** The full screen stands over everything, also over the big player of a phone on its side. */
+    /** The full screen stands over everything, also over the player. */
     fun openCalm(open: Boolean) {
         if (open == calm.isOpen || open && player?.currentMediaItem == null) return
-        if (open) { hud.hide(); calm.open() } else calm.close()
+        if (open) calm.open() else calm.close()
+        showBars()
         updateBack()
         draw()
     }
-
-    private fun closeHud() { hud.close(); showHud() }
 
     private val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             when {
                 calm.isOpen -> openCalm(false)
-                hud.isOpen -> closeHud()
                 setup.isOpen -> if (!setup.back()) moveTaskToBack(true)
                 mood.isOpen -> mood.open(false)
                 settingsOpen -> openSettings(false)
@@ -908,7 +913,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun updateBack() { back.isEnabled = calm.isOpen || hud.isOpen || ::setup.isInitialized && setup.isOpen || mood.isOpen || settingsOpen || playerOpen || suggesting || page != Page.HOME || LibraryPage.category != null }
+    fun updateBack() { back.isEnabled = calm.isOpen || ::setup.isInitialized && setup.isOpen || mood.isOpen || settingsOpen || playerOpen || suggesting || page != Page.HOME || LibraryPage.category != null }
 
     // Settings
 
@@ -1680,12 +1685,12 @@ class MainActivity : AppCompatActivity() {
             contentDescription = when (mode) { Player.REPEAT_MODE_ALL -> "Repeating all songs"; Player.REPEAT_MODE_ONE -> "Repeating this song"; else -> "Repeat is off" }
         }
         val by = if (on && player!!.playbackState == Player.STATE_BUFFERING) "Loading…" else song.channel
-        for (id in listOf(R.id.miniTitle, R.id.fullTitle, R.id.hudTitle, R.id.calmTitle)) text(id, song.title)
-        for (id in listOf(R.id.miniBy, R.id.fullBy, R.id.hudBy, R.id.calmBy)) text(id, by)
+        for (id in listOf(R.id.miniTitle, R.id.fullTitle, R.id.calmTitle)) text(id, song.title)
+        for (id in listOf(R.id.miniBy, R.id.fullBy, R.id.calmBy)) text(id, by)
         showCover(findViewById(R.id.miniArt), song, 160)
         showCover(findViewById(R.id.fullArt), song, 1000)
         if (on != shownOn) {
-            for (id in listOf(R.id.play, R.id.miniPlay, R.id.hudPlay)) findViewById<ImageButton>(id).apply {
+            for (id in listOf(R.id.play, R.id.miniPlay)) findViewById<ImageButton>(id).apply {
                 setImageResource(if (on) R.drawable.ic_pause else R.drawable.ic_play)
                 contentDescription = if (on) "Pause" else "Play"
                 if (shownOn != null) { scaleX = 0.8f; scaleY = 0.8f; animate().scaleX(1f).scaleY(1f).setDuration(350).setInterpolator(OvershootInterpolator(3f)) }
@@ -1698,7 +1703,7 @@ class MainActivity : AppCompatActivity() {
         loadLyrics()
         val before = !Party.isGuest && player!!.hasPreviousMediaItem()
         val more = !Party.isGuest && player!!.hasNextMediaItem()
-        for ((id, enabled) in listOf(R.id.prev to before, R.id.hudPrev to before, R.id.next to more, R.id.miniNext to more, R.id.hudNext to more)) {
+        for ((id, enabled) in listOf(R.id.prev to before, R.id.next to more, R.id.miniNext to more)) {
             findViewById<View>(id).apply { isEnabled = enabled; alpha = if (enabled) 1f else 0.35f }
         }
         if (calm.isOpen) showCover(findViewById(R.id.calmArt), song, 1000)
@@ -1712,12 +1717,6 @@ class MainActivity : AppCompatActivity() {
         val at = player!!.currentPosition / 1000
         placeBar()
         if (calm.isOpen) return calm.place(at.toInt(), length.toInt(), player?.isOn() == true)
-        if (hud.isOpen) {
-            hud.place(at.toInt(), length.toInt())
-            text(R.id.hudAt, clock(at))
-            text(R.id.hudLength, clock(length))
-            return
-        }
         if (!playerOpen) return // only what is on screen is renewed
         text(R.id.length, clock(length))
         text(R.id.timerLeft, SleepTimer.words())
@@ -1779,7 +1778,7 @@ class MainActivity : AppCompatActivity() {
         seek.removeCallbacks(beat)
         val seen = beatBright > 0 && if (playerOpen) beatFull else beatMini
         val felt = beatFelt && playerOpen // the music is felt only while the full player is on the screen
-        val free = player?.isPlaying == true && !settingsOpen && !mood.isOpen && !hud.isOpen && !calm.isOpen
+        val free = player?.isPlaying == true && !settingsOpen && !mood.isOpen && !calm.isOpen
         val playing = free && (seen || felt)
         Beat.watched = playing
         val hit = if (playing) Math.pow(Beat.now().toDouble(), beatCurve.toDouble()).toFloat() else 0f
@@ -1902,7 +1901,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun click(id: Int, run: () -> Unit) {
         val kind = when (id) {
-            R.id.play, R.id.prev, R.id.next, R.id.miniPlay, R.id.miniNext, R.id.shuffle, R.id.repeat, R.id.hudPrev, R.id.hudPlay, R.id.hudNext -> Haptics.Kind.PLAYER
+            R.id.play, R.id.prev, R.id.next, R.id.miniPlay, R.id.miniNext, R.id.shuffle, R.id.repeat -> Haptics.Kind.PLAYER
             R.id.miniLike, R.id.fullLike -> Haptics.Kind.LIKE
             else -> Haptics.Kind.TAP
         }

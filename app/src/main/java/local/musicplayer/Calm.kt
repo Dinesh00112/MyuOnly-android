@@ -21,9 +21,6 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.ColorUtils
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlin.math.abs
@@ -57,7 +54,6 @@ class Calm(private val main: MainActivity) {
 
     fun open() {
         view.visibility = View.VISIBLE
-        bars(false)
         wake()
         listen(true)
         if (!Notices.isAllowed(main) && !prefs.getBoolean("asked", false)) {
@@ -71,7 +67,6 @@ class Calm(private val main: MainActivity) {
         view.visibility = View.GONE
         view.keepScreenOn = false
         bright(BRIGHTNESS_OVERRIDE_NONE)
-        bars(true)
         listen(false)
         view.removeCallbacks(fold)
         card.visibility = View.GONE
@@ -166,17 +161,12 @@ class Calm(private val main: MainActivity) {
 
     private fun bright(level: Float) { main.window.attributes = main.window.attributes.apply { screenBrightness = level } }
 
-    private fun bars(shown: Boolean) = WindowCompat.getInsetsController(main.window, view).run {
-        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (shown) show(WindowInsetsCompat.Type.systemBars()) else hide(WindowInsetsCompat.Type.systemBars())
-    }
-
     fun place(at: Int, length: Int, playing: Boolean) {
         this.playing = playing
         view.keepScreenOn = playing // a paused song lets the phone sleep
         bar.max = length.coerceAtLeast(1)
         bar.progress = at
-        val tall = view.height > dp(480)
+        val tall = (view.parent as View).height > dp(480)
         main.findViewById<View>(R.id.calmArt).visibility = if (tall) View.VISIBLE else View.GONE
         main.findViewById<TextView>(R.id.calmTitle).maxLines = if (tall) 2 else 1
         // Everything moves a little each minute, so nothing burns into the screen.

@@ -14,7 +14,7 @@
 - **Looks:** light and dark themes, six colours or your own, a matching app icon, beat lights with adjustable
   sensitivity, home screen widgets.
 - **Feel:** optional haptics, including vibration with the beat while the full player is open.
-- **On its side:** turn the phone and a big, simple player on black appears, with a mirror button for a windshield.
+- **On its side:** turn the phone and the player opens by itself, without the phone's bars, and the screen stays on.
 - **Full screen:** only the song and the time on a dim, black screen that stays on, without the phone's bars. Swipe sideways
   to change the song, up or down to pause or play, and double tap to leave. If you allow it,
   a notification runs as a light around the edge and shows in a small card, in place of the phone's own pop-up and sound.
