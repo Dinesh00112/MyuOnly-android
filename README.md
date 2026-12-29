@@ -14,6 +14,8 @@
 - **Looks:** light and dark themes, six colours or your own, a matching app icon, beat lights with adjustable
   sensitivity, home screen widgets.
 - **Feel:** optional haptics, including vibration with the beat while the full player is open.
+- **Party mode:** up to ten phones join one phone by QR code or a six-digit code, and play the same music in time with it,
+  on the same Wi-Fi or hotspot or over mobile data.
 - **Backup:** save and restore your library as a file.
 
 ## Requirements
@@ -34,12 +36,14 @@ Android 8.0 or newer. Picking your own colour needs Android 11 or newer.
 | Close the player | Swipe down |
 | Change song | Swipe left or right on the cover or mini player |
 | Add to a playlist or queue | Tap the three dots beside a song |
+| Start or join a party | Library, then Party mode |
 | Change settings | Library, then the gear |
 
 ## Permissions
 
 Internet, playback with the screen off, vibration and notifications. "Find a song by listening" opens Google's song
-search, so the app never uses the microphone.
+search, so the app never uses the microphone. The camera is used only to scan a party's QR code. Phones of a party that are
+not on the same Wi-Fi reach each other through public MQTT servers; what they say is encrypted with a key made from the code.
 
 ## Build from source
 
