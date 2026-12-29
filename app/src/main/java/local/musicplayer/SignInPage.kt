@@ -35,12 +35,15 @@ class SignInPage(private val main: MainActivity) {
         main.updateBack()
     }
 
-    /** The first time, the person confirms that they know what they miss. */
-    fun skip() {
-        if (main.getSharedPreferences("drive", 0).contains("later")) return leave()
-        MaterialAlertDialogBuilder(main).setTitle("Continue without signing in?").setMessage("Your data won’t be synced, and your feed and recommendations may be less accurate. You can sign in later in Settings.")
+    /** On the first start this is "Continue as guest", and the person confirms that they know what they miss. */
+    private fun skip() {
+        if (Store.isSetUp) return leave()
+        MaterialAlertDialogBuilder(main).setTitle("Continue as guest?").setMessage("Your data won’t be synced, and your feed and recommendations may be less accurate. You can sign in later in Settings.")
             .setNegativeButton("Go back", null).setPositiveButton("Continue") { _, _ -> leave() }.show()
     }
+
+    /** The back gesture. On the first start there is nothing behind this page, so it leaves the app. */
+    fun back() { if (Store.isSetUp) leave() else main.moveTaskToBack(true) }
 
     private fun leave() {
         show(false)
@@ -70,7 +73,7 @@ class SignInPage(private val main: MainActivity) {
         if (!isOpen) return
         main.findViewById<TextView>(R.id.signInProblem).apply { text = problem.orEmpty(); visibility = if (problem == null) View.GONE else View.VISIBLE }
         main.findViewById<Button>(R.id.signInGo).apply { isEnabled = !DriveBackup.busy; text = if (DriveBackup.busy) "One moment…" else "Sign in with Google" }
-        main.findViewById<View>(R.id.signInSkip).isEnabled = !DriveBackup.busy
+        main.findViewById<Button>(R.id.signInSkip).apply { isEnabled = !DriveBackup.busy; text = if (Store.isSetUp) "Not now" else "Continue as guest" }
     }
 
     /** The row in Settings. */

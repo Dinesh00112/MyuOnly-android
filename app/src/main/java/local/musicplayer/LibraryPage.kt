@@ -99,7 +99,6 @@ class LibraryPage(private val main: MainActivity) {
         })
         mover.attachToRecyclerView(list)
         click(R.id.closeCollection) { if (!main.leaveQueue()) open(null) }
-        click(R.id.newPlaylist) { askName("New playlist", "") { name -> open(Store.createPlaylist(name).id) } }
         click(R.id.collectionPlay) { play(-1) }
         click(R.id.collectionDownload) { main.download(songs) }
         click(R.id.collectionMore) {
@@ -219,10 +218,19 @@ class LibraryPage(private val main: MainActivity) {
             card.addView(inside)
             place.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(5), dp(8), dp(5), 0) })
         }
-        fun heading(words: String) = place.addView(TextView(main).apply {
-            text = words; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(main.getColor(R.color.text)); setPadding(dp(10), dp(24), dp(10), 0)
-            androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
-        })
+        /** The heading of the playlists, with the button for a new one at its right. */
+        fun playlistsHeading() {
+            val line = LinearLayout(main).apply { gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(dp(10), dp(12), 0, 0) }
+            line.addView(TextView(main).apply {
+                text = "Playlists"; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(main.getColor(R.color.text))
+                androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            line.addView(com.google.android.material.button.MaterialButton(main, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
+                text = "New playlist"; setIconResource(R.drawable.ic_add); iconTint = textColors
+                setOnClickListener { Haptics.play(Haptics.Kind.TAP); askName("New playlist", "") { name -> open(Store.createPlaylist(name).id) } }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)))
+            place.addView(line)
+        }
 
         for (pair in listOf(listOf(LIKED, DOWNLOADS), listOf(RECENT, MOST))) {
             val line = LinearLayout(main)
@@ -230,8 +238,8 @@ class LibraryPage(private val main: MainActivity) {
             place.addView(line)
         }
         panel(listOf(PARTY, MOOD, QUEUE).map { byKey.getValue(it) })
-        heading("Playlists")
-        if (lists.isEmpty()) place.addView(TextView(main).apply { text = "No playlists yet. Touch “New playlist” to make one."; textSize = 14f; setTextColor(main.getColor(R.color.dim)); setPadding(dp(10), dp(8), dp(10), 0) })
+        playlistsHeading()
+        if (lists.isEmpty()) place.addView(TextView(main).apply { text = "No playlists yet. Touch “New playlist” to make one."; textSize = 14f; setTextColor(main.getColor(R.color.dim)); setPadding(dp(10), dp(4), dp(10), 0) })
         else panel(lists.map { byKey.getValue(it.id) })
         panel(listOf(byKey.getValue(ABOUT)))
         place.setPadding(dp(9), 0, dp(9), dp(16))

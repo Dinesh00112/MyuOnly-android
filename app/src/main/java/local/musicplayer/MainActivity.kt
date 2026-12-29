@@ -314,7 +314,7 @@ class MainActivity : AppCompatActivity() {
             if (!prefs.getBoolean("notices asked", false)) { prefs.edit().putBoolean("notices asked", true).apply(); askForNotices() }
         }
         signIn.start()
-        if (!Store.isSetUp && !asking) signIn.open() // then the questions, unless a backup answers them
+        if (!Store.isSetUp && !asking) { if (DriveBackup.isOn) setup.open() else signIn.open() } // the questions come after the login page, unless a backup answers them
         else if (!prefs.getBoolean("notices asked", false)) { prefs.edit().putBoolean("notices asked", true).apply(); askForNotices() }
         val old = kept
         kept = null
@@ -929,7 +929,7 @@ class MainActivity : AppCompatActivity() {
         override fun handleOnBackPressed() {
             when {
                 calm.isOpen -> openCalm(false)
-                signIn.isOpen -> if (!DriveBackup.busy) signIn.skip()
+                signIn.isOpen -> if (!DriveBackup.busy) signIn.back()
                 setup.isOpen -> if (!setup.back()) moveTaskToBack(true)
                 mood.isOpen -> mood.open(false)
                 settingsOpen -> openSettings(false)
