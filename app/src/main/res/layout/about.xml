@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- About the app: a list of what can be done, the thanks, and the rights line at the very bottom of the screen. -->
+<!-- About the app: a list of what can be done, the thanks, and the copyright line at the very bottom of the screen. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
     <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical" android:paddingHorizontal="8dp">
         <ImageButton android:id="@+id/aboutClose" style="@style/Icon" android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_back" android:contentDescription="Back" />
@@ -21,7 +21,7 @@
             </LinearLayout>
             <Button android:id="@+id/aboutPay" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="12dp" />
             <TextView android:id="@+id/aboutId" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center" android:textSize="13sp" android:textColor="@color/dim" />
-            <TextView android:id="@+id/aboutRights" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:gravity="center" android:textSize="12sp" android:letterSpacing="0.04" android:textColor="@color/dim" android:text="© 2026 Charan. All rights reserved." />
+            <TextView android:id="@+id/aboutRights" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:gravity="center" android:textSize="12sp" android:letterSpacing="0.04" android:textColor="@color/dim" android:text="© 2026 Charan. Free software under GPL-3.0" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

@@ -64,7 +64,7 @@ object Updates {
 
     private fun file(context: Context) = File(context.cacheDir, "update.apk")
 
-    /** Looks by itself when the app is opened, and fetches what is new without saying anything until it is here. */
+    /** Looks by itself when the app is opened. It says something only when there is a new version, and downloads it only if the person wants it. */
     fun look(context: MainActivity) {
         val app = context.applicationContext
         if (tooOld(app)) return insist(context)
@@ -76,9 +76,17 @@ object Updates {
             remember(app, release)
             if (tooOld(app)) return@work { screen?.let(::insist); Unit }
             if (release.code <= installed(app).first) { file(app).delete(); return@work {} }
-            download(app, release)
-            return@work { ready = release; offerRestart(release) }
+            if (isHere(app, release)) return@work { ready = release; offerRestart(release) }
+            return@work { if (!offered) screen?.let { ask(it, release) } }
         }
+    }
+
+    private fun ask(at: MainActivity, release: Release) {
+        val app = at.applicationContext
+        offered = true
+        MaterialAlertDialogBuilder(at).setTitle("Update μOnly?")
+            .setMessage("Version ${release.name} is available. You have ${installed(app).second}. It downloads while you keep listening." + if (release.notes.isEmpty()) "" else "\n\nWhat’s new:\n${release.notes}")
+            .setPositiveButton("Update") { _, _ -> fetch(app, release) }.setNegativeButton("Not now", null).show()
     }
 
     /** The person touched "Check for updates": looks now and says either way. It downloads only if they want it. */
@@ -93,11 +101,8 @@ object Updates {
             return@work {
                 screen?.let { at ->
                     if (tooOld(app)) { return@let insist(at) }
-                    val dialog = MaterialAlertDialogBuilder(at)
-                    if (release.code <= now.first) dialog.setMessage("μOnly is up to date.").setPositiveButton("Got it", null).show()
-                    else dialog.setTitle("Update μOnly?")
-                        .setMessage("Version ${release.name} is available. You have ${now.second}. It downloads while you keep listening." + if (release.notes.isEmpty()) "" else "\n\nWhat’s new:\n${release.notes}")
-                        .setPositiveButton("Update") { _, _ -> fetch(app, release) }.setNegativeButton("Not now", null).show()
+                    if (release.code <= now.first) MaterialAlertDialogBuilder(at).setMessage("μOnly is up to date.").setPositiveButton("Got it", null).show()
+                    else ask(at, release)
                 }
                 Unit
             }
@@ -174,11 +179,13 @@ object Updates {
         gate = dialog
     }
 
+    private fun isHere(app: Context, release: Release) = file(app).let { it.length() == release.size && sum(it) == release.sha256 }
+
     private fun download(app: Context, release: Release) {
         val to = file(app)
         fetched = 0
         size = release.size
-        if (to.length() == release.size && sum(to) == release.sha256) return
+        if (isHere(app, release)) return
         require(release.size in 1..200_000_000) { "The version file is wrong" }
         open("$SOURCE/MyuOnly-${release.name}.apk").inputStream.use { from ->
             to.outputStream().use { out ->

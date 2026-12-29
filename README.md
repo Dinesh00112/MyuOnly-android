@@ -17,7 +17,7 @@
 - **On its side:** turn the phone and the player opens by itself, without the phone's bars, and the screen stays on.
 - **Full screen:** only the song and the time on a dim, black screen that stays on, without the phone's bars. Swipe sideways
   to change the song, up or down to pause or play, and double tap to leave.
-- **Updates:** when it starts, the app looks for a newer version, fetches it quietly, and asks you to restart to apply it; you can say later.
+- **Updates:** when it starts, the app looks for a newer version, asks before it downloads, and asks again before it restarts to install; you can say later.
   Library, then About, then "Check for updates" checks at once, and asks before it downloads and before it installs.
 - **Found a bug?** Library, then About, lets anyone report a problem or an idea without a GitHub account.
 - **Party mode:** up to ten phones join one phone by QR code or a six-digit code, and play the same music in time with it,
