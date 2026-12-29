@@ -16,7 +16,8 @@ required=${2:-}
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 nice -n 10 ./gradlew -q --no-daemon --max-workers=2 assembleRelease
 apk=app/build/outputs/apk/release/app-release.apk
-"$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$apk" | grep -q "$SIGNER" || { echo "Signed with another key: installed apps would refuse it"; exit 1; }
+signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner "$ANDROID_HOME"/build-tools/*/apksigner.bat 2>/dev/null | sort -V | tail -1) # .bat on Windows
+"$signer" verify --print-certs "$apk" | grep -q "$SIGNER" || { echo "Signed with another key: installed apps would refuse it"; exit 1; }
 
 code=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts)
 name=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
