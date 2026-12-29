@@ -14,7 +14,6 @@ import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
-import android.transition.TransitionManager
 import android.util.LruCache
 import android.view.KeyEvent
 import android.view.PixelCopy
@@ -56,7 +55,6 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.chip.Chip
 import com.google.android.material.materialswitch.MaterialSwitch
-import com.google.android.material.transition.platform.MaterialFadeThrough
 import com.google.common.util.concurrent.ListenableFuture
 import okhttp3.Request
 import java.util.concurrent.Executors
@@ -360,11 +358,11 @@ class MainActivity : AppCompatActivity() {
             draw()
             tick()
         }, mainExecutor)
-        if (page == Page.HOME) drawHome()
+        if (page == Page.HOME) drawHome(again = false)
         Downloads.resume(this)
         DriveBackup.changed = { signIn.draw(); if (isLibrary && LibraryPage.opened == null) library.draw() }
         signIn.draw()
-        DriveBackup.sync(this) { if (page == Page.HOME && !asking) drawHome() }
+        DriveBackup.sync(this) { if (page == Page.HOME && !asking) drawHome(again = false) }
     }
 
     /** Signing in was skipped, or done, which may have brought back songs and answers. */
@@ -687,12 +685,11 @@ class MainActivity : AppCompatActivity() {
 
     /** Called when a tab is chosen. To change page from code, use show, which also moves the tab. */
     private fun open(next: Page) {
-        if (next != page) TransitionManager.beginDelayedTransition(findViewById(R.id.pages), MaterialFadeThrough())
         page = next
         findViewById<View>(R.id.searchPage).visibility = if (page == Page.SEARCH) View.VISIBLE else View.GONE
         findViewById<View>(R.id.playlistPage).visibility = if (page == Page.PLAYLIST) View.VISIBLE else View.GONE
         if (page != Page.SEARCH) hideKeyboard()
-        if (page == Page.HOME) drawHome()
+        if (page == Page.HOME) drawHome(again = false)
         if (page == Page.SEARCH && lastSearch.isEmpty()) searchStart.draw()
         draw()
         updateBack()
@@ -1491,9 +1488,29 @@ class MainActivity : AppCompatActivity() {
 
     // Home
 
-    private fun drawHome() {
+    private var homeShown: List<Any?>? = null
+    private var rowMissing = false // a row could not be loaded, so it is tried again the next time
+    private var quickAt = 0L // when Quick picks were last worked out, also when nothing was found
+
+    /** Everything Home is made of. While it stays the same, the page is left alone. */
+    private fun homeNow(): List<Any?> {
+        fun ids(songs: List<Song>) = songs.take(ROW_SONGS + 1).map { it.id }
+        val rows = homeRows(language).take(rowsShown)
+        return listOf(
+            language, languages, signIn.card() != null, Mood.now(), canPick, canSuggest, rows, ids(Store.recent), ids(Store.most), ids(Store.liked),
+            ids(Recommend.forgotten(Store.heard.values, Store.hidden.map { it.id }.toSet()))
+        )
+    }
+    private val quickIsOld get() = isOld(QUICK) && System.currentTimeMillis() - quickAt >= 2 * 3600_000L
+
+    /** With [again] the page is made again in any case. Otherwise only when something on it changed, or a row could not be loaded. */
+    private fun drawHome(again: Boolean = true) {
         val home = findViewById<LinearLayout>(R.id.home)
         val language = language
+        taste = Taste.now()
+        if (!again && home.childCount > 0 && !rowMissing && !(canPick && quickIsOld) && homeNow() == homeShown) return
+        homeShown = homeNow()
+        rowMissing = false
         home.removeAllViews()
         home.addView(heading("μOnly", 24f))
 
@@ -1507,9 +1524,8 @@ class MainActivity : AppCompatActivity() {
         if (languages.size > 1) home.addView(sideways(chips))
         signIn.card()?.let(home::addView)
 
-        taste = Taste.now()
         Mood.now()?.let { mood -> foundShelf(home, "For your ${mood.title.lowercase()} mood", rowFor(mood)) }
-        if (isOld(QUICK)) shelves.remove(QUICK)
+        if (quickIsOld) { shelves.remove(QUICK); quickAt = System.currentTimeMillis() }
         if (canPick) foundShelf(home, "Quick picks", QUICK)
         if (canSuggest) foundShelf(home, "Made for you", FOR_YOU)
         val recent = Store.recent
@@ -1532,6 +1548,7 @@ class MainActivity : AppCompatActivity() {
         while (page == Page.HOME && rowsShown < rows.size && home.height > 0 && !home.isLayoutRequested && home.height - window.scrollY - window.height < dp(400)) {
             val (title, words) = rows[rowsShown++]
             foundShelf(home, title, words)
+            homeShown = homeNow()
         }
     }
 
@@ -1545,6 +1562,7 @@ class MainActivity : AppCompatActivity() {
         if (known != null) hideEmpty()
         else loadShelf(words) { failed ->
             shelves[words]?.let { if (row.isAttachedToWindow) { fillRow(row, it, mood); hideEmpty() } }
+            if (failed) rowMissing = true
             if (failed && !shelvesFailed) {
                 shelvesFailed = true
                 Toast.makeText(this, "Could not load songs. Check your internet, then drag down to reload.", Toast.LENGTH_LONG).show()

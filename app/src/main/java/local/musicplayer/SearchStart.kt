@@ -38,11 +38,15 @@ class SearchStart(private val main: MainActivity) {
     }
 
     private var drawing = 0
+    private var shown: List<Any?>? = null // what the page was made of, or null when something is still missing
     private var looking = false
 
     fun draw() {
-        val mine = ++drawing
         val taste = Taste.now()
+        val now = listOf(recent, taste.singers, taste.favourites.map { it.id }, Store.most.take(10).map { it.id }, main.browse)
+        if (now == shown) return // drawing it again would only flicker
+        shown = now
+        val mine = ++drawing
         place.removeAllViews()
         fun section() = LinearLayout(main).apply { orientation = LinearLayout.VERTICAL; place.addView(this, LinearLayout.LayoutParams(-1, -2)) }
 
@@ -78,7 +82,7 @@ class SearchStart(private val main: MainActivity) {
             text = "Clear"
             contentDescription = "Clear recent searches"
             translationY = main.dp(4).toFloat()
-            setOnClickListener { Haptics.play(Haptics.Kind.TAP); recent = emptyList(); drawRecent(into) }
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); recent = emptyList(); drawRecent(into); shown = null }
         }, LinearLayout.LayoutParams(-2, main.dp(48)))
         into.addView(head)
         for (one in words) into.addView(main.layoutInflater.inflate(R.layout.suggestion, into, false).apply {
@@ -86,7 +90,7 @@ class SearchStart(private val main: MainActivity) {
             findViewById<ImageButton>(R.id.fill).run {
                 setImageResource(R.drawable.ic_close)
                 contentDescription = "Remove: $one"
-                setOnClickListener { Haptics.play(Haptics.Kind.TAP); recent = recent.filter { it != one }; drawRecent(into) }
+                setOnClickListener { Haptics.play(Haptics.Kind.TAP); recent = recent.filter { it != one }; drawRecent(into); shown = null }
             }
             setBackgroundResource(android.util.TypedValue().also { main.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }.resourceId)
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); main.search(one) }
@@ -157,11 +161,12 @@ class SearchStart(private val main: MainActivity) {
     private fun lookUp(taste: Taste, names: List<String>, faces: Map<String, ImageView>, found: () -> Unit) {
         val songs = taste.favourites.filter { Recommend.isSong(it) }.take(30).filter { it.id !in albums }
         val singers = names.filter { it.lowercase() !in photos }
+        if (looking) shown = null // the rest is looked up the next time
         if (looking || songs.isEmpty() && singers.isEmpty()) return
         looking = true
         main.lookups.execute {
             // When YouTube does not answer, the rest waits for another time.
-            runCatching {
+            val done = runCatching {
                 for (name in singers) {
                     val photo = Music.photo(name)
                     main.runOnUiThread {
@@ -173,6 +178,7 @@ class SearchStart(private val main: MainActivity) {
             }
             main.runOnUiThread {
                 looking = false
+                if (done.isFailure) shown = null
                 while (albums.size > 300) albums.remove(albums.keys.first())
                 while (photos.size > 300) photos.remove(photos.keys.first())
                 val all = JSONObject()
