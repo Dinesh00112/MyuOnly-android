@@ -38,17 +38,9 @@ object Updates {
     var screen: MainActivity? = null // set while the app is in sight
     var working = false
         private set
-    var ready: Release? = null // downloaded and checked
-        private set
-    var found: Release? = null // the newest there is, from the last look
-        private set
-    @Volatile var fetched = 0L // bytes of the download so far
-        private set
-    var fetching = false
-        private set
-    var problem: String? = null // why the last thing asked for did not happen
-        private set
-    var changed: (() -> Unit)? = null // the update page, while it is open
+    private var ready: Release? = null // downloaded and checked
+    private var fetched = 0L // bytes of the download so far
+    private var size = 0L // bytes it will be, or 0 while nothing is being fetched
     private var offered = false // "Later" holds until the app is opened afresh
     private val main = Handler(Looper.getMainLooper())
 
@@ -57,7 +49,13 @@ object Updates {
         code to it.versionName.orEmpty()
     }
 
-    fun words(context: Context) = if (working) "Getting the new version…" else ready?.let { "Version ${it.name} is ready to install" } ?: "Touch to check for updates"
+    /** The line under the version number. */
+    fun words() = when {
+        working && size > 0 -> "Downloading ${fetched * 100 / size}%"
+        working -> "Checking for updates…"
+        ready != null -> "Restart to update to ${ready!!.name}"
+        else -> "Update μOnly"
+    }
 
     private fun file(context: Context) = File(context.cacheDir, "update.apk")
 
@@ -70,30 +68,35 @@ object Updates {
         work {
             val release = newest()
             prefs.edit().putLong("looked", System.currentTimeMillis()).apply()
-            if (release.code <= installed(app).first) { file(app).delete(); return@work { found = release } }
-            main.post { found = release; fetching = true; changed?.invoke() }
+            if (release.code <= installed(app).first) { file(app).delete(); return@work {} }
             download(app, release)
-            return@work { ready = release; if (changed == null) offerRestart(release) }
+            return@work { ready = release; offerRestart(release) }
         }
     }
 
-    /** The person asked: looks now, and says on the update page what it finds. */
-    fun check() {
-        if (working) return
-        work({ problem = "Could not check. Is the internet on?" }) {
-            val release = newest()
-            return@work { found = release }
-        }
-    }
-
-    /** The person chose Update: downloads, then installs. */
-    fun fetch(context: Context) {
-        val release = found ?: return
+    /** The person touched the version: looks now and says either way. It downloads only if they want it. */
+    fun tap(context: MainActivity) {
+        ready?.let { return offerRestart(it) }
+        if (working) return context.say("Already on it…")
         val app = context.applicationContext
-        if (working) return
-        fetched = 0
-        fetching = true
-        work({ problem = "The download failed. Please try again." }) {
+        work({ screen?.say("Could not check. Is the internet on?") }) {
+            val release = newest()
+            val now = installed(app)
+            return@work {
+                screen?.let { at ->
+                    val dialog = MaterialAlertDialogBuilder(at)
+                    if (release.code <= now.first) dialog.setMessage("μOnly is up to date.").setPositiveButton("Got it", null).show()
+                    else dialog.setTitle("Update μOnly?")
+                        .setMessage("Version ${release.name} is available. You have ${now.second}. Music stops while it installs." + if (release.notes.isEmpty()) "" else "\n\nWhat’s new:\n${release.notes}")
+                        .setPositiveButton("Update") { _, _ -> fetch(app, release) }.setNegativeButton("Not now", null).show()
+                }
+                Unit
+            }
+        }
+    }
+
+    private fun fetch(app: Context, release: Release) {
+        work({ screen?.say("The download failed. Please try again.") }) {
             download(app, release)
             return@work { ready = release; install(app) }
         }
@@ -110,12 +113,10 @@ object Updates {
     /** Runs [job] away from the screen. What it returns is then run on the screen. */
     private fun work(failed: () -> Unit = {}, job: () -> (() -> Unit)) {
         working = true
-        problem = null
         screen?.redraw()
-        changed?.invoke()
         Thread {
             val after = runCatching(job).onFailure { Log.w("MusicPlayer", "Update", it) }.getOrNull()
-            main.post { working = false; fetching = false; if (after == null) failed() else after(); screen?.redraw(); changed?.invoke() }
+            main.post { working = false; size = 0; if (after == null) failed() else after(); screen?.redraw() }
         }.start()
     }
 
@@ -145,6 +146,7 @@ object Updates {
     private fun download(app: Context, release: Release) {
         val to = file(app)
         fetched = 0
+        size = release.size
         if (to.length() == release.size && sum(to) == release.sha256) return
         require(release.size in 1..200_000_000) { "The version file is wrong" }
         open(address(release.apk)).inputStream.use { from ->
@@ -152,7 +154,7 @@ object Updates {
                 val part = ByteArray(65536)
                 var all = 0L
                 while (true) { val n = from.read(part); if (n < 0) break; all += n; require(all <= release.size) { "Larger than it should be" }; out.write(part, 0, n)
-                    if (all * 100 / release.size != fetched * 100 / release.size) { fetched = all; main.post { changed?.invoke() } } }
+                    if (all * 100 / release.size != fetched * 100 / release.size) { fetched = all; main.post { screen?.redraw() } } }
             }
         }
         if (to.length() != release.size || sum(to) != release.sha256) { to.delete(); error("The file arrived damaged") }
@@ -164,7 +166,7 @@ object Updates {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    fun install(app: Context) {
+    private fun install(app: Context) {
         runCatching {
             val installer = app.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)

@@ -185,13 +185,13 @@ class LibraryPage(private val main: MainActivity) {
     private fun downloadsSize() = count(Downloads.songs) + ", ${Downloads.size() / 1_000_000} MB" + if (Downloads.waiting.isEmpty()) "" else ", ${Downloads.waiting.size} on the way"
 
     private fun drawEntries() {
-        val icons = mapOf(QUEUE to R.drawable.ic_queue, DOWNLOADS to R.drawable.ic_download, LIKED to R.drawable.ic_heart, RECENT to R.drawable.ic_history, MOST to R.drawable.ic_most, MOOD to R.drawable.ic_mood, PARTY to R.drawable.ic_party, VERSION to R.drawable.ic_logo)
+        val icons = mapOf(QUEUE to R.drawable.ic_queue, DOWNLOADS to R.drawable.ic_download, LIKED to R.drawable.ic_heart, RECENT to R.drawable.ic_history, MOST to R.drawable.ic_most, MOOD to R.drawable.ic_mood, PARTY to R.drawable.ic_party)
         val lists = Store.playlists
         val entries = listOf(
             Triple(QUEUE, "Queue", count(main.queue()) + " next"), Triple(DOWNLOADS, "Downloads", downloadsSize()), Triple(LIKED, "Liked songs", count(Store.liked)),
             Triple(PARTY, "Party mode", Party.words().ifEmpty { "Play the same music on up to ${Party.MOST} more phones" }),
             Triple(MOOD, "My mood", (Mood.now()?.let { "${it.title} right now" } ?: "Your moods and weekly report")), Triple(RECENT, "Recently played", count(Store.recent)), Triple(MOST, "Most played", count(Store.most))
-        ) + lists.map { Triple(it.id, it.name, count(it.songs) + (it.songs.firstOrNull()?.let { song -> ", ${song.title}" } ?: "")) } + Triple(VERSION, "Version ${Updates.installed(main).second}", Updates.words(main))
+        ) + lists.map { Triple(it.id, it.name, count(it.songs) + (it.songs.firstOrNull()?.let { song -> ", ${song.title}" } ?: "")) } + Triple(VERSION, "μOnly version", "${Updates.installed(main).second}\n${Updates.words()}")
         val place = view<LinearLayout>(R.id.entries)
         if (entries == entriesShown) return
         entriesShown = entries
@@ -207,7 +207,7 @@ class LibraryPage(private val main: MainActivity) {
             val first = lists.firstOrNull { it.id == key }?.songs?.firstOrNull()
             if (first != null) { art.clipToOutline = true; art.scaleType = ImageView.ScaleType.CENTER_CROP; main.showCover(art, first, 160) }
             else { art.setImageResource(icons[key] ?: R.drawable.ic_list); art.setColorFilter(main.accent()) }
-            into.setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else if (key == VERSION) UpdatePage.open(main) else open(key) }
+            into.setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else open(key) }
             return into
         }
 
@@ -234,7 +234,13 @@ class LibraryPage(private val main: MainActivity) {
         if (lists.isEmpty()) place.addView(TextView(main).apply { text = "No playlists yet. Touch “New playlist” to make one."; textSize = 14f; setTextColor(main.getColor(R.color.dim)); setPadding(dp(10), dp(8), dp(10), 0) })
         else panel(lists.map { byKey.getValue(it.id) })
         heading("About")
-        panel(listOf(byKey.getValue(VERSION)))
+        val version = main.layoutInflater.inflate(R.layout.version, place, false)
+        val (number, words) = byKey.getValue(VERSION).third.split("\n", limit = 2)
+        version.findViewById<TextView>(R.id.name).text = byKey.getValue(VERSION).second
+        version.findViewById<TextView>(R.id.by).text = number
+        version.findViewById<TextView>(R.id.update).text = words
+        version.setOnClickListener { Haptics.play(Haptics.Kind.TAP); Updates.tap(main) }
+        place.addView(version)
         place.setPadding(dp(9), 0, dp(9), dp(16))
     }
 
