@@ -29,7 +29,7 @@ Android 8.0 or newer. Picking your own colour needs Android 11 or newer.
 
 ## Install
 
-1. Download the APK from this repository's **Releases** page.
+1. Download the APK from this repository's [releases branch](https://github.com/Dinesh00112/MyuOnly-android/tree/releases).
 2. Open the file on your phone.
 3. When Android asks, allow your browser or file manager to install apps.
 
@@ -68,3 +68,9 @@ YouTube changes often. Update the NewPipeExtractor version in `app/build.gradle.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [GPL-3.0](LICENSE). Uses
 [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0).
+
+## Publishing an update
+
+On `main`, raise `versionCode` and `versionName` in `app/build.gradle.kts`, commit, and run `./publish.sh "What is new"`.
+Add `--required` when older versions must update before they can be used. The app is signed on your computer;
+the signing key is never in this repository.

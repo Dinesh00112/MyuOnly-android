@@ -1,6 +1,7 @@
 package local.musicplayer
 
 import android.app.DownloadManager
+import androidx.appcompat.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -25,17 +26,18 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * New versions of the app come from a folder in Google Drive that anyone with the link can read. Each release
- * adds the app and a file named version-<versionCode>.json:
- * {"versionCode": 14, "versionName": "1.13", "apk": "<the app's id in Drive>", "size": 0, "sha256": ""}
+ * New versions of the app come from the "releases" branch of its GitHub repository, which publish.sh writes:
+ * version.json beside the app it names.
+ * {"versionCode": 22, "versionName": "1.21", "minVersionCode": 0, "size": 0, "sha256": "", "notes": ""}
+ * A version older than minVersionCode has to be updated before the app can be used.
  * Android itself only accepts an update signed with the same key as the installed app.
  */
 object Updates {
-    private const val FOLDER = "https://drive.google.com/embeddedfolderview?id=1ZLRPat3V2oDbDC6TkWm8Ec2DvhNbr3dR"
+    private const val SOURCE = "https://raw.githubusercontent.com/Dinesh00112/MyuOnly-android/releases"
     private const val BETWEEN = 30 * 60_000L
     const val NOTICE = 8 // Downloads uses 7
 
-    class Release(val code: Long, val name: String, val apk: String, val size: Long, val sha256: String, val notes: String)
+    class Release(val code: Long, val name: String, val size: Long, val sha256: String, val notes: String, val minimum: Long)
 
     var screen: MainActivity? = null // set while the app is in sight
     var working = false
@@ -63,13 +65,16 @@ object Updates {
     private fun file(context: Context) = File(context.cacheDir, "update.apk")
 
     /** Looks by itself when the app is opened, and fetches what is new without saying anything until it is here. */
-    fun look(context: Context) {
+    fun look(context: MainActivity) {
         val app = context.applicationContext
+        if (tooOld(app)) return insist(context)
         ready?.let { if (!offered) offerRestart(it); return }
         if (working || looked != 0L && SystemClock.elapsedRealtime() - looked < BETWEEN) return
         work {
             val release = newest()
             looked = SystemClock.elapsedRealtime()
+            remember(app, release)
+            if (tooOld(app)) return@work { screen?.let(::insist); Unit }
             if (release.code <= installed(app).first) { file(app).delete(); return@work {} }
             download(app, release)
             return@work { ready = release; offerRestart(release) }
@@ -83,9 +88,11 @@ object Updates {
         val app = context.applicationContext
         work({ screen?.say("Could not check. Is the internet on?") }) {
             val release = newest()
+            remember(app, release)
             val now = installed(app)
             return@work {
                 screen?.let { at ->
+                    if (tooOld(app)) { return@let insist(at) }
                     val dialog = MaterialAlertDialogBuilder(at)
                     if (release.code <= now.first) dialog.setMessage("μOnly is up to date.").setPositiveButton("Got it", null).show()
                     else dialog.setTitle("Update μOnly?")
@@ -129,20 +136,42 @@ object Updates {
         if (responseCode != 200) error("HTTP $responseCode")
     }
 
-    private fun address(id: String): String {
-        require(id.matches(Regex("[A-Za-z0-9_-]{10,}"))) { "Not a file in Drive" }
-        return "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t"
+    private fun newest(): Release {
+        val json = JSONObject(open("$SOURCE/version.json").inputStream.bufferedReader().use { it.readText() })
+        val code = json.getLong("versionCode")
+        val name = json.getString("versionName")
+        require(name.matches(Regex("\\d{1,3}(\\.\\d{1,3}){1,3}"))) { "The version file is wrong" }
+        // The minimum can never be above the newest, or no update could satisfy it.
+        return Release(code, name, json.getLong("size"), json.getString("sha256").lowercase(), json.optString("notes").take(600), minOf(json.optLong("minVersionCode"), code))
     }
 
-    private fun newest(): Release {
-        // The folder's page names each file and its id. The version file with the highest number counts.
-        val page = open(FOLDER).inputStream.bufferedReader().use { it.readText() }
-        val newest = page.split("id=\"entry-").drop(1).mapNotNull { entry ->
-            val number = Regex("flip-entry-title\">version-(\\d{1,9})\\.json<").find(entry)?.groupValues?.get(1)?.toInt() ?: return@mapNotNull null
-            number to entry.substringBefore('"')
-        }.maxByOrNull { it.first } ?: error("No version file in the folder")
-        val json = JSONObject(open(address(newest.second)).inputStream.bufferedReader().use { it.readText() })
-        return Release(json.getLong("versionCode"), json.getString("versionName").take(20), json.getString("apk"), json.getLong("size"), json.getString("sha256").lowercase(), json.optString("notes").take(600))
+    /** Kept, so that a version known to be too old stays so without the internet. */
+    private fun remember(app: Context, release: Release) = app.getSharedPreferences("updates", 0).edit().putLong("minimum", release.minimum).apply()
+
+    private fun tooOld(app: Context) = installed(app).first < app.getSharedPreferences("updates", 0).getLong("minimum", 0)
+
+    private var gate: AlertDialog? = null
+
+    /** This version no longer works with what the app talks to: it is updated, or closed. */
+    private fun insist(at: MainActivity) {
+        if (gate?.isShowing == true && gate?.ownerActivity === at) return
+        val app = at.applicationContext
+        val dialog = MaterialAlertDialogBuilder(at).setTitle("Update required")
+            .setMessage("This version of μOnly no longer works. Update to keep using it.")
+            .setPositiveButton("Update now", null).setNegativeButton("Close") { _, _ -> at.finishAffinity() }.setCancelable(false).create()
+        dialog.setOwnerActivity(at)
+        dialog.show()
+        // The box stays while the new version is fetched and installed.
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (working) return@setOnClickListener
+            dialog.setMessage("Downloading…")
+            work({ dialog.setMessage("The download failed. Check the internet and try again.") }) {
+                val release = newest()
+                download(app, release)
+                return@work { ready = release; dialog.setMessage("Installing…"); install(app) }
+            }
+        }
+        gate = dialog
     }
 
     private fun download(app: Context, release: Release) {
@@ -151,12 +180,12 @@ object Updates {
         size = release.size
         if (to.length() == release.size && sum(to) == release.sha256) return
         require(release.size in 1..200_000_000) { "The version file is wrong" }
-        open(address(release.apk)).inputStream.use { from ->
+        open("$SOURCE/MyuOnly-${release.name}.apk").inputStream.use { from ->
             to.outputStream().use { out ->
                 val part = ByteArray(65536)
                 var all = 0L
                 while (true) { val n = from.read(part); if (n < 0) break; all += n; require(all <= release.size) { "Larger than it should be" }; out.write(part, 0, n)
-                    if (all * 100 / release.size != fetched * 100 / release.size) { fetched = all; main.post { screen?.redraw() } } }
+                    if (all * 100 / release.size != fetched * 100 / release.size) { fetched = all; main.post { screen?.redraw(); gate?.setMessage(words()) } } }
             }
         }
         if (to.length() != release.size || sum(to) != release.sha256) { to.delete(); error("The file arrived damaged") }
