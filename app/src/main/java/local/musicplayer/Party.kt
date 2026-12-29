@@ -62,6 +62,9 @@ object Party {
     /** The guest lost the main phone for a moment, and is trying to reach it again. */
     var lost = false
         private set
+    /** For any thread: whether this phone is in a party. */
+    @Volatile var isOn = false
+        private set
     val isHost get() = role == Role.HOST
     val isGuest get() = role == Role.GUEST
 
@@ -91,6 +94,7 @@ object Party {
 
     private fun become(next: Role) {
         role = next
+        isOn = next != Role.NONE
         keepAwake(next != Role.NONE)
         roleChanged?.invoke()
         changed?.invoke()

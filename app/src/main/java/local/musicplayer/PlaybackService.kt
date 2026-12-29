@@ -63,7 +63,15 @@ class PlaybackService : MediaSessionService() {
         // The beat is taken from the sound itself, so the app needs no microphone permission.
         val sound = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
             override fun buildAudioSink(context: android.content.Context, floats: Boolean, params: Boolean) =
-                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setAudioTrackProvider(Ear).build().let(::BeatSink)
+                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).build().let(::BeatSink)
+            override fun buildAudioRenderers(context: android.content.Context, extensions: Int, codecs: androidx.media3.exoplayer.mediacodec.MediaCodecSelector, fallback: Boolean,
+                sink: androidx.media3.exoplayer.audio.AudioSink, handler: android.os.Handler, listener: androidx.media3.exoplayer.audio.AudioRendererEventListener, out: ArrayList<androidx.media3.exoplayer.Renderer>) {
+                out += object : androidx.media3.exoplayer.audio.MediaCodecAudioRenderer(context, codecAdapterFactory, codecs, fallback, handler, listener, sink) {
+                    // Between rare wake-ups the player's idea of where the song is goes wrong by up to 0.2 seconds. That saves the battery and matters to nobody but the phones of a party.
+                    override fun getDurationToProgressUs(position: Long, now: Long, listening: Boolean): Long =
+                        if (Party.isOn) 10_000 else super.getDurationToProgressUs(position, now, listening)
+                }
+            }
         }
         val player = ExoPlayer.Builder(this, sound)
             .setMediaSourceFactory(SongSource.Factory(DataSource.Factory { YouTubeDataSource() }, retries))
@@ -71,7 +79,7 @@ class PlaybackService : MediaSessionService() {
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
-            .experimentalSetDynamicSchedulingEnabled(!android.util.Log.isLoggable("MyuParty", android.util.Log.DEBUG)) // wakes the phone only when there is sound to prepare
+            .experimentalSetDynamicSchedulingEnabled(true) // wakes the phone only when there is sound to prepare
             .build()
         // The start of the next song is loaded as soon as this one has enough, so going on or skipping is quick.
         player.preloadConfiguration = ExoPlayer.PreloadConfiguration(10_000_000L)
