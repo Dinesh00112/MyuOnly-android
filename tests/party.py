@@ -118,7 +118,7 @@ try:
     print('--- Directly, with the link of the QR code')
     tap(HOST, 'Start a party'); code = wait(HOST, r'^\d{3} \d{3}$').replace(' ', '')
     run('adb', '-s', f'emulator-{HOST}', 'forward', 'tcp:47700', 'tcp:47655')
-    sh(GUEST, f"am start -a android.intent.action.VIEW -d 'myuonly://join?c={code}\\&p=47700\\&a=10.0.2.2' {APP}")
+    sh(GUEST, f"am start -a android.intent.action.VIEW -d 'myuonly://join?c={code}&p=47700&a=10.0.2.2' {APP}")
     tap(GUEST, 'Join'); say(wait(GUEST, 'At the party of', 30), 'the guest joined directly')
     say(not any('relay' in l.lower() for l in log(GUEST)[-8:]), 'without a relay')
     together('direct', 60)
@@ -126,7 +126,7 @@ try:
     got = [f.hear() for f in fakes]
     say([g['t'] for g in got] == ['in'] * 9 + ['no'] and got[9].get('why') == 'full', f'ten guests fit and the eleventh does not: {[g["t"] for g in got]}')
     say(wait(HOST, '10 of 10 joined', 10), 'the main phone shows ten guests'); shot(HOST, 'full')
-    for f in fakes: f.s.close()
+    for f in fakes: f.f.close(); f.s.close()
     time.sleep(3); wrong = '000000' if code != '000000' else '111111'
     got = [Fake(str(int(wrong) + i).zfill(6), 1).hear().get('why') for i in range(6)]
     say(got == ['code'] * 5 + ['wait'], f'wrong codes are stopped: {got}')

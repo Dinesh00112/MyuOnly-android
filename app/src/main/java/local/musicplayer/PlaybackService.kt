@@ -149,8 +149,7 @@ class PlaybackService : MediaSessionService() {
         party = PartySync(player, joined = { waiting.clear(); allow(FOLLOWING) }, left = {
             // The person's own list comes back, as it was before the party.
             player.stop()
-            player.clearMediaItems()
-            restore(player)
+            if (!restore(player)) player.clearMediaItems()
             player.repeatMode = prefs.getInt("repeat", Player.REPEAT_MODE_OFF)
             followTimer(player)
             allow(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
@@ -272,9 +271,11 @@ class PlaybackService : MediaSessionService() {
         if (playing && !counted && song != null) screen.postDelayed(count, (enough - listened).coerceAtLeast(0))
     }
 
-    private fun restore(player: Player) {
+    /** The list is read before the player changes, as every change of the player is saved. */
+    private fun restore(player: Player): Boolean {
         val items = readSongs(prefs.getString("songs", null)).map { it.toItem() }
         if (items.isNotEmpty()) player.setMediaItems(items, prefs.getInt("current", 0).coerceIn(items.indices), 0)
+        return items.isNotEmpty()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session

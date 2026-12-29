@@ -259,8 +259,8 @@ class PartySync(private val player: ExoPlayer, private val joined: () -> Unit, p
         val length = player.duration
         if (length != C.TIME_UNSET && abs(drift) > length - 5000) return // one phone has begun the song again and the other is about to
         drifts.addLast(drift)
-        while (drifts.size > 10) drifts.removeFirst()
-        if (drifts.size < 10) return
+        while (drifts.size > WATCHED) drifts.removeFirst()
+        if (drifts.size < WATCHED) return
         val off = middle(drifts)
         if (learning) { learning = false; if (abs(off) < 400) startTime = (startTime + off * 0.6).coerceIn(0.0, 400.0) }
         exact = abs(off) < 40
@@ -276,7 +276,7 @@ class PartySync(private val player: ExoPlayer, private val joined: () -> Unit, p
                 val change = sign(off) * (abs(off) / 3000).coerceIn(0.01, 0.04)
                 settled = Double.MAX_VALUE
                 player.playbackParameters = PlaybackParameters((1 + change).toFloat())
-                screen.postDelayed(normal, (abs(off) / abs(change)).toLong())
+                screen.postDelayed(normal, (abs(off) * (if (abs(off) > 100) 0.9 else 0.6) / abs(change)).toLong()) // not all of it, as part of what is measured is chance, and chasing that makes it worse
             }
         }
     }
@@ -287,6 +287,7 @@ class PartySync(private val player: ExoPlayer, private val joined: () -> Unit, p
 
     companion object {
         private const val AHEAD = 12 // songs a guest knows of
+        private const val WATCHED = 25 // how many times the place is looked at, ten times a second, before it is corrected
         /** Whether this phone is in time with the main one. The screen shows it. */
         var exact = false
             private set
