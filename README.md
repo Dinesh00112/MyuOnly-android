@@ -22,7 +22,9 @@
 - **Found a bug?** Library, then About, lets anyone report a problem or an idea without a GitHub account.
 - **Party mode:** up to ten phones join one phone by QR code or a six-digit code, and play the same music in time with it,
   on the same Wi-Fi or hotspot or over mobile data.
-- **Backup:** save and restore your library as a file.
+- **Suggestions:** quick picks, mixes and new songs, worked out on the phone from what you play, like and skip.
+- **Backup:** save and restore your library as a file, or sign in with Google to keep it in a hidden folder of your own Drive.
+  Signing in is optional.
 
 ## Requirements
 

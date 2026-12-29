@@ -9,6 +9,8 @@ class App : Application() {
         super.onCreate()
         YouTube.keepPictures(java.io.File(cacheDir, "covers"))
         Store.open(this)
+        Links.open(filesDir)
+        DriveBackup.open(this)
         Downloads.open(this)
         Haptics.open(this)
         Quality.open(this)

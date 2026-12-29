@@ -214,10 +214,11 @@ class PlaybackService : MediaSessionService() {
         finding = true
         finder.execute {
             val found = runCatching { YouTube.similar(song.id) }.onFailure { android.util.Log.w("MusicPlayer", "No similar songs", it) }.getOrDefault(emptyList())
+                .let { names.sameLanguage(it, song) }.also { Links.put(song.id, it) }.ifEmpty { Links[song.id].orEmpty() } // the remembered ones, while YouTube limits searches
             screen.post {
                 finding = false
                 Store.moodOf(song.id)?.let { mood -> for (one in found) Store.moods.putIfAbsent(one.id, mood) }
-                waiting.addAll(names.sameLanguage(found, song)) // YouTube's order: ranking by taste brought in favourite singers of other languages
+                waiting.addAll(Recommend.next(found, Listening.now(Taste.now()))) // close to YouTube's order: ranking by taste alone brought in favourite singers of other languages
                 suggested += song.id
                 if (!Party.isGuest && found.isNotEmpty() && player.currentMediaItem?.mediaId == song.id) addSimilar(player)
             }

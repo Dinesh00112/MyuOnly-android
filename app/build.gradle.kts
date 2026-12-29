@@ -41,5 +41,7 @@ dependencies {
     // https://github.com/TeamNewPipe/NewPipeExtractor/releases
     implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.2")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0") // draws and scans the QR code of a party
+    implementation("com.google.android.gms:play-services-auth:22.0.0") // the optional backup in the person's own Google Drive
+    testImplementation("junit:junit:4.13.2")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 }

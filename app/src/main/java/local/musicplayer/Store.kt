@@ -31,6 +31,11 @@ object Store {
     fun isLiked(song: Song) = liked.any { it.id == song.id }
     fun like(song: Song, on: Boolean) = liked.filter { it.id != song.id }.let { put("liked", if (on) listOf(song.copy(queued = false)) + it else it) }
 
+    /** Songs the person does not want suggested. */
+    val hidden get() = songs("hidden")
+    fun isHidden(song: Song) = hidden.any { it.id == song.id }
+    fun hide(song: Song, on: Boolean) = hidden.filter { it.id != song.id }.let { put("hidden", if (on) (listOf(song.copy(queued = false)) + it).take(500) else it) }
+
     // The one-time questions
 
     val isSetUp get() = "choices" in prefs
@@ -108,7 +113,7 @@ object Store {
     // A backup file
 
     fun backup(): String = JSONObject().put("app", "Music Player").put("version", 1).apply {
-        for (name in listOf("liked", "recent", "playlists", "heard", "diary")) put(name, JSONArray(prefs.getString(name, null) ?: "[]"))
+        for (name in listOf("liked", "recent", "playlists", "heard", "diary", "hidden")) put(name, JSONArray(prefs.getString(name, null) ?: "[]"))
         put("choices", JSONObject(prefs.getString("choices", null) ?: "{}"))
     }.toString()
 
@@ -127,6 +132,7 @@ object Store {
         val oldChoices = readChoices(all.optJSONObject("choices")?.toString())
         if (oldChoices != Choices()) choices.let { choices = Choices((it.languages + oldChoices.languages).distinct(), (it.artists + oldChoices.artists).distinct(), (it.actors + oldChoices.actors).distinct()) }
         put("liked", (liked + oldLiked).distinctBy { it.id })
+        put("hidden", (hidden + readSongs(all.optJSONArray("hidden")?.toString())).distinctBy { it.id }.take(500))
         recent = (recent + oldRecent).distinctBy { it.id }.take(100)
         val now = playlists
         playlists = now.map { list -> list.copy(songs = (list.songs + oldLists.firstOrNull { it.id == list.id }?.songs.orEmpty()).distinctBy { it.id }) } +
@@ -148,7 +154,7 @@ object Store {
  * What the person likes, worked out on the phone from the first questions, plays, skips, likes, playlists and downloads.
  * Each singer and film gets points. Songs heard lately count more than songs heard long ago.
  */
-class Taste private constructor(private val points: Map<String, Double>, val favourites: List<Song>, val singers: List<String>, val moods: Map<String, Double>) {
+class Taste private constructor(private val points: Map<String, Double>, val favourites: List<Song>, val singers: List<String>, val moods: Map<String, Double>, val weights: Map<String, Double>) {
     fun match(song: Song): Double {
         val best = points.values.maxOrNull()?.takeIf { it > 0 } ?: return 0.0
         return (signs(song).sumOf { points[it] ?: 0.0 } / best).coerceIn(-1.0, 1.0)
@@ -171,6 +177,7 @@ class Taste private constructor(private val points: Map<String, Double>, val fav
             for (song in Store.liked) add(song, 3.0)
             for (list in Store.playlists) for (song in list.songs) add(song, 2.0)
             for (song in Downloads.songs) add(song, 1.5)
+            for (song in Store.hidden) add(song, -1.0)
             val points = HashMap<String, Double>()
             val names = HashMap<String, String>()
             val moods = HashMap<String, Double>()
@@ -182,7 +189,7 @@ class Taste private constructor(private val points: Map<String, Double>, val fav
             }
             return Taste(
                 points, songs.values.filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first },
-                names.keys.filter { (points["by $it"] ?: 0.0) >= 2 }.sortedByDescending { points["by $it"] }.map { names.getValue(it) }, moods
+                names.keys.filter { (points["by $it"] ?: 0.0) >= 2 }.sortedByDescending { points["by $it"] }.map { names.getValue(it) }, moods, songs.mapValues { it.value.second }
             )
         }
     }

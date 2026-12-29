@@ -183,8 +183,12 @@
         <TextView style="@style/Section" android:text="Your music and data" />
         <TextView android:id="@+id/addWidget" android:layout_width="match_parent" android:layout_height="64dp" android:gravity="center_vertical" android:paddingHorizontal="24dp" android:background="?android:selectableItemBackground" android:text="Add a home screen widget" android:textSize="16sp" android:textColor="@color/text" />
         <TextView android:id="@+id/changeChoices" android:layout_width="match_parent" android:layout_height="64dp" android:gravity="center_vertical" android:paddingHorizontal="24dp" android:background="?android:selectableItemBackground" android:text="Change my languages, artists and actors" android:textSize="16sp" android:textColor="@color/text" />
+        <LinearLayout android:id="@+id/driveRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="72dp" android:orientation="vertical" android:gravity="center_vertical" android:paddingHorizontal="24dp" android:paddingVertical="12dp" android:background="?android:selectableItemBackground">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Google Drive backup" android:textSize="16sp" android:textColor="@color/text" />
+            <TextView android:id="@+id/driveAbout" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textSize="14sp" android:textColor="@color/dim" />
+        </LinearLayout>
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/googleSwitch" android:layout_width="match_parent" android:layout_height="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
-            android:text="Back up with this phone’s Google account" android:textSize="16sp" android:textColor="@color/text" />
+            android:text="Include in Android’s own phone backup" android:textSize="16sp" android:textColor="@color/text" />
         <TextView android:id="@+id/saveBackup" android:layout_width="match_parent" android:layout_height="64dp" android:gravity="center_vertical" android:paddingHorizontal="24dp" android:background="?android:selectableItemBackground" android:text="Save a backup file" android:textSize="16sp" android:textColor="@color/text" />
         <TextView android:id="@+id/restoreBackup" android:layout_width="match_parent" android:layout_height="64dp" android:gravity="center_vertical" android:paddingHorizontal="24dp" android:background="?android:selectableItemBackground" android:text="Restore from a backup file" android:textSize="16sp" android:textColor="@color/text" />
         </LinearLayout></ScrollView>
@@ -200,6 +204,7 @@
     </LinearLayout>
     <include layout="@layout/calm" />
     <include layout="@layout/setup" />
+    <include layout="@layout/signin" />
     <FrameLayout android:id="@+id/splash" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/splash" android:clickable="true" android:visibility="gone">
         <View android:id="@+id/splashGlow" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0" android:background="@drawable/brand" />
         <local.musicplayer.LogoView android:id="@+id/splashLogo" android:layout_width="288dp" android:layout_height="288dp" android:layout_gravity="center" />

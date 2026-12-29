@@ -79,6 +79,9 @@ class MainActivity : AppCompatActivity() {
     private var seeking = false
     private var lastTick = 0
     private lateinit var setup: SetupPage
+    private val signIn = SignInPage(this)
+    /** Whether the first questions cover the app. */
+    private val asking get() = ::setup.isInitialized && (setup.isOpen || signIn.isOpen)
     private val names by lazy { Names(this) }
     private lateinit var library: LibraryPage
     private var albums = listOf<Album>() // every film with the searched name
@@ -133,7 +136,7 @@ class MainActivity : AppCompatActivity() {
         val area = if (wide) width - dp(80) else width // long lines are hard to read, so lists keep to the middle
         for (id in listOf(R.id.searchPage, R.id.playlistPage, R.id.collection)) findViewById<View>(id).sides(side(area, 840))
         findViewById<View>(R.id.mini).sides(maxOf(dp(8), side(area, 720)))
-        for (id in listOf(R.id.settingsBody, R.id.setupScroll, R.id.moodBody)) findViewById<View>(id).sides(side(width, 640))
+        for (id in listOf(R.id.settingsBody, R.id.setupScroll, R.id.signInScroll, R.id.moodBody)) findViewById<View>(id).sides(side(width, 640))
 
         // The cover stands beside the buttons when there is more room at the sides than above.
         val beside = width > height && (wide || height < dp(480))
@@ -152,7 +155,7 @@ class MainActivity : AppCompatActivity() {
     private fun showHud() {
         if (player == null) return // still connecting
         val root = findViewById<View>(R.id.root)
-        val busy = typing || settingsOpen || mood.isOpen || ::setup.isInitialized && setup.isOpen
+        val busy = typing || settingsOpen || mood.isOpen || asking
         hud.update(prefs.getBoolean("hud", true) && player?.currentMediaItem != null, root.width > root.height, busy, playerOpen)
         full.keepScreenOn = hud.isOpen && player?.isOn() == true // a paused song lets the phone sleep
         showBars()
@@ -187,6 +190,7 @@ class MainActivity : AppCompatActivity() {
             val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
             findViewById<View>(R.id.content).setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
             for (id in listOf(R.id.settings, R.id.mood)) findViewById<View>(id).setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            findViewById<View>(R.id.signIn).setPadding(bars.left, bars.top, bars.right, bars.bottom)
             findViewById<View>(R.id.setup).setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
             findViewById<View>(R.id.fullInner).updatePadding(top = bars.top, bottom = bars.bottom + dp(16))
             sideBars = bars.left + bars.right
@@ -301,15 +305,16 @@ class MainActivity : AppCompatActivity() {
         setUpSettings()
         setUpReload()
         setup = SetupPage(this, names) {
-            shelves.remove(FOR_YOU)
-            shelfStore.edit().remove(FOR_YOU).apply()
+            shelves.keys.removeAll { it.startsWith("@") }
+            shelfStore.edit().apply { for (key in shelfStore.all.keys) if (key.startsWith("@")) remove(key) }.apply()
             rowsShown = FIRST_ROWS
             openSettings(false)
             show(Page.HOME)
             drawHome()
             if (!prefs.getBoolean("notices asked", false)) { prefs.edit().putBoolean("notices asked", true).apply(); askForNotices() }
         }
-        if (!Store.isSetUp && !setup.isOpen) setup.open()
+        signIn.start()
+        if (!Store.isSetUp && !asking) signIn.open() // then the questions, unless a backup answers them
         else if (!prefs.getBoolean("notices asked", false)) { prefs.edit().putBoolean("notices asked", true).apply(); askForNotices() }
         val old = kept
         kept = null
@@ -343,7 +348,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         Updates.screen = this
         Updates.seen(this)
-        if (!setup.isOpen) Updates.look(this)
+        if (!asking) Updates.look(this)
         val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         connecting = future
         future.addListener({
@@ -353,9 +358,21 @@ class MainActivity : AppCompatActivity() {
         }, mainExecutor)
         if (page == Page.HOME) drawHome()
         Downloads.resume(this)
+        DriveBackup.changed = { signIn.draw() }
+        signIn.draw()
+        DriveBackup.sync(this) { if (page == Page.HOME && !asking) drawHome() }
+    }
+
+    /** Signing in was skipped, or done, which may have brought back songs and answers. */
+    fun signInDone(restored: Boolean = false) {
+        if (!Store.isSetUp) return setup.open()
+        if (restored) shelves.keys.removeAll { it.startsWith("@") }
+        draw()
+        if (page == Page.HOME) drawHome()
     }
 
     override fun onStop() {
+        DriveBackup.changed = {}
         if (Updates.screen === this) Updates.screen = null
         // The home screen icon changes once the app is out of sight, as some phones close an app whose icon changes while it is open.
         if (!isChangingConfigurations) AppIcon.show(this, AppIcon.nearest(Accent.entries.getOrNull(prefs.getInt("accent", 0)) ?: Accent.Teal, ownColour))
@@ -575,6 +592,13 @@ class MainActivity : AppCompatActivity() {
         option(R.drawable.ic_heart, if (isLiked) "Remove from liked songs" else "Like") {
             Store.like(song, !isLiked)
             say(if (isLiked) "Removed from liked songs" else "Added to liked songs")
+            if (page == Page.HOME) drawHome() else draw()
+        }
+        val isHidden = Store.isHidden(song)
+        if (isHidden || !isLiked) option(if (isHidden) R.drawable.ic_add else R.drawable.ic_remove, if (isHidden) "Suggest this song again" else "Don’t suggest this song") {
+            Store.hide(song, !isHidden)
+            if (!isHidden) for ((words, shelf) in shelves) if (words.startsWith("@")) { shelf.songs = shelf.songs.filter { it.id != song.id }; if (words != FORGOTTEN) saveShelf(words, shelf) }
+            say(if (isHidden) "This song can be suggested again" else "This song will not be suggested")
             if (page == Page.HOME) drawHome() else draw()
         }
         if (Downloads.has(song)) option(R.drawable.ic_remove, "Remove download") { Downloads.remove(song) }
@@ -905,6 +929,7 @@ class MainActivity : AppCompatActivity() {
         override fun handleOnBackPressed() {
             when {
                 calm.isOpen -> openCalm(false)
+                signIn.isOpen -> if (!DriveBackup.busy) signIn.skip()
                 setup.isOpen -> if (!setup.back()) moveTaskToBack(true)
                 mood.isOpen -> mood.open(false)
                 settingsOpen -> openSettings(false)
@@ -917,7 +942,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun updateBack() { back.isEnabled = calm.isOpen || ::setup.isInitialized && setup.isOpen || mood.isOpen || settingsOpen || playerOpen || suggesting || page != Page.HOME || LibraryPage.category != null }
+    fun updateBack() { back.isEnabled = calm.isOpen || asking || mood.isOpen || settingsOpen || playerOpen || suggesting || page != Page.HOME || LibraryPage.category != null }
 
     // Settings
 
@@ -1157,13 +1182,13 @@ class MainActivity : AppCompatActivity() {
         val words = when (intent.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> intent.getStringExtra(android.app.SearchManager.QUERY)
-            Intent.ACTION_VIEW -> { val link = intent.dataString; if (!setup.isOpen) party.invited(link); null }
-            SHOW_MOOD -> { if (!setup.isOpen) { openPlayer(false); mood.open(true) }; null }
+            Intent.ACTION_VIEW -> { val link = intent.dataString; if (!asking) party.invited(link); null }
+            SHOW_MOOD -> { if (!asking) { openPlayer(false); mood.open(true) }; null }
             else -> null
         }
         intent.action = null // not again when the screen is redrawn
         val clean = words?.replace(Regex("https?://\\S+"), " ")?.lines()?.firstOrNull { it.isNotBlank() }?.replace(Regex("[\"“”]"), "")?.trim()?.take(100)
-        if (clean.isNullOrEmpty() || setup.isOpen) return
+        if (clean.isNullOrEmpty() || asking) return
         if (playerOpen) openPlayer(false)
         if (mood.isOpen) mood.open(false)
         show(Page.SEARCH)
@@ -1439,14 +1464,19 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putString("language", name).apply(); rowsShown = FIRST_ROWS; drawHome() }
         }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         if (languages.size > 1) home.addView(sideways(chips))
+        signIn.card()?.let(home::addView)
 
         taste = Taste.now()
         Mood.now()?.let { mood -> foundShelf(home, "For your ${mood.title.lowercase()} mood", rowFor(mood)) }
+        if (isOld(QUICK)) shelves.remove(QUICK)
+        if (canPick) foundShelf(home, "Quick picks", QUICK)
         if (canSuggest) foundShelf(home, "Made for you", FOR_YOU)
         val recent = Store.recent
         if (recent.isNotEmpty()) shelf(home, "Recently played", Shelf(recent, null), LibraryPage.RECENT)
         val most = Store.most
         if (most.size > 2) shelf(home, "Most played", Shelf(most, null), LibraryPage.MOST)
+        val forgotten = Recommend.forgotten(Store.heard.values, Store.hidden.map { it.id }.toSet())
+        if (forgotten.size > 2) { shelves[FORGOTTEN] = Shelf(forgotten, null); shelf(home, "Forgotten favourites", shelves[FORGOTTEN], LibraryPage.ROW + FORGOTTEN) }
         val liked = Store.liked
         if (liked.isNotEmpty()) shelf(home, "Liked songs", Shelf(liked, null), LibraryPage.LIKED)
         for ((title, words) in homeRows(language).take(rowsShown)) if (words != Mood.now()?.let(::rowFor)) foundShelf(home, title, words)
@@ -1469,8 +1499,11 @@ class MainActivity : AppCompatActivity() {
         val known = shelves[words]
         val mood = moodOf(words)
         val row = shelf(home, title, known, LibraryPage.ROW + words, mood)
-        if (known == null) loadShelf(words) { failed ->
-            shelves[words]?.let { if (row.isAttachedToWindow) fillRow(row, it, mood) }
+        // The app's own rows leave when there is nothing to put in them.
+        fun hideEmpty() { if (words.startsWith("@") && shelves[words]?.songs?.isEmpty() == true) (row.parent as View).let { it.visibility = View.GONE; home.getChildAt(home.indexOfChild(it) - 1)?.visibility = View.GONE } }
+        if (known != null) hideEmpty()
+        else loadShelf(words) { failed ->
+            shelves[words]?.let { if (row.isAttachedToWindow) { fillRow(row, it, mood); hideEmpty() } }
             if (failed && !shelvesFailed) {
                 shelvesFailed = true
                 Toast.makeText(this, "Could not load songs. Check your internet, then drag down to reload.", Toast.LENGTH_LONG).show()
@@ -1478,19 +1511,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Songs like the ones the person likes most, without the ones they know, best matches first. */
-    private fun forYou(taste: Taste, known: Set<String>): Results {
-        val lists = taste.favourites.take(6).shuffled().take(2).map { YouTube.similar(it.id) } +
-            // Until enough was played, the singers chosen at the start fill in.
-            if (taste.favourites.size >= 5) emptyList() else taste.singers.take(6).shuffled().take(2).map { YouTube.search("$it songs", film = false).songs }
+    /** Looks up what goes well after a song, unless it is still remembered. */
+    private fun learn(song: Song) {
+        if (!Links.isFresh(song.id)) Links.put(song.id, names.sameLanguage(YouTube.similar(song.id), song))
+    }
+
+    /** One of the app's own rows. Most of it is worked out from what is remembered, with a few new lookups each time. */
+    private fun suggested(words: String, taste: Taste, who: Listening): Results {
+        val songs = when {
+            words == QUICK -> {
+                if (who.loved.take(60).none { Links[it.first.id] != null }) who.loved.take(2).forEach { runCatching { learn(it.first) } } // the first time, there is nothing new to mix in yet
+                Recommend.quick(who, Links::get)
+            }
+            words.startsWith(LIKE) -> words.removePrefix(LIKE).let { id -> who.loved.firstOrNull { it.first.id == id }?.first }?.let { learn(it); Recommend.like(it, who, Links::get) }.orEmpty()
+            words.startsWith(MIX) -> words.removePrefix(MIX).let { singer ->
+                who.loved.filter { (song, _) -> Taste.singers(song).any { it.equals(singer, true) } }.take(2).forEach { learn(it.first) }
+                Recommend.mix(singer, who, Links::get)
+            }
+            else -> {
+                who.loved.take(25).map { it.first }.filter { !Links.isFresh(it.id) }.shuffled().take(3).forEach(::learn)
+                Recommend.discover(who, Links::get).ifEmpty { null } ?: starter(taste, who)
+            }
+        }
+        return Results(emptyList(), songs, null)
+    }
+
+    /** Until enough was played, the singers chosen at the start fill in. */
+    private fun starter(taste: Taste, who: Listening): List<Song> {
+        val lists = taste.singers.take(6).shuffled().take(3).map { YouTube.search("$it songs", film = false).songs }
         val mixed = (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
-        return Results(emptyList(), taste.rank(mixed.filter { it.id !in known }.distinctBy { Films.withoutNotes(it.title) }).take(40), null)
+        return taste.rank(mixed.filter { who.allows(it) && !who.knows(it) }.distinctBy { Films.withoutNotes(it.title) }).take(40)
     }
 
     private fun loadShelf(words: String, done: (failed: Boolean) -> Unit) {
         val taste = taste
-        val known = (Store.recent + Store.liked).map { it.id }.toSet()
-        lookups.execute { loadShelf(words, runCatching { if (words == FOR_YOU) forYou(taste, known) else YouTube.search(words, film = false) }, done) }
+        val who = if (words.startsWith("@")) Listening.now(taste) else null
+        lookups.execute { loadShelf(words, runCatching { if (who != null) suggested(words, taste, who) else YouTube.search(words, film = false) }, done) }
     }
 
     private fun loadShelf(words: String, found: Result<Results>, done: (failed: Boolean) -> Unit) {
@@ -1520,7 +1576,7 @@ class MainActivity : AppCompatActivity() {
         home.setOnRefreshListener {
             shelvesFailed = false
             rowsShown = FIRST_ROWS // the rows further down are looked up again when they are reached
-            val rows = homeRows(language).map { it.second }.take(rowsShown) + if (canSuggest) listOf(FOR_YOU) else emptyList()
+            val rows = homeRows(language).map { it.second }.take(rowsShown) + listOfNotNull(FOR_YOU.takeIf { canSuggest }, QUICK.takeIf { canPick })
             var left = rows.size
             var failed = false
             for (words in rows) loadShelf(words) {
@@ -1539,6 +1595,7 @@ class MainActivity : AppCompatActivity() {
 
     private val languages get() = Store.choices.languages.ifEmpty { names.languages }
     private val language get() = languages.let { all -> prefs.getString("language", null)?.takeIf { it in all } ?: all[0] }
+    private val canPick get() = taste.favourites.size >= 4
     private val canSuggest get() = taste.favourites.isNotEmpty() || taste.singers.isNotEmpty()
     /** The language's rows, the moods the person plays most first, with their singers and actors in between. */
     private fun homeRows(name: String): List<Pair<String, String>> {
@@ -1546,9 +1603,15 @@ class MainActivity : AppCompatActivity() {
         val moods = rows.drop(1).sortedByDescending { taste.moods[it.third] ?: 0.0 }.map { it.first to it.second }.iterator()
         val singers = taste.singers.filter { !names.elsewhere(it, name) }.take(6).map { "More from $it" to "$it songs" }.iterator()
         val actors = Store.choices.actors.filter { !names.elsewhere(it, name) }.map { "Songs from $it films" to "$it hit film songs" }.iterator()
+        // Other favourites take their turn each day.
+        val day = kotlin.random.Random(System.currentTimeMillis() / (24 * 3600_000))
+        val loved = taste.favourites.filter { Recommend.isSong(it) && it.art.isNotEmpty() && !Store.isHidden(it) }
+        val likes = loved.take(12).shuffled(day).take(3).map { "Because you like ${it.title.substringBefore(" (").substringBefore(" [")}" to LIKE + it.id }
+        val mixes = loved.take(60).flatMap { Taste.singers(it) }.groupingBy { it }.eachCount().filter { it.value >= 3 && !names.elsewhere(it.key, name) }.entries.sortedByDescending { it.value }.take(3).map { "${it.key} mix" to MIX + it.key }
+        val own = (0 until 3).flatMap { listOfNotNull(likes.getOrNull(it), mixes.getOrNull(it)) }.iterator()
         return buildList {
             add(rows[0].first to rows[0].second)
-            while (moods.hasNext() || singers.hasNext() || actors.hasNext()) for (from in listOf(singers, actors, moods)) if (from.hasNext()) add(from.next())
+            while (own.hasNext() || moods.hasNext() || singers.hasNext() || actors.hasNext()) for (from in listOf(own, singers, actors, moods)) if (from.hasNext()) add(from.next())
         }
     }
 
@@ -1561,10 +1624,14 @@ class MainActivity : AppCompatActivity() {
         if (!old && System.currentTimeMillis() - shelfStore.getLong("$words at", 0) >= 24 * 3600 * 1000L) return null
         return Shelf(readSongs(shelfStore.getString(words, null)), shelfStore.getString("$words more", null)?.let { More(token = it) })
     }
+    private fun isOld(words: String) = System.currentTimeMillis() - shelfStore.getLong("$words at", 0) >= 2 * 3600_000L
     private fun saveShelf(words: String, shelf: Shelf) {
-        if (shelf.songs.isEmpty() || words != FOR_YOU && shelf.songs.none { it.art.isNotEmpty() }) return
+        if (shelf.songs.isEmpty() || !words.startsWith("@") && shelf.songs.none { it.art.isNotEmpty() }) return
         shelfStore.edit().putString(words, org.json.JSONArray(shelf.songs.map { it.toJson() }).toString()).putString("$words more", shelf.more?.token)
-            .putLong("$words at", System.currentTimeMillis()).apply()
+            .putLong("$words at", System.currentTimeMillis()).apply {
+                // Rows about other songs and singers come and go.
+                for ((key, at) in shelfStore.all) if (key.startsWith("@") && key.endsWith(" at") && at is Long && System.currentTimeMillis() - at > 3 * 24 * 3600_000L) key.removeSuffix(" at").let { remove(it); remove("$it more"); remove(key) }
+            }.apply()
     }
 
     private fun shelf(home: LinearLayout, title: String, songs: Shelf?, key: String, mood: String? = null): LinearLayout {
@@ -1970,7 +2037,12 @@ class MainActivity : AppCompatActivity() {
         const val SHOW_MOOD = "local.musicplayer.MOOD"
         private const val FIRST_ROWS = 2
         private const val ROW_SONGS = 10 // songs in a sideways row
+        // The app's own rows. Their names start with @, unlike the words of a search.
         private const val FOR_YOU = "@for you"
+        private const val QUICK = "@quick"
+        private const val FORGOTTEN = "@forgotten"
+        private const val LIKE = "@like "
+        private const val MIX = "@mix "
         private var kept: Kept? = null
         private var started = false // stays true while the app is in memory
         val EASE = PathInterpolator(0.05f, 0.7f, 0.1f, 1f) // Material's emphasized motion
