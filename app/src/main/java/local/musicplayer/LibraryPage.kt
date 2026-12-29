@@ -8,6 +8,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import com.google.android.material.card.MaterialCardView
 import android.widget.TextView
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -195,15 +196,46 @@ class LibraryPage(private val main: MainActivity) {
         if (entries == entriesShown) return
         entriesShown = entries
         place.removeAllViews()
-        for ((key, name, about) in entries) place.addView(main.layoutInflater.inflate(R.layout.entry, place, false).apply {
-            findViewById<TextView>(R.id.name).text = name
-            findViewById<TextView>(R.id.by).text = about
-            val art = findViewById<ImageView>(R.id.art)
+        val byKey = entries.associateBy { it.first }
+        fun dp(size: Int) = (size * main.resources.displayMetrics.density).toInt()
+
+        fun fill(into: View, entry: Triple<String, String, String>): View {
+            val (key, name, about) = entry
+            into.findViewById<TextView>(R.id.name).text = name
+            into.findViewById<TextView>(R.id.by).text = about
+            val art = into.findViewById<ImageView>(R.id.art)
             val first = lists.firstOrNull { it.id == key }?.songs?.firstOrNull()
             if (first != null) { art.clipToOutline = true; art.scaleType = ImageView.ScaleType.CENTER_CROP; main.showCover(art, first, 160) }
             else { art.setImageResource(icons[key] ?: R.drawable.ic_list); art.setColorFilter(main.accent()) }
-            setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else if (key == VERSION) Updates.check(main) else open(key) }
+            into.setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else if (key == VERSION) Updates.check(main) else open(key) }
+            return into
+        }
+
+        /** Rows that belong together stand on one rounded panel. */
+        fun panel(rows: List<Triple<String, String, String>>) {
+            val card = MaterialCardView(main).apply { radius = dp(22).toFloat(); cardElevation = 0f; strokeWidth = 0; setCardBackgroundColor(main.getColor(R.color.panel)) }
+            val inside = LinearLayout(main).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
+            for (entry in rows) inside.addView(fill(main.layoutInflater.inflate(R.layout.entry, inside, false), entry))
+            card.addView(inside)
+            place.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(5), dp(8), dp(5), 0) })
+        }
+        fun heading(words: String) = place.addView(TextView(main).apply {
+            text = words; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(main.getColor(R.color.text)); setPadding(dp(10), dp(24), dp(10), 0)
+            androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
         })
+
+        for (pair in listOf(listOf(LIKED, DOWNLOADS), listOf(RECENT, MOST))) {
+            val line = LinearLayout(main)
+            for (key in pair) line.addView(fill(main.layoutInflater.inflate(R.layout.library_card, line, false), byKey.getValue(key)))
+            place.addView(line)
+        }
+        panel(listOf(PARTY, MOOD, QUEUE).map { byKey.getValue(it) })
+        heading("Playlists")
+        if (lists.isEmpty()) place.addView(TextView(main).apply { text = "No playlists yet. Touch “New playlist” to make one."; textSize = 14f; setTextColor(main.getColor(R.color.dim)); setPadding(dp(10), dp(8), dp(10), 0) })
+        else panel(lists.map { byKey.getValue(it.id) })
+        heading("About")
+        panel(listOf(byKey.getValue(VERSION)))
+        place.setPadding(dp(9), 0, dp(9), dp(16))
     }
 
     /** Lets the person tick the playlists a song is in. It can be in as many as they want. */
