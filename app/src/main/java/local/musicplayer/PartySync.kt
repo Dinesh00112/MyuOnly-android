@@ -80,6 +80,7 @@ class PartySync(private val player: ExoPlayer, private val joined: () -> Unit, p
             if (!Party.isHost) return
             tell()
             note()
+            for (i in 0..19) screen.postDelayed({ val (a, b) = Ear.heard(); val now = Party.myNow; android.util.Log.d("MyuEar", "${(now % 1e6).toInt()} exact ${a?.let { now - it }?.toInt()} simple ${b?.let { now - it }?.toInt()} player ${(now - player.currentPosition).toInt()}") }, i * 100L)
             if (player.playWhenReady && player.playbackState == Player.STATE_READY) quietSince = Party.myNow
             // Android stops an app that plays nothing for this long, and the party keeps ten phones awake.
             if (Party.myNow - quietSince > 10 * 60_000) return Party.end("The party ended, as nothing played for 10 minutes")

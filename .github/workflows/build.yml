@@ -35,7 +35,7 @@ jobs:
 
   party:
     needs: build
-    if: github.ref == 'refs/heads/party-mode'
+    if: github.ref == 'refs/heads/party-mode' && !contains(github.event.head_commit.message, '[phone]')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -82,7 +82,7 @@ jobs:
 
   # Files of a finished run can only be downloaded after signing in, so they also go to a branch of their own, which is replaced every time.
   hand-over:
-    needs: party
+    needs: [build, party]
     if: always() && github.ref == 'refs/heads/party-mode'
     runs-on: ubuntu-latest
     permissions:

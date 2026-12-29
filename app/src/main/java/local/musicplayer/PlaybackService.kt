@@ -63,7 +63,7 @@ class PlaybackService : MediaSessionService() {
         // The beat is taken from the sound itself, so the app needs no microphone permission.
         val sound = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
             override fun buildAudioSink(context: android.content.Context, floats: Boolean, params: Boolean) =
-                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).build().let(::BeatSink)
+                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setAudioTrackProvider(Ear).build().let(::BeatSink)
         }
         val player = ExoPlayer.Builder(this, sound)
             .setMediaSourceFactory(SongSource.Factory(DataSource.Factory { YouTubeDataSource() }, retries))
@@ -71,7 +71,7 @@ class PlaybackService : MediaSessionService() {
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
-            .experimentalSetDynamicSchedulingEnabled(true) // wakes the phone only when there is sound to prepare
+            .experimentalSetDynamicSchedulingEnabled(!android.util.Log.isLoggable("MyuParty", android.util.Log.DEBUG)) // wakes the phone only when there is sound to prepare
             .build()
         // The start of the next song is loaded as soon as this one has enough, so going on or skipping is quick.
         player.preloadConfiguration = ExoPlayer.PreloadConfiguration(10_000_000L)
