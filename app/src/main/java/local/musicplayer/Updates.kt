@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -31,7 +32,8 @@ import java.security.MessageDigest
  */
 object Updates {
     private const val FOLDER = "https://drive.google.com/embeddedfolderview?id=1ZLRPat3V2oDbDC6TkWm8Ec2DvhNbr3dR"
-    private const val BETWEEN = 6 * 60 * 60_000L
+    private const val BETWEEN = 30 * 60_000L
+    const val NOTICE = 8 // Downloads uses 7
 
     class Release(val code: Long, val name: String, val apk: String, val size: Long, val sha256: String, val notes: String)
 
@@ -42,6 +44,7 @@ object Updates {
     private var fetched = 0L // bytes of the download so far
     private var size = 0L // bytes it will be, or 0 while nothing is being fetched
     private var offered = false // "Later" holds until the app is opened afresh
+    private var looked = 0L // kept only while the app runs, so every fresh start looks
     private val main = Handler(Looper.getMainLooper())
 
     fun installed(context: Context): Pair<Long, String> = context.packageManager.getPackageInfo(context.packageName, 0).let {
@@ -63,11 +66,10 @@ object Updates {
     fun look(context: Context) {
         val app = context.applicationContext
         ready?.let { if (!offered) offerRestart(it); return }
-        val prefs = app.getSharedPreferences("updates", 0)
-        if (working || System.currentTimeMillis() - prefs.getLong("looked", 0) in 0 until BETWEEN) return
+        if (working || looked != 0L && SystemClock.elapsedRealtime() - looked < BETWEEN) return
         work {
             val release = newest()
-            prefs.edit().putLong("looked", System.currentTimeMillis()).apply()
+            looked = SystemClock.elapsedRealtime()
             if (release.code <= installed(app).first) { file(app).delete(); return@work {} }
             download(app, release)
             return@work { ready = release; offerRestart(release) }
@@ -87,7 +89,7 @@ object Updates {
                     val dialog = MaterialAlertDialogBuilder(at)
                     if (release.code <= now.first) dialog.setMessage("μOnly is up to date.").setPositiveButton("Got it", null).show()
                     else dialog.setTitle("Update μOnly?")
-                        .setMessage("Version ${release.name} is available. You have ${now.second}. Music stops while it installs." + if (release.notes.isEmpty()) "" else "\n\nWhat’s new:\n${release.notes}")
+                        .setMessage("Version ${release.name} is available. You have ${now.second}. It downloads while you keep listening." + if (release.notes.isEmpty()) "" else "\n\nWhat’s new:\n${release.notes}")
                         .setPositiveButton("Update") { _, _ -> fetch(app, release) }.setNegativeButton("Not now", null).show()
                 }
                 Unit
@@ -98,15 +100,15 @@ object Updates {
     private fun fetch(app: Context, release: Release) {
         work({ screen?.say("The download failed. Please try again.") }) {
             download(app, release)
-            return@work { ready = release; install(app) }
+            return@work { ready = release; offerRestart(release) }
         }
     }
 
     private fun offerRestart(release: Release) {
         val at = screen ?: return
         offered = true
-        MaterialAlertDialogBuilder(at).setTitle("Version ${release.name} is ready")
-            .setMessage("Restart μOnly to finish updating? Music stops while it installs. You can also do it later from Library, then Version.")
+        MaterialAlertDialogBuilder(at).setTitle("Restart to apply version ${release.name}?")
+            .setMessage("The new version is downloaded. μOnly closes to install it, and music stops. You can also do it later from Library, under About.")
             .setPositiveButton("Restart now") { _, _ -> install(at.applicationContext) }.setNegativeButton("Later", null).show()
     }
 
@@ -183,6 +185,9 @@ object Updates {
         }.onFailure { Log.w("MusicPlayer", "Update", it); failed() }
     }
 
+    /** The app is open again, so the notification about that has nothing left to say. */
+    fun seen(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(NOTICE)
+
     /** Installing did not work: the file is put among the downloads, for the person to install by hand. */
     fun failed() {
         val at = screen ?: return
@@ -237,9 +242,11 @@ class Updated : BroadcastReceiver() {
         val notices = context.getSystemService(NotificationManager::class.java)
         notices.createNotificationChannel(NotificationChannel("updates", "Updates", NotificationManager.IMPORTANCE_HIGH))
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+        // Android decides whether an app may open itself from here. Where it does not, the notification leads back.
+        runCatching { context.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         runCatching {
-            notices.notify(7, Notification.Builder(context, "updates").setSmallIcon(R.drawable.ic_logo).setContentTitle("μOnly was updated to ${Updates.installed(context).second}").setContentText("Touch to open it again")
-                .setContentIntent(PendingIntent.getActivity(context, 7, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).setAutoCancel(true).build())
+            notices.notify(Updates.NOTICE, Notification.Builder(context, "updates").setSmallIcon(R.drawable.ic_logo).setContentTitle("μOnly was updated to ${Updates.installed(context).second}").setContentText("Touch to open it again")
+                .setContentIntent(PendingIntent.getActivity(context, Updates.NOTICE, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).setAutoCancel(true).build())
         }
     }
 }

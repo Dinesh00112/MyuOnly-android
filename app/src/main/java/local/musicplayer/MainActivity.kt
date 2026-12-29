@@ -342,6 +342,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         Updates.screen = this
+        Updates.seen(this)
         if (!setup.isOpen) Updates.look(this)
         val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         connecting = future

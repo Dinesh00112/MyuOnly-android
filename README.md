@@ -17,7 +17,7 @@
 - **On its side:** turn the phone and the player opens by itself, without the phone's bars, and the screen stays on.
 - **Full screen:** only the song and the time on a dim, black screen that stays on, without the phone's bars. Swipe sideways
   to change the song, up or down to pause or play, and double tap to leave.
-- **Updates:** the app looks for a newer version now and then, fetches it, and asks you to restart; you can say later.
+- **Updates:** when it starts, the app looks for a newer version, fetches it quietly, and asks you to restart to apply it; you can say later.
   Library, under About, shows the version with an "Update μOnly" line that checks at once.
 - **Party mode:** up to ten phones join one phone by QR code or a six-digit code, and play the same music in time with it,
   on the same Wi-Fi or hotspot or over mobile data.
