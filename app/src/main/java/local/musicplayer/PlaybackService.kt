@@ -51,6 +51,7 @@ fun readSongs(text: String?): List<Song> = JSONArray(text ?: "[]").let { all ->
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private lateinit var session: MediaSession
+    private lateinit var party: PartySync
     private val prefs by lazy { getSharedPreferences("playlist", MODE_PRIVATE) }
 
     override fun onCreate() {
@@ -96,15 +97,17 @@ class PlaybackService : MediaSessionService() {
                 follow(item?.toSong(), player.isPlaying, again = reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
                 Widgets.show(this@PlaybackService, item?.toSong(), player.playWhenReady)
                 keepGoing(player)
+                if (Party.isGuest) return
                 // Songs already heard are kept for the previous button only, so not many are needed.
                 screen.post { if (player.currentMediaItemIndex > 30 && player.repeatMode != Player.REPEAT_MODE_ALL) player.removeMediaItems(0, player.currentMediaItemIndex - 30) }
             }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state != Player.STATE_ENDED) return
-                if (SleepTimer.atSongEnd) { player.pause(); SleepTimer.off() } else keepGoing(player)
+                if (SleepTimer.atSongEnd) { rest(player); SleepTimer.off() } else keepGoing(player)
             }
             override fun onPlayWhenReadyChanged(on: Boolean, reason: Int) { if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) SleepTimer.off() }
             override fun onRepeatModeChanged(mode: Int) {
+                if (Party.isGuest) return
                 prefs.edit().putInt("repeat", mode).apply()
                 if (mode == Player.REPEAT_MODE_ALL) forgetOlder(player) else keepGoing(player)
             }
@@ -119,6 +122,7 @@ class PlaybackService : MediaSessionService() {
             }
             override fun onPlayerError(error: PlaybackException) {
                 if (error.isOnlyWhole()) return player.prepare()
+                if (Party.isGuest) return // the main phone chooses the next song
                 if (error.isUnavailable() && player.hasNextMediaItem() && failed++ < minOf(player.mediaItemCount, 5)) { // a repeated list must not go round forever
                     player.seekToNextMediaItem()
                     player.prepare()
@@ -126,12 +130,34 @@ class PlaybackService : MediaSessionService() {
             }
         })
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(object : MediaSession.Callback {
+        // In a party that someone else leads, this phone can only stop and rejoin the music.
+        val remote = object : androidx.media3.common.ForwardingPlayer(player) {
+            override fun play() = if (Party.isGuest) party.hold(false) else super.play()
+            override fun pause() = if (Party.isGuest) party.hold(true) else super.pause()
+            override fun setPlayWhenReady(on: Boolean) = if (Party.isGuest) party.hold(!on) else super.setPlayWhenReady(on)
+        }
+        session = MediaSession.Builder(this, remote).setSessionActivity(open).setCallback(object : MediaSession.Callback {
             // Items arrive from the screen without their address, so it is put back here.
             override fun onAddMediaItems(session: MediaSession, controller: MediaSession.ControllerInfo, items: List<MediaItem>): ListenableFuture<List<MediaItem>> =
                 Futures.immediateFuture(items.map { it.toSong().toItem() })
+            override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+                val usual = super.onConnect(session, controller)
+                return if (!Party.isGuest) usual else MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(usual.availableSessionCommands).setAvailablePlayerCommands(FOLLOWING).build()
+            }
         }).build()
+        fun allow(commands: Player.Commands) { for (one in session.connectedControllers) session.setAvailableCommands(one, MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS, commands) }
+        party = PartySync(player, joined = { waiting.clear(); allow(FOLLOWING) }, left = {
+            // The person's own list comes back, as it was before the party.
+            player.stop()
+            player.clearMediaItems()
+            restore(player)
+            player.repeatMode = prefs.getInt("repeat", Player.REPEAT_MODE_OFF)
+            followTimer(player)
+            allow(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+        })
     }
+
+    private fun rest(player: Player) { if (Party.isGuest) party.hold(true) else player.pause() }
 
     private var failed = 0 // songs in a row that could not be played
 
@@ -158,7 +184,7 @@ class PlaybackService : MediaSessionService() {
             fading = true
             player.volume = (player.volume - 0.05f).coerceAtLeast(0f)
             if (player.volume > 0) screen.postDelayed(fade, 250) // about five seconds of fading
-            else { player.pause(); SleepTimer.off() }
+            else { rest(player); SleepTimer.off() }
         }
         screen.postDelayed(fade, SleepTimer.left)
     }
@@ -174,7 +200,7 @@ class PlaybackService : MediaSessionService() {
 
     private fun keepGoing(player: Player) {
         val song = player.currentMediaItem?.toSong() ?: return
-        if (finding || !player.playWhenReady || player.repeatMode != Player.REPEAT_MODE_OFF || player.mediaItemCount - player.currentMediaItemIndex > 2 || !prefs.getBoolean("similar", true)) return
+        if (Party.isGuest || finding || !player.playWhenReady || player.repeatMode != Player.REPEAT_MODE_OFF || player.mediaItemCount - player.currentMediaItemIndex > 2 || !prefs.getBoolean("similar", true)) return
         // A song the person picked starts a new direction.
         if (song.id !in suggested) waiting.clear()
         if (waiting.isNotEmpty()) return addSimilar(player)
@@ -186,7 +212,7 @@ class PlaybackService : MediaSessionService() {
                 Store.moodOf(song.id)?.let { mood -> for (one in found) Store.moods.putIfAbsent(one.id, mood) }
                 waiting.addAll(names.sameLanguage(found, song)) // YouTube's order: ranking by taste brought in favourite singers of other languages
                 suggested += song.id
-                if (found.isNotEmpty() && player.currentMediaItem?.mediaId == song.id) addSimilar(player)
+                if (!Party.isGuest && found.isNotEmpty() && player.currentMediaItem?.mediaId == song.id) addSimilar(player)
             }
         }
     }
@@ -205,6 +231,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun save(player: Player) {
+        if (Party.isGuest) return // this phone's own list waits for the end of the party
         val songs = JSONArray()
         for (i in 0 until player.mediaItemCount) songs.put(player.getMediaItemAt(i).toSong().toJson())
         prefs.edit().putString("songs", songs.toString()).putInt("current", player.currentMediaItemIndex).apply()
@@ -256,6 +283,7 @@ class PlaybackService : MediaSessionService() {
     override fun onTaskRemoved(rootIntent: Intent?) = pauseAllPlayersAndStopSelf()
 
     override fun onDestroy() {
+        party.close()
         SleepTimer.changed = null
         Quality.changed = null
         SleepTimer.off()
@@ -267,6 +295,13 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 }
+
+/** What a guest of a party can do: everything but change the songs or the place in them. */
+private val FOLLOWING = Player.Commands.Builder().addAllCommands().removeAll(
+    Player.COMMAND_SEEK_TO_DEFAULT_POSITION, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS,
+    Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_MEDIA_ITEM, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD,
+    Player.COMMAND_SET_SPEED_AND_PITCH, Player.COMMAND_SET_SHUFFLE_MODE, Player.COMMAND_SET_REPEAT_MODE, Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS, Player.COMMAND_STOP
+).build()
 
 private fun Throwable.isOnlyWhole() = generateSequence(this) { it.cause }.any { it is OnlyWhole }
 private fun Throwable.isUnavailable() = generateSequence(this) { it.cause }.any { it is SongUnavailable }

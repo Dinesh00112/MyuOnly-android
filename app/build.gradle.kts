@@ -40,5 +40,6 @@ dependencies {
     // Finds the audio on YouTube. If songs stop playing, raise this to the newest release:
     // https://github.com/TeamNewPipe/NewPipeExtractor/releases
     implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.2")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0") // draws and scans the QR code of a party
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 }

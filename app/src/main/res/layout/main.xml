@@ -83,7 +83,8 @@
         <LinearLayout android:id="@+id/fullInner" android:clipChildren="false" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:clipToPadding="false" android:paddingHorizontal="28dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginHorizontal="-12dp">
             <ImageButton android:id="@+id/close" style="@style/IconLight" android:layout_width="48dp" android:layout_height="56dp" android:src="@drawable/ic_down" android:contentDescription="Close player" />
-            <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            <TextView android:id="@+id/partyNote" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:paddingHorizontal="4dp" android:maxLines="2" android:ellipsize="end" android:textSize="13sp" android:textColor="@color/full_text" />
+            <ImageButton android:id="@+id/openParty" style="@style/IconLight" android:layout_width="48dp" android:layout_height="56dp" android:src="@drawable/ic_party" android:contentDescription="Party mode" />
             <ImageButton android:id="@+id/timer" style="@style/IconLight" android:layout_width="48dp" android:layout_height="48dp" android:layout_marginEnd="4dp" android:layout_gravity="center_vertical" android:background="@drawable/pill" android:src="@drawable/ic_timer" android:contentDescription="Sleep timer" />
             <ImageButton android:id="@+id/openQueue" style="@style/IconLight" android:layout_width="48dp" android:layout_height="56dp" android:src="@drawable/ic_queue" android:contentDescription="Queue" />
             <ImageButton android:id="@+id/fullMore" style="@style/IconLight" android:layout_width="48dp" android:layout_height="56dp" android:src="@drawable/ic_more" android:contentDescription="More options" />

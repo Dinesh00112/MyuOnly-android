@@ -192,6 +192,8 @@ class MainActivity : AppCompatActivity() {
         click(R.id.listen) { listen() }
         click(R.id.openQueue) { openQueue() }
         Downloads.changed = { draw() }
+        Party.changed = { draw(); party.draw() }
+        Party.problem = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
         Downloads.problem = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
         click(R.id.mini) { openPlayer(true) }
         for (id in listOf(R.id.miniLike, R.id.fullLike)) click(id) {
@@ -205,13 +207,15 @@ class MainActivity : AppCompatActivity() {
         swipeSongs(findViewById(R.id.mini), listOf(words.getChildAt(0), words.getChildAt(1)))
         swipeSongs(findViewById(R.id.fullArt), listOf(findViewById(R.id.fullArt)))
         click(R.id.fullMore) { player?.currentMediaItem?.let { showOptions(it.toSong(), inPlayer = true) } }
-        click(R.id.prev) { player?.run { seekToPreviousMediaItem(); begin() } }
-        for (id in listOf(R.id.next, R.id.miniNext)) click(id) { player?.run { seekToNextMediaItem(); begin() } }
+        for (id in listOf(R.id.openParty, R.id.partyNote)) click(id) { party.open() }
+        click(R.id.prev) { if (!led()) player?.run { seekToPreviousMediaItem(); begin() } }
+        for (id in listOf(R.id.next, R.id.miniNext)) click(id) { if (!led()) player?.run { seekToNextMediaItem(); begin() } }
         for (id in listOf(R.id.play, R.id.miniPlay)) click(id) {
             player?.run { if (isOn()) pause() else { if (playbackState == Player.STATE_ENDED) seekToDefaultPosition(); begin() } }
         }
         click(R.id.shuffle) { shuffle(!shuffled); draw() }
         click(R.id.repeat) {
+            if (led()) return@click
             player?.run {
                 repeatMode = when (repeatMode) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }
                 say(when (repeatMode) { Player.REPEAT_MODE_ALL -> "Repeating all songs in the list"; Player.REPEAT_MODE_ONE -> "Repeating this song"; else -> "Repeat is off" })
@@ -227,7 +231,7 @@ class MainActivity : AppCompatActivity() {
                 if (fromUser) { text(R.id.at, clock(value.toLong())); if (value / 10 != lastTick) { lastTick = value / 10; Haptics.play(Haptics.Kind.SEEK) } }
             }
             override fun onStartTrackingTouch(bar: SeekBar) { seeking = true }
-            override fun onStopTrackingTouch(bar: SeekBar) { seeking = false; player?.seekTo(bar.progress * 1000L) }
+            override fun onStopTrackingTouch(bar: SeekBar) { seeking = false; if (led()) position() else player?.seekTo(bar.progress * 1000L) }
         })
 
         query.setOnEditorActionListener { _, action, event ->
@@ -340,7 +344,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        if (!isChangingConfigurations) Downloads.changed = {}
+        if (!isChangingConfigurations) { Downloads.changed = {}; Party.changed = null; Party.problem = null }
         lookups.shutdownNow()
         pictures.shutdownNow()
         super.onDestroy()
@@ -391,6 +395,11 @@ class MainActivity : AppCompatActivity() {
     private fun Player.upcoming() = (currentMediaItemIndex + 1 until mediaItemCount).map { getMediaItemAt(it).toSong() }
     fun queue() = player?.upcoming().orEmpty()
 
+    val party = PartyPage(this) // made at once, as Android wants to know early who gets the scanned code
+    fun registerScanner(found: (String?) -> Unit) = registerForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { found(it.contents) }
+    /** In a party of another phone, that phone chooses the songs. Says so when the person tries to. */
+    private fun led(): Boolean = Party.isGuest.also { if (it) say("${Party.hostName} chooses the songs. Leave the party to play your own.") }
+
     /** A song from the film shown in the search brings the rest of its album: onwards from it, then the ones before it. */
     private fun playNow(song: Song) {
         val film = album?.songs.orEmpty()
@@ -400,7 +409,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Plays these songs from [start] on, or from any song when shuffling and no start is given. What was coming next is replaced, except songs the person queued. */
     fun playAll(songs: List<Song>, start: Int = -1) {
-        if (songs.isEmpty()) return
+        if (songs.isEmpty() || led()) return
         if (!shuffled) return playInOrder(songs, start.coerceAtLeast(0))
         val first = if (start < 0) songs.indices.random() else start
         val rest = songs.drop(first + 1) + songs.take(first)
@@ -414,6 +423,7 @@ class MainActivity : AppCompatActivity() {
     private fun keepOrder(songs: List<Song>) = prefs.edit().putString("order", songs.joinToString(" ") { it.id }).apply()
 
     private fun shuffle(on: Boolean) {
+        if (led()) return
         prefs.edit().putBoolean("shuffle", on).apply()
         say(if (on) "Shuffle is on" else "Shuffle is off")
         player?.run {
@@ -466,10 +476,11 @@ class MainActivity : AppCompatActivity() {
 
     // The queue. Places count from the song after the current one.
 
-    fun playInQueue(place: Int) { player?.run { if (currentMediaItemIndex + 1 + place < mediaItemCount) { seekToDefaultPosition(currentMediaItemIndex + 1 + place); begin() } } }
+    fun playInQueue(place: Int) { if (!led()) player?.run { if (currentMediaItemIndex + 1 + place < mediaItemCount) { seekToDefaultPosition(currentMediaItemIndex + 1 + place); begin() } } }
 
     /** The queue may have moved on while the song was dragged, so the song is found again. */
     fun moveInQueue(song: Song, from: Int, to: Int) {
+        if (led()) return
         player?.run {
             val first = currentMediaItemIndex + 1
             val now = queue().map { it.id }
@@ -478,10 +489,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun clearQueue() { player?.run { if (mediaItemCount > currentMediaItemIndex + 1) removeMediaItems(currentMediaItemIndex + 1, mediaItemCount) } }
+    fun clearQueue() { if (!led()) player?.run { if (mediaItemCount > currentMediaItemIndex + 1) removeMediaItems(currentMediaItemIndex + 1, mediaItemCount) } }
 
     /** Queued songs come before the rest of the album or list that is playing. */
     private fun addToQueue(song: Song, first: Boolean) {
+        if (led()) return
         player?.run {
             val item = song.copy(queued = true).toItem()
             if (mediaItemCount == 0) { addMediaItem(item); return@run say("Added to the queue") }
@@ -546,7 +558,7 @@ class MainActivity : AppCompatActivity() {
             val link = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${song.title}\nhttps://music.youtube.com/watch?v=${song.id}")
             startActivity(Intent.createChooser(link, null))
         }
-        if (inQueue != null) option(R.drawable.ic_remove, "Remove from queue") {
+        if (inQueue != null && !Party.isGuest) option(R.drawable.ic_remove, "Remove from queue") {
             // The queue may have moved on while the menu was open.
             player?.run { queue().indexOfFirst { it.id == song.id }.let { if (it >= 0) removeMediaItem(currentMediaItemIndex + 1 + it) } }
         }
@@ -640,7 +652,7 @@ class MainActivity : AppCompatActivity() {
             addUpdateListener { place(it.animatedValue as Float) }
             doOnEnd { done() }
         }.start()
-        fun canGo(next: Boolean) = player?.run { if (next) hasNextMediaItem() else hasPreviousMediaItem() } == true
+        fun canGo(next: Boolean) = !Party.isGuest && player?.run { if (next) hasNextMediaItem() else hasPreviousMediaItem() } == true
         area.setOnTouchListener { _, event ->
             val x = event.rawX - startX
             // With no song on that side, the cover only gives a little.
@@ -1098,6 +1110,7 @@ class MainActivity : AppCompatActivity() {
         val words = when (intent.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> intent.getStringExtra(android.app.SearchManager.QUERY)
+            Intent.ACTION_VIEW -> { val link = intent.dataString; if (!setup.isOpen) party.invited(link); null }
             SHOW_MOOD -> { if (!setup.isOpen) { openPlayer(false); mood.open(true) }; null }
             else -> null
         }
@@ -1179,7 +1192,7 @@ class MainActivity : AppCompatActivity() {
             text = line.words.ifEmpty { "♪" }
             if (line.at != null) {
                 alpha = 0.45f
-                setOnClickListener { lyricsTouched = 0; player?.seekTo(line.at) }
+                setOnClickListener { lyricsTouched = 0; if (!led()) player?.seekTo(line.at) }
             }
         })
         findViewById<ScrollView>(R.id.lyrics).scrollTo(0, 0)
@@ -1587,6 +1600,8 @@ class MainActivity : AppCompatActivity() {
         text(R.id.note, if (suggesting || results.isNotEmpty()) "" else note)
         drawAlbum()
         drawMore()
+        findViewById<ImageButton>(R.id.openParty).isSelected = Party.role != Party.Role.NONE
+        text(R.id.partyNote, Party.words())
         val song = player?.currentMediaItem?.toSong()
         // The lists are filled again only when something in them changed, so scrolling is not disturbed.
         val inLists = listOf(System.identityHashCode(results), System.identityHashCode(suggestions), System.identityHashCode(album), song?.id, System.identityHashCode(Downloads.songs))
@@ -1639,8 +1654,8 @@ class MainActivity : AppCompatActivity() {
         }
         showBackdrop(song)
         loadLyrics()
-        val more = player!!.hasNextMediaItem()
-        for ((id, enabled) in listOf(R.id.prev to player!!.hasPreviousMediaItem(), R.id.next to more, R.id.miniNext to more)) {
+        val more = !Party.isGuest && player!!.hasNextMediaItem()
+        for ((id, enabled) in listOf(R.id.prev to (!Party.isGuest && player!!.hasPreviousMediaItem()), R.id.next to more, R.id.miniNext to more)) {
             findViewById<View>(id).apply { isEnabled = enabled; alpha = if (enabled) 1f else 0.35f }
         }
         tick()

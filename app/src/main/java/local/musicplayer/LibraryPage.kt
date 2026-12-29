@@ -26,7 +26,7 @@ class LibraryPage(private val main: MainActivity) {
     /** The list on screen: on Home the row that was opened, in Library the chosen entry. */
     private val shown get() = if (main.isHome) category?.first else if (main.isLibrary) opened else null
     private fun playlist() = Store.playlists.firstOrNull { it.id == shown }
-    private val canOrder get() = shown == QUEUE || playlist() != null
+    private val canOrder get() = shown == QUEUE && !Party.isGuest || playlist() != null
 
     private val mover: ItemTouchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
         private var from = -1
@@ -159,11 +159,11 @@ class LibraryPage(private val main: MainActivity) {
             else -> list?.songs ?: row!!
         }
         view<TextView>(R.id.collectionName).text = name
-        view<TextView>(R.id.collectionSize).text = if (key == QUEUE) "${count(songs)} next, drag to change the order" else if (key == DOWNLOADS) downloadsSize() else count(songs)
+        view<TextView>(R.id.collectionSize).text = if (key == QUEUE) "${count(songs)} next" + (if (Party.isGuest) ", chosen by ${Party.hostName}" else ", drag to change the order") else if (key == DOWNLOADS) downloadsSize() else count(songs)
         view<View>(R.id.collectionPlay).visibility = if (songs.isEmpty() || key == QUEUE) View.GONE else View.VISIBLE
         view<View>(R.id.collectionDownload).visibility = if (key == DOWNLOADS || key == QUEUE || songs.all { Downloads.has(it) || Downloads.isWaiting(it) }) View.GONE else View.VISIBLE
         view<ImageView>(R.id.collectionMore).apply {
-            visibility = if (list != null || key == QUEUE && songs.isNotEmpty()) View.VISIBLE else View.GONE
+            visibility = if (list != null || key == QUEUE && songs.isNotEmpty() && !Party.isGuest) View.VISIBLE else View.GONE
             setImageResource(if (key == QUEUE) R.drawable.ic_remove else R.drawable.ic_more)
             contentDescription = if (key == QUEUE) "Clear the queue" else "Playlist options"
         }
@@ -184,10 +184,11 @@ class LibraryPage(private val main: MainActivity) {
     private fun downloadsSize() = count(Downloads.songs) + ", ${Downloads.size() / 1_000_000} MB" + if (Downloads.waiting.isEmpty()) "" else ", ${Downloads.waiting.size} on the way"
 
     private fun drawEntries() {
-        val icons = mapOf(QUEUE to R.drawable.ic_queue, DOWNLOADS to R.drawable.ic_download, LIKED to R.drawable.ic_heart, RECENT to R.drawable.ic_history, MOST to R.drawable.ic_most, MOOD to R.drawable.ic_mood)
+        val icons = mapOf(QUEUE to R.drawable.ic_queue, DOWNLOADS to R.drawable.ic_download, LIKED to R.drawable.ic_heart, RECENT to R.drawable.ic_history, MOST to R.drawable.ic_most, MOOD to R.drawable.ic_mood, PARTY to R.drawable.ic_party)
         val lists = Store.playlists
         val entries = listOf(
             Triple(QUEUE, "Queue", count(main.queue()) + " next"), Triple(DOWNLOADS, "Downloads", downloadsSize()), Triple(LIKED, "Liked songs", count(Store.liked)),
+            Triple(PARTY, "Party mode", Party.words().ifEmpty { "Play the same music on up to ${Party.MOST} more phones" }),
             Triple(MOOD, "My mood", (Mood.now()?.let { "${it.title} right now" } ?: "Your moods and weekly report")), Triple(RECENT, "Recently played", count(Store.recent)), Triple(MOST, "Most played", count(Store.most))
         ) + lists.map { Triple(it.id, it.name, count(it.songs) + (it.songs.firstOrNull()?.let { song -> ", ${song.title}" } ?: "")) }
         val place = view<LinearLayout>(R.id.entries)
@@ -201,7 +202,7 @@ class LibraryPage(private val main: MainActivity) {
             val first = lists.firstOrNull { it.id == key }?.songs?.firstOrNull()
             if (first != null) { art.clipToOutline = true; art.scaleType = ImageView.ScaleType.CENTER_CROP; main.showCover(art, first, 160) }
             else { art.setImageResource(icons[key] ?: R.drawable.ic_list); art.setColorFilter(main.accent()) }
-            setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else open(key) }
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else open(key) }
         })
     }
 
@@ -244,6 +245,7 @@ class LibraryPage(private val main: MainActivity) {
         const val MOST = "most"
         const val ROW = "row:" // followed by the words the row was found with
         const val MOOD = "@mood"
+        const val PARTY = "@party"
         var category: Pair<String, String>? = null // the Home row that is open: its key and title
         var opened: String? = null // kept when Android redraws the screen for a new theme
     }
