@@ -15,8 +15,10 @@
   sensitivity, home screen widgets.
 - **Feel:** optional haptics, including vibration with the beat while the full player is open.
 - **On its side:** turn the phone and a big, simple player on black appears, with a mirror button for a windshield.
-- **Full screen:** only the song and the time on a dim, black screen that stays on, without the phone's bars. If you allow it,
-  notifications are held back meanwhile. Calls and alarms still come through.
+- **Full screen:** only the song and the time on a dim, black screen that stays on, without the phone's bars. Swipe sideways
+  to change the song, up or down to pause or play, and double tap to leave. If you allow it,
+  a notification runs as a light around the edge and shows in a small card, in place of the phone's own pop-up and sound.
+  The app looks at notifications only while this screen shows, and never keeps or sends them.
 - **Party mode:** up to ten phones join one phone by QR code or a six-digit code, and play the same music in time with it,
   on the same Wi-Fi or hotspot or over mobile data.
 - **Backup:** save and restore your library as a file.

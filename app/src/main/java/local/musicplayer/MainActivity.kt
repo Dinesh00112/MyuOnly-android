@@ -220,14 +220,12 @@ class MainActivity : AppCompatActivity() {
         swipeSongs(findViewById(R.id.fullArt), listOf(findViewById(R.id.fullArt)))
         click(R.id.fullMore) { player?.currentMediaItem?.let { showOptions(it.toSong(), inPlayer = true) } }
         for (id in listOf(R.id.openParty, R.id.partyNote)) click(id) { party.open() }
-        for (id in listOf(R.id.prev, R.id.hudPrev, R.id.calmPrev)) click(id) { if (calm.isOpen) calm.touched(); if (!led()) player?.run { seekToPreviousMediaItem(); begin() } }
-        for (id in listOf(R.id.next, R.id.miniNext, R.id.hudNext, R.id.calmNext)) click(id) { if (calm.isOpen) calm.touched(); if (!led()) player?.run { seekToNextMediaItem(); begin() } }
-        for (id in listOf(R.id.play, R.id.miniPlay, R.id.hudPlay, R.id.calmPlay)) click(id) {
-            if (calm.isOpen) calm.touched()
+        for (id in listOf(R.id.prev, R.id.hudPrev)) click(id) { if (!led()) player?.run { seekToPreviousMediaItem(); begin() } }
+        for (id in listOf(R.id.next, R.id.miniNext, R.id.hudNext)) click(id) { if (!led()) player?.run { seekToNextMediaItem(); begin() } }
+        for (id in listOf(R.id.play, R.id.miniPlay, R.id.hudPlay)) click(id) {
             player?.run { if (isOn()) pause() else { if (playbackState == Player.STATE_ENDED) seekToDefaultPosition(); begin() } }
         }
         for (id in listOf(R.id.openCalm, R.id.hudCalm)) click(id) { openCalm(true) }
-        click(R.id.calmClose) { openCalm(false) }
         click(R.id.hudClose) { closeHud() }
         hud.mirror(prefs.getBoolean("hud mirror", false))
         click(R.id.hudMirror) {
@@ -336,7 +334,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        Quiet.set(this, calm.isOpen) // also ends it on Android 10 and later if the app was closed by force in the full screen
+        calm.listen(calm.isOpen) // also ends it on Android 10 and later if the app was closed by force in the full screen
         val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         connecting = future
         future.addListener({
@@ -349,7 +347,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        Quiet.set(this, false)
+        calm.listen(false)
         // The home screen icon changes once the app is out of sight, as some phones close an app whose icon changes while it is open.
         if (!isChangingConfigurations) AppIcon.show(this, AppIcon.nearest(Accent.entries.getOrNull(prefs.getInt("accent", 0)) ?: Accent.Teal, ownColour))
         shelfStore.edit().putLong("paused until", YouTube.songsPausedUntil).apply()
@@ -884,7 +882,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** The full screen stands over everything, also over the big player of a phone on its side. */
-    private fun openCalm(open: Boolean) {
+    fun openCalm(open: Boolean) {
         if (open == calm.isOpen || open && player?.currentMediaItem == null) return
         if (open) { hud.hide(); calm.open() } else calm.close()
         updateBack()
@@ -980,7 +978,7 @@ class MainActivity : AppCompatActivity() {
             isChecked = prefs.getBoolean("hud", true)
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putBoolean("hud", isChecked).apply() }
         }
-        click(R.id.quiet) { if (Quiet.isAllowed(this)) say("Allowed. Notifications wait while the full screen shows.") else calm.askForQuiet() }
+        click(R.id.quiet) { if (Notices.isAllowed(this)) say("It is on. Notifications shine around the full screen.") else calm.askForNotices() }
         findViewById<MaterialSwitch>(R.id.similarSwitch).apply {
             isChecked = prefs.getBoolean("similar", true)
             setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("similar", on).apply() }
@@ -1687,7 +1685,7 @@ class MainActivity : AppCompatActivity() {
         showCover(findViewById(R.id.miniArt), song, 160)
         showCover(findViewById(R.id.fullArt), song, 1000)
         if (on != shownOn) {
-            for (id in listOf(R.id.play, R.id.miniPlay, R.id.hudPlay, R.id.calmPlay)) findViewById<ImageButton>(id).apply {
+            for (id in listOf(R.id.play, R.id.miniPlay, R.id.hudPlay)) findViewById<ImageButton>(id).apply {
                 setImageResource(if (on) R.drawable.ic_pause else R.drawable.ic_play)
                 contentDescription = if (on) "Pause" else "Play"
                 if (shownOn != null) { scaleX = 0.8f; scaleY = 0.8f; animate().scaleX(1f).scaleY(1f).setDuration(350).setInterpolator(OvershootInterpolator(3f)) }
@@ -1700,7 +1698,7 @@ class MainActivity : AppCompatActivity() {
         loadLyrics()
         val before = !Party.isGuest && player!!.hasPreviousMediaItem()
         val more = !Party.isGuest && player!!.hasNextMediaItem()
-        for ((id, enabled) in listOf(R.id.prev to before, R.id.hudPrev to before, R.id.calmPrev to before, R.id.calmNext to more, R.id.next to more, R.id.miniNext to more, R.id.hudNext to more)) {
+        for ((id, enabled) in listOf(R.id.prev to before, R.id.hudPrev to before, R.id.next to more, R.id.miniNext to more, R.id.hudNext to more)) {
             findViewById<View>(id).apply { isEnabled = enabled; alpha = if (enabled) 1f else 0.35f }
         }
         if (calm.isOpen) showCover(findViewById(R.id.calmArt), song, 1000)
@@ -1904,7 +1902,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun click(id: Int, run: () -> Unit) {
         val kind = when (id) {
-            R.id.play, R.id.prev, R.id.next, R.id.miniPlay, R.id.miniNext, R.id.shuffle, R.id.repeat, R.id.hudPrev, R.id.hudPlay, R.id.hudNext, R.id.calmPrev, R.id.calmPlay, R.id.calmNext -> Haptics.Kind.PLAYER
+            R.id.play, R.id.prev, R.id.next, R.id.miniPlay, R.id.miniNext, R.id.shuffle, R.id.repeat, R.id.hudPrev, R.id.hudPlay, R.id.hudNext -> Haptics.Kind.PLAYER
             R.id.miniLike, R.id.fullLike -> Haptics.Kind.LIKE
             else -> Haptics.Kind.TAP
         }

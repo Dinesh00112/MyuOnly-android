@@ -11,8 +11,6 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
-    <!-- The full screen holds back notifications, if the person allows it -->
-    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application android:name=".App" android:label="μOnly" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="true" android:backupAgent=".Backup" android:fullBackupOnly="true"
         android:fullBackupContent="@xml/backup" android:dataExtractionRules="@xml/backup_rules">
@@ -38,6 +36,10 @@
             </intent-filter>
         </activity>
         <activity android:name="com.journeyapps.barcodescanner.CaptureActivity" android:screenOrientation="fullUser" tools:replace="android:screenOrientation" />
+        <!-- Shows notifications as light in the full screen, if the person allows it. Bound only by Android itself. -->
+        <service android:name=".Notices" android:exported="true" android:label="μOnly full screen" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
         <!-- The home screen icon, one for each colour. Only the chosen one is switched on. -->
         <activity-alias android:name=".IconTeal" android:targetActivity=".MainActivity" android:exported="true" android:enabled="true" android:icon="@mipmap/ic_launcher">
             <intent-filter>

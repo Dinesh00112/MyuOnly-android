@@ -29,7 +29,7 @@ def named(p, name):
     """The words and the place of a view, by its name in the layout. Also tells apart views that lie over each other."""
     for _ in range(4):
         found = re.search(rf'<node[^>]*:id/{name}"[^>]*>', sh(p, 'uiautomator dump /sdcard/u.xml >/dev/null 2>&1; cat /sdcard/u.xml; rm -f /sdcard/u.xml'))
-        if found: return re.search(' content-desc="([^"]*)"', found[0])[1], list(map(int, re.findall(r'\d+', re.search(' bounds="([^"]*)"', found[0])[1])))
+        if found: return re.search(' content-desc="([^"]*)"', found[0])[1] or re.search(' text="([^"]*)"', found[0])[1], list(map(int, re.findall(r'\d+', re.search(' bounds="([^"]*)"', found[0])[1])))
     return '', [0, 0, 0, 0]
 def press(p, name):
     a, b, c, d = named(p, name)[1]; sh(p, f'input tap {(a + c) // 2} {(b + d) // 2}')
@@ -141,17 +141,29 @@ try:
 
     print('--- The dim full screen')
     zen = lambda: sh(GUEST, 'settings get global zen_mode').strip()
-    sh(GUEST, f'cmd notification allow_dnd {APP}')
+    sh(GUEST, f'cmd notification allow_listener {APP}/{APP}.Notices')
     if not named(GUEST, 'openCalm')[0]: tap(GUEST, 'Song 9'); time.sleep(2)
     if named(GUEST, 'play')[0] == 'Play': press(GUEST, 'play')
-    press(GUEST, 'openCalm'); time.sleep(3); shot(GUEST, 'full-screen-buttons'); time.sleep(8); shot(GUEST, 'full-screen')
-    say(not named(GUEST, 'calmPlay')[0], 'the buttons leave by themselves'); say(zen() == '1', f'notifications are held back: {zen()}')
+    press(GUEST, 'openCalm'); time.sleep(2); shot(GUEST, 'full-screen-hint'); time.sleep(6); shot(GUEST, 'full-screen')
+    say(bool(named(GUEST, 'calmBar')[1][2]), 'the full screen shows'); say(zen() == '1', f'the usual pop-ups are held back: {zen()}')
     print('brightness:', re.findall(r'(?i)screenBrightness(?:Override)?[^,;]{0,30}=0\.\d+|sbrt=\S+', sh(GUEST, 'dumpsys window windows; dumpsys power | grep -i override'))[:3])
-    sh(GUEST, "cmd notification post -t Hello tag Interrupting"); time.sleep(2); shot(GUEST, 'full-screen-notification')
-    press(GUEST, 'calm'); time.sleep(1); say(named(GUEST, 'calmPlay')[0] == 'Pause', 'a touch brings the buttons')
+    sh(GUEST, "cmd notification post -t Hello tag Interrupting"); time.sleep(1); shot(GUEST, 'full-screen-notification-1'); shot(GUEST, 'full-screen-notification-2')
+    say('Hello' in words(GUEST), 'a notification shows in the card'); time.sleep(8)
+    say('Hello' not in words(GUEST), 'the card leaves'); shot(GUEST, 'full-screen-mark')
+    sh(GUEST, 'input tap 540 1500'); time.sleep(2); say(named(GUEST, 'play')[0] == 'Pause' and named(GUEST, 'calmBar')[1][2], 'a single touch does nothing')
+    sh(GUEST, 'input swipe 540 1600 540 1000 150'); time.sleep(2); say(named(GUEST, 'play')[0] == 'Play', 'a swipe up pauses')
+    sh(GUEST, 'input swipe 540 1000 540 1600 150'); time.sleep(2); say(named(GUEST, 'play')[0] == 'Pause', 'a swipe down plays')
     sh(GUEST, 'input keyevent 3'); time.sleep(3); say(zen() == '0', 'notifications come again when the app is left')
     sh(GUEST, f'am start -n {APP}/.MainActivity'); time.sleep(4); say(zen() == '1', 'and are held back again in the full screen')
-    sh(GUEST, 'input keyevent 4'); time.sleep(3); say(zen() == '0' and not named(GUEST, 'calmBar')[1][2], 'going back leaves the full screen')
+    sh(GUEST, 'input tap 540 1500; input tap 540 1500'); time.sleep(3); say(zen() == '0' and not named(GUEST, 'calmBar')[1][2], 'a double tap leaves the full screen')
+    sh(HOST, 'settings put secure immersive_mode_confirmations confirmed; input keyevent 4'); time.sleep(1); press(HOST, 'openCalm'); time.sleep(2)
+    if 'Not now' in words(HOST): shot(HOST, 'full-screen-question'); tap(HOST, 'Not now'); time.sleep(1)
+    before = named(HOST, 'calmTitle')[0]; sh(HOST, 'input swipe 200 1500 900 1500 150'); time.sleep(3); now = named(HOST, 'calmTitle')[0]
+    sh(HOST, 'input swipe 900 1500 200 1500 150'); time.sleep(3); after = named(HOST, 'calmTitle')[0]
+    say(before and now and before != now and after == before, f'swipes change the song: {before}, {now}, {after}')
+    sh(HOST, 'input keyevent 4'); time.sleep(2); tap(HOST, 'Party mode'); time.sleep(1)
+
+    say('Notices' not in sh(GUEST, "dumpsys notification | sed -n '/Live notification listeners/,/Snoozed/p'"), 'notifications are heard only in the full screen')
 
     print('--- Directly, with the link of the QR code')
     sh(HOST, 'input keyevent 126')
