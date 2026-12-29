@@ -8,7 +8,7 @@ import android.graphics.Path
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import androidx.core.animation.doOnEnd
 import kotlin.math.hypot
 
@@ -25,8 +25,8 @@ class RevealView(context: Context, private val old: Bitmap, private val x: Float
 
     fun start() {
         val farthest = hypot(maxOf(x, old.width - x), maxOf(y, old.height - y))
-        ValueAnimator.ofFloat(0f, farthest).setDuration(650).apply {
-            interpolator = AccelerateDecelerateInterpolator()
+        ValueAnimator.ofFloat(0f, farthest).setDuration(400).apply {
+            interpolator = DecelerateInterpolator() // opens at once: a slow start looks like the app is stuck
             addUpdateListener {
                 hole.rewind()
                 hole.addCircle(x, y, it.animatedValue as Float, Path.Direction.CW)
