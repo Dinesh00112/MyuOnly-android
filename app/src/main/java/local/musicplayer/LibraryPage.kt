@@ -148,7 +148,7 @@ class LibraryPage(private val main: MainActivity) {
         view<View>(R.id.library).visibility = if (name == null) View.VISIBLE else View.GONE
         view<View>(R.id.collection).visibility = if (name == null) View.GONE else View.VISIBLE
         if (name == null) { if (main.isLibrary) drawEntries(); return }
-        view<View>(R.id.closeCollection).contentDescription = if (main.beforeQueue != null) "Back to the player" else if (main.isHome) "Back to Home" else "Back to Library"
+        view<View>(R.id.closeCollection).contentDescription = if (main.beforeQueue != null) "Back to the player" else if (main.isHome) "Back to Home" else "Back to Profile"
 
         songs = when (key) {
             QUEUE -> main.queue()
@@ -184,9 +184,10 @@ class LibraryPage(private val main: MainActivity) {
     private fun downloadsSize() = count(Downloads.songs) + ", ${Downloads.size() / 1_000_000} MB" + if (Downloads.waiting.isEmpty()) "" else ", ${Downloads.waiting.size} on the way"
 
     private fun drawEntries() {
-        val icons = mapOf(QUEUE to R.drawable.ic_queue, DOWNLOADS to R.drawable.ic_download, LIKED to R.drawable.ic_heart, RECENT to R.drawable.ic_history, MOST to R.drawable.ic_most, MOOD to R.drawable.ic_mood, PARTY to R.drawable.ic_party, ABOUT to R.drawable.ic_logo)
+        val icons = mapOf(QUEUE to R.drawable.ic_queue, DOWNLOADS to R.drawable.ic_download, LIKED to R.drawable.ic_heart, RECENT to R.drawable.ic_history, MOST to R.drawable.ic_most, MOOD to R.drawable.ic_mood, PARTY to R.drawable.ic_party, ABOUT to R.drawable.ic_logo, ACCOUNT to R.drawable.ic_person)
         val lists = Store.playlists
         val entries = listOf(
+            if (DriveBackup.isOn) Triple(ACCOUNT, DriveBackup.account.ifEmpty { "Google account" }, main.signIn.state()) else Triple(ACCOUNT, "Guest", "Sign in to sync your data"),
             Triple(QUEUE, "Queue", count(main.queue()) + " next"), Triple(DOWNLOADS, "Downloads", downloadsSize()), Triple(LIKED, "Liked songs", count(Store.liked)),
             Triple(PARTY, "Party mode", Party.words().ifEmpty { "Play the same music on up to ${Party.MOST} more phones" }),
             Triple(MOOD, "My mood", (Mood.now()?.let { "${it.title} right now" } ?: "Your moods and weekly report")), Triple(RECENT, "Recently played", count(Store.recent)), Triple(MOST, "Most played", count(Store.most))
@@ -206,7 +207,7 @@ class LibraryPage(private val main: MainActivity) {
             val first = lists.firstOrNull { it.id == key }?.songs?.firstOrNull()
             if (first != null) { art.clipToOutline = true; art.scaleType = ImageView.ScaleType.CENTER_CROP; main.showCover(art, first, 160) }
             else { art.setImageResource(icons[key] ?: R.drawable.ic_list); art.setColorFilter(main.accent()) }
-            into.setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else if (key == ABOUT) AboutPage.open(main) else open(key) }
+            into.setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else if (key == ABOUT) AboutPage.open(main) else if (key == ACCOUNT) main.signIn.touched() else open(key) }
             return into
         }
 
@@ -218,27 +219,29 @@ class LibraryPage(private val main: MainActivity) {
             card.addView(inside)
             place.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(5), dp(8), dp(5), 0) })
         }
-        /** The heading of the playlists, with the button for a new one at its right. */
-        fun playlistsHeading() {
-            val line = LinearLayout(main).apply { gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(dp(10), dp(12), 0, 0) }
+        /** The heading of a section, with a button at its right when it has one. */
+        fun heading(words: String, button: View? = null) {
+            val line = LinearLayout(main).apply { gravity = android.view.Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(dp(10), dp(12), 0, 0) }
             line.addView(TextView(main).apply {
-                text = "Playlists"; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(main.getColor(R.color.text))
+                text = words; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(main.getColor(R.color.text))
                 androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            line.addView(com.google.android.material.button.MaterialButton(main, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
-                text = "New playlist"; setIconResource(R.drawable.ic_add); iconTint = textColors
-                setOnClickListener { Haptics.play(Haptics.Kind.TAP); askName("New playlist", "") { name -> open(Store.createPlaylist(name).id) } }
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)))
+            if (button != null) line.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)))
             place.addView(line)
         }
 
+        panel(listOf(byKey.getValue(ACCOUNT)))
+        heading("My library")
         for (pair in listOf(listOf(LIKED, DOWNLOADS), listOf(RECENT, MOST))) {
             val line = LinearLayout(main)
             for (key in pair) line.addView(fill(main.layoutInflater.inflate(R.layout.library_card, line, false), byKey.getValue(key)))
             place.addView(line)
         }
         panel(listOf(PARTY, MOOD, QUEUE).map { byKey.getValue(it) })
-        playlistsHeading()
+        heading("Playlists", com.google.android.material.button.MaterialButton(main, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
+            text = "New playlist"; setIconResource(R.drawable.ic_add); iconTint = textColors
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); askName("New playlist", "") { name -> open(Store.createPlaylist(name).id) } }
+        })
         if (lists.isEmpty()) place.addView(TextView(main).apply { text = "No playlists yet. Touch “New playlist” to make one."; textSize = 14f; setTextColor(main.getColor(R.color.dim)); setPadding(dp(10), dp(4), dp(10), 0) })
         else panel(lists.map { byKey.getValue(it.id) })
         panel(listOf(byKey.getValue(ABOUT)))
@@ -286,6 +289,7 @@ class LibraryPage(private val main: MainActivity) {
         const val MOOD = "@mood"
         const val PARTY = "@party"
         const val ABOUT = "@about"
+        const val ACCOUNT = "@account"
         var category: Pair<String, String>? = null // the Home row that is open: its key and title
         var opened: String? = null // kept when Android redraws the screen for a new theme
     }

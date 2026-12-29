@@ -20,12 +20,15 @@ class SignInPage(private val main: MainActivity) {
     fun start() {
         main.findViewById<View>(R.id.signInSkip).setOnClickListener { Haptics.play(Haptics.Kind.TAP); skip() }
         main.findViewById<View>(R.id.signInGo).setOnClickListener { Haptics.play(Haptics.Kind.TAP); problem = null; go() }
-        main.findViewById<View>(R.id.driveRow).setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (DriveBackup.isOn) manage() else open() }
+        main.findViewById<View>(R.id.driveRow).setOnClickListener { Haptics.play(Haptics.Kind.TAP); touched() }
         if (shown) show(true)
         drawRow()
     }
 
     fun open() { problem = null; show(true) }
+
+    /** The person touched their account, in Settings or on the Profile page. */
+    fun touched() = if (DriveBackup.isOn) manage() else open()
 
     private fun show(on: Boolean) {
         shown = on
@@ -78,13 +81,15 @@ class SignInPage(private val main: MainActivity) {
 
     /** The row in Settings. */
     private fun drawRow() {
-        main.findViewById<TextView>(R.id.driveAbout).text = when {
-            DriveBackup.busy -> "Syncing…"
-            !DriveBackup.isOn -> "Not signed in. Your data is not synced."
-            DriveBackup.problem != null -> DriveBackup.problem
-            else -> "Synced ${android.text.format.DateUtils.getRelativeTimeSpanString(DriveBackup.last, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString().replaceFirstChar { it.lowercase() }}" +
-                if (DriveBackup.account.isEmpty()) "" else " as ${DriveBackup.account}"
-        }
+        val signedIn = DriveBackup.isOn && !DriveBackup.busy && DriveBackup.problem == null && DriveBackup.account.isNotEmpty()
+        main.findViewById<TextView>(R.id.driveAbout).text = state() + if (signedIn) " as ${DriveBackup.account}" else ""
+    }
+
+    /** How the sync is doing. */
+    fun state(): String = when {
+        DriveBackup.busy -> "Syncing…"
+        !DriveBackup.isOn -> "Not signed in. Your data is not synced."
+        else -> DriveBackup.problem ?: "Synced ${android.text.format.DateUtils.getRelativeTimeSpanString(DriveBackup.last, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString().replaceFirstChar { it.lowercase() }}"
     }
 
     private fun manage() {

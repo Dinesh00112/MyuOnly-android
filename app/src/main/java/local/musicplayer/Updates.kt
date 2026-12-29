@@ -120,7 +120,7 @@ object Updates {
         val at = screen ?: return
         offered = true
         MaterialAlertDialogBuilder(at).setTitle("Restart to apply version ${release.name}?")
-            .setMessage("The new version is downloaded. μOnly closes to install it, and music stops. You can also do it later from Library, under About.")
+            .setMessage("The new version is downloaded. μOnly closes to install it, and music stops. You can also do it later from Profile, under About.")
             .setPositiveButton("Restart now") { _, _ -> install(at.applicationContext) }.setNegativeButton("Later", null).show()
     }
 

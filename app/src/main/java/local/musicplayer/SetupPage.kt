@@ -107,7 +107,7 @@ class SetupPage(private val main: MainActivity, private val names: Names, privat
         main.findViewById<TextView>(R.id.setupStep).text = "Step ${step + 1} of 3"
         main.findViewById<TextView>(R.id.setupTitle).text = listOf("Which languages do you listen to?", "Who are your favourite singers and composers?", "Whose film songs do you like?")[step]
         main.findViewById<TextView>(R.id.setupAbout).text = listOf(
-            "Your answers shape Home and the suggestions. You can change them later in Library, Settings.", "Choose as many as you want, or type a name that is missing.", "Choose your favourite actors, or type a name that is missing."
+            "Your answers shape Home and the suggestions. You can change them later in Profile, Settings.", "Choose as many as you want, or type a name that is missing.", "Choose your favourite actors, or type a name that is missing."
         )[step]
         field.visibility = if (step == 0) View.GONE else View.VISIBLE
         field.hint = if (step == 1) "Add a singer or composer" else "Add an actor"

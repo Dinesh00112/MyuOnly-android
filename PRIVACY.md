@@ -17,7 +17,7 @@ Signing in is optional. When you do, μOnly asks for one permission: to keep its
 The app cannot see any other file in your Drive. The data goes straight from your phone to your Drive. The makers of μOnly do not
 receive it, and it is not sold, shared, or used for ads or for training AI.
 
-**To stop and delete:** in μOnly, open Library, the gear, Google Drive sync, then "Sign out and delete the backup". You can also delete
+**To stop and delete:** in μOnly, open Profile, touch your account at the top, then "Sign out and delete the backup". You can also delete
 the app's hidden data in Google Drive under Settings, Manage apps, and take back the permission at
 [myaccount.google.com/connections](https://myaccount.google.com/connections).
 

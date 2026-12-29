@@ -8,7 +8,7 @@
 ## Features
 
 - **Search** songs and films. A film opens as an album and plays through in order before similar songs follow.
-- **Library:** playlists, liked songs, recently and most played, a queue you can reorder, offline downloads.
+- **Profile:** your account, playlists, liked songs, recently and most played, a queue you can reorder, offline downloads.
 - **Player:** lyrics, swipe gestures, a mini player, sleep timer, shuffle and repeat.
 - **Sound:** automatic, low, medium or high quality.
 - **Looks:** light and dark themes, six colours or your own, a matching app icon, beat lights with adjustable
@@ -18,8 +18,8 @@
 - **Full screen:** only the song and the time on a dim, black screen that stays on, without the phone's bars. Swipe sideways
   to change the song, up or down to pause or play, and double tap to leave.
 - **Updates:** when it starts, the app looks for a newer version, asks before it downloads, and asks again before it restarts to install; you can say later.
-  Library, then About, then "Check for updates" checks at once, and asks before it downloads and before it installs.
-- **Found a bug?** Library, then About, lets anyone report a problem or an idea without a GitHub account.
+  Profile, then About, then "Check for updates" checks at once, and asks before it downloads and before it installs.
+- **Found a bug?** Profile, then About, lets anyone report a problem or an idea without a GitHub account.
 - **Party mode:** up to ten phones join one phone by QR code or a six-digit code, and play the same music in time with it,
   on the same Wi-Fi or hotspot or over mobile data.
 - **Suggestions:** quick picks, mixes and new songs, worked out on the phone from what you play, like and skip.
@@ -44,8 +44,8 @@ Android 8.0 or newer. Picking your own colour needs Android 11 or newer.
 | Close the player | Swipe down |
 | Change song | Swipe left or right on the cover or mini player |
 | Add to a playlist or queue | Tap the three dots beside a song |
-| Start or join a party | Library, then Party mode |
-| Change settings | Library, then the gear |
+| Start or join a party | Profile, then Party mode |
+| Change settings | Profile, then the gear |
 
 ## Permissions
 

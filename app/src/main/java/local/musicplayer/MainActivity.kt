@@ -79,7 +79,7 @@ class MainActivity : AppCompatActivity() {
     private var seeking = false
     private var lastTick = 0
     private lateinit var setup: SetupPage
-    private val signIn = SignInPage(this)
+    val signIn = SignInPage(this)
     /** Whether the first questions cover the app. */
     private val asking get() = ::setup.isInitialized && (setup.isOpen || signIn.isOpen)
     private val names by lazy { Names(this) }
@@ -358,7 +358,7 @@ class MainActivity : AppCompatActivity() {
         }, mainExecutor)
         if (page == Page.HOME) drawHome()
         Downloads.resume(this)
-        DriveBackup.changed = { signIn.draw() }
+        DriveBackup.changed = { signIn.draw(); if (isLibrary && LibraryPage.opened == null) library.draw() }
         signIn.draw()
         DriveBackup.sync(this) { if (page == Page.HOME && !asking) drawHome() }
     }
@@ -557,7 +557,7 @@ class MainActivity : AppCompatActivity() {
         if (fresh.isEmpty()) return say("Already downloaded")
         askForNotices()
         Downloads.add(this, fresh)
-        say(if (fresh.size == 1) "Downloading. See Library, Downloads." else "Downloading ${fresh.size} songs. See Library, Downloads.")
+        say(if (fresh.size == 1) "Downloading. See Profile, Downloads." else "Downloading ${fresh.size} songs. See Profile, Downloads.")
     }
 
     // The three-dot menu
