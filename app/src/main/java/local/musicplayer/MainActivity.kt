@@ -112,6 +112,7 @@ class MainActivity : AppCompatActivity() {
     private val rail by lazy { findViewById<com.google.android.material.navigationrail.NavigationRailView>(R.id.rail) }
     private var sideBars = 0
     private var typing = false
+    private val hud by lazy { Hud(this) }
 
     /** Arranges the screen for its size: phones, foldables, tablets, and phones on their side. */
     private fun fit() {
@@ -144,6 +145,15 @@ class MainActivity : AppCompatActivity() {
         words.layoutParams = if (beside) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(40) } else LinearLayout.LayoutParams(all, ViewGroup.LayoutParams.WRAP_CONTENT)
         val edge = sideBars / 2 + maxOf(dp(28), side(width, if (beside) 1100 else 560))
         findViewById<View>(R.id.fullInner).updatePadding(left = edge, right = edge)
+        showHud()
+    }
+
+    private fun showHud() {
+        val root = findViewById<View>(R.id.root)
+        val busy = typing || settingsOpen || mood.isOpen || ::setup.isInitialized && setup.isOpen
+        val changed = hud.update(prefs.getBoolean("hud", true), root.width > root.height, player?.currentMediaItem != null, busy, player?.isOn() == true)
+        if (hud.isOpen) player?.currentMediaItem?.let { showCover(findViewById(R.id.hudArt), it.toSong(), 1000) }
+        if (changed) tick()
     }
     private val query by lazy { findViewById<EditText>(R.id.query) }
     private val seek by lazy { findViewById<WaveSeek>(R.id.seek) }
@@ -165,6 +175,7 @@ class MainActivity : AppCompatActivity() {
             for (id in listOf(R.id.settings, R.id.mood)) findViewById<View>(id).setPadding(bars.left, bars.top, bars.right, bars.bottom)
             findViewById<View>(R.id.setup).setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
             findViewById<View>(R.id.fullInner).updatePadding(top = bars.top, bottom = bars.bottom + dp(16))
+            findViewById<View>(R.id.hud).setPadding(bars.left + dp(24), bars.top + dp(4), bars.right + dp(24), bars.bottom + dp(12))
             sideBars = bars.left + bars.right
             typing = insets.isVisible(WindowInsetsCompat.Type.ime())
             fit()
@@ -175,7 +186,7 @@ class MainActivity : AppCompatActivity() {
             if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) view.post { fit(); if (page == Page.HOME && oldRight > 0) drawHome() }
         }
         onBackPressedDispatcher.addCallback(this, back)
-        for (id in listOf(R.id.miniArt, R.id.fullArt)) findViewById<View>(id).clipToOutline = true
+        for (id in listOf(R.id.miniArt, R.id.fullArt, R.id.hudArt)) findViewById<View>(id).clipToOutline = true
 
         tabs.setOnItemSelectedListener { item ->
             val next = when (item.itemId) { R.id.tabHome -> Page.HOME; R.id.tabSearch -> Page.SEARCH; else -> Page.PLAYLIST }
@@ -208,10 +219,17 @@ class MainActivity : AppCompatActivity() {
         swipeSongs(findViewById(R.id.fullArt), listOf(findViewById(R.id.fullArt)))
         click(R.id.fullMore) { player?.currentMediaItem?.let { showOptions(it.toSong(), inPlayer = true) } }
         for (id in listOf(R.id.openParty, R.id.partyNote)) click(id) { party.open() }
-        click(R.id.prev) { if (!led()) player?.run { seekToPreviousMediaItem(); begin() } }
-        for (id in listOf(R.id.next, R.id.miniNext)) click(id) { if (!led()) player?.run { seekToNextMediaItem(); begin() } }
-        for (id in listOf(R.id.play, R.id.miniPlay)) click(id) {
+        for (id in listOf(R.id.prev, R.id.hudPrev)) click(id) { if (!led()) player?.run { seekToPreviousMediaItem(); begin() } }
+        for (id in listOf(R.id.next, R.id.miniNext, R.id.hudNext)) click(id) { if (!led()) player?.run { seekToNextMediaItem(); begin() } }
+        for (id in listOf(R.id.play, R.id.miniPlay, R.id.hudPlay)) click(id) {
             player?.run { if (isOn()) pause() else { if (playbackState == Player.STATE_ENDED) seekToDefaultPosition(); begin() } }
+        }
+        click(R.id.hudClose) { closeHud() }
+        hud.mirror(prefs.getBoolean("hud mirror", false))
+        click(R.id.hudMirror) {
+            val on = !prefs.getBoolean("hud mirror", false)
+            prefs.edit().putBoolean("hud mirror", on).apply()
+            hud.mirror(on)
         }
         click(R.id.shuffle) { shuffle(!shuffled); draw() }
         click(R.id.repeat) {
@@ -859,9 +877,12 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
+    private fun closeHud() { hud.close(); showHud() }
+
     private val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             when {
+                hud.isOpen -> closeHud()
                 setup.isOpen -> if (!setup.back()) moveTaskToBack(true)
                 mood.isOpen -> mood.open(false)
                 settingsOpen -> openSettings(false)
@@ -874,7 +895,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun updateBack() { back.isEnabled = ::setup.isInitialized && setup.isOpen || mood.isOpen || settingsOpen || playerOpen || suggesting || page != Page.HOME || LibraryPage.category != null }
+    fun updateBack() { back.isEnabled = hud.isOpen || ::setup.isInitialized && setup.isOpen || mood.isOpen || settingsOpen || playerOpen || suggesting || page != Page.HOME || LibraryPage.category != null }
 
     // Settings
 
@@ -939,6 +960,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialSwitch>(R.id.gesturesSwitch).apply {
             isChecked = gestures
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putBoolean("gestures", isChecked).apply() }
+        }
+        findViewById<MaterialSwitch>(R.id.hudSwitch).apply {
+            isChecked = prefs.getBoolean("hud", true)
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putBoolean("hud", isChecked).apply() }
         }
         findViewById<MaterialSwitch>(R.id.similarSwitch).apply {
             isChecked = prefs.getBoolean("similar", true)
@@ -1620,6 +1645,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (song == null) {
             if (playerOpen && player != null) openPlayer(false)
+            showHud()
             return
         }
         val on = player!!.isOn()
@@ -1638,12 +1664,12 @@ class MainActivity : AppCompatActivity() {
             contentDescription = when (mode) { Player.REPEAT_MODE_ALL -> "Repeating all songs"; Player.REPEAT_MODE_ONE -> "Repeating this song"; else -> "Repeat is off" }
         }
         val by = if (on && player!!.playbackState == Player.STATE_BUFFERING) "Loading…" else song.channel
-        for (id in listOf(R.id.miniTitle, R.id.fullTitle)) text(id, song.title)
-        for (id in listOf(R.id.miniBy, R.id.fullBy)) text(id, by)
+        for (id in listOf(R.id.miniTitle, R.id.fullTitle, R.id.hudTitle)) text(id, song.title)
+        for (id in listOf(R.id.miniBy, R.id.fullBy, R.id.hudBy)) text(id, by)
         showCover(findViewById(R.id.miniArt), song, 160)
         showCover(findViewById(R.id.fullArt), song, 1000)
         if (on != shownOn) {
-            for (id in listOf(R.id.play, R.id.miniPlay)) findViewById<ImageButton>(id).apply {
+            for (id in listOf(R.id.play, R.id.miniPlay, R.id.hudPlay)) findViewById<ImageButton>(id).apply {
                 setImageResource(if (on) R.drawable.ic_pause else R.drawable.ic_play)
                 contentDescription = if (on) "Pause" else "Play"
                 if (shownOn != null) { scaleX = 0.8f; scaleY = 0.8f; animate().scaleX(1f).scaleY(1f).setDuration(350).setInterpolator(OvershootInterpolator(3f)) }
@@ -1654,10 +1680,12 @@ class MainActivity : AppCompatActivity() {
         }
         showBackdrop(song)
         loadLyrics()
+        val before = !Party.isGuest && player!!.hasPreviousMediaItem()
         val more = !Party.isGuest && player!!.hasNextMediaItem()
-        for ((id, enabled) in listOf(R.id.prev to (!Party.isGuest && player!!.hasPreviousMediaItem()), R.id.next to more, R.id.miniNext to more)) {
+        for ((id, enabled) in listOf(R.id.prev to before, R.id.hudPrev to before, R.id.next to more, R.id.miniNext to more, R.id.hudNext to more)) {
             findViewById<View>(id).apply { isEnabled = enabled; alpha = if (enabled) 1f else 0.35f }
         }
+        showHud()
         tick()
     }
 
@@ -1666,6 +1694,12 @@ class MainActivity : AppCompatActivity() {
         val length = player!!.duration.takeIf { it > 0 }?.div(1000) ?: song.seconds
         val at = player!!.currentPosition / 1000
         placeBar()
+        if (hud.isOpen) {
+            hud.place(at.toInt(), length.toInt())
+            text(R.id.hudAt, clock(at))
+            text(R.id.hudLength, clock(length))
+            return
+        }
         if (!playerOpen) return // only what is on screen is renewed
         text(R.id.length, clock(length))
         text(R.id.timerLeft, SleepTimer.words())
@@ -1727,7 +1761,7 @@ class MainActivity : AppCompatActivity() {
         seek.removeCallbacks(beat)
         val seen = beatBright > 0 && if (playerOpen) beatFull else beatMini
         val felt = beatFelt && playerOpen // the music is felt only while the full player is on the screen
-        val free = player?.isPlaying == true && !settingsOpen && !mood.isOpen
+        val free = player?.isPlaying == true && !settingsOpen && !mood.isOpen && !hud.isOpen
         val playing = free && (seen || felt)
         Beat.watched = playing
         val hit = if (playing) Math.pow(Beat.now().toDouble(), beatCurve.toDouble()).toFloat() else 0f
@@ -1850,7 +1884,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun click(id: Int, run: () -> Unit) {
         val kind = when (id) {
-            R.id.play, R.id.prev, R.id.next, R.id.miniPlay, R.id.miniNext, R.id.shuffle, R.id.repeat -> Haptics.Kind.PLAYER
+            R.id.play, R.id.prev, R.id.next, R.id.miniPlay, R.id.miniNext, R.id.shuffle, R.id.repeat, R.id.hudPrev, R.id.hudPlay, R.id.hudNext -> Haptics.Kind.PLAYER
             R.id.miniLike, R.id.fullLike -> Haptics.Kind.LIKE
             else -> Haptics.Kind.TAP
         }

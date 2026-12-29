@@ -25,6 +25,14 @@ def screen(p):
         for words in (get('text'), get('content-desc')):
             if words: found.append((words, place))
     return found
+def named(p, name):
+    """The words and the place of a view, by its name in the layout. Also tells apart views that lie over each other."""
+    for _ in range(4):
+        found = re.search(rf'<node[^>]*:id/{name}"[^>]*>', sh(p, 'uiautomator dump /sdcard/u.xml >/dev/null 2>&1; cat /sdcard/u.xml; rm -f /sdcard/u.xml'))
+        if found: return re.search(' content-desc="([^"]*)"', found[0])[1], list(map(int, re.findall(r'\d+', re.search(' bounds="([^"]*)"', found[0])[1])))
+    return '', [0, 0, 0, 0]
+def press(p, name):
+    a, b, c, d = named(p, name)[1]; sh(p, f'input tap {(a + c) // 2} {(b + d) // 2}')
 def words(p): return [t for t, _ in screen(p)]
 def tap(p, name, tries=8):
     for _ in range(tries):
@@ -114,6 +122,20 @@ try:
     tap(GUEST, 'Play'); together('after the guest rejoined', 120)
     tap(HOST, 'Party mode'); tap(HOST, 'End the party'); time.sleep(4)
     say('Song 9' in words(GUEST), 'the guest has its own list back'); shot(GUEST, 'guest-after')
+
+    print('--- The big screen of a phone on its side')
+    CLOSE = 'Close the big screen'
+    sh(GUEST, 'settings put system accelerometer_rotation 0; settings put system user_rotation 1')
+    say(wait(GUEST, CLOSE, 15), 'the big screen appears'); shot(GUEST, 'hud')
+    before = named(GUEST, 'hudPlay')[0]; press(GUEST, 'hudPlay'); time.sleep(3); now = named(GUEST, 'hudPlay')[0]
+    say({before, now} == {'Play', 'Pause'}, f'its big button works: {before}, then {now}')
+    press(GUEST, 'hudMirror'); time.sleep(1); shot(GUEST, 'hud-mirror')
+    press(GUEST, 'hudPlay'); time.sleep(3); say(named(GUEST, 'hudPlay')[0] == before, 'its big button works while mirrored')
+    press(GUEST, 'hudMirror'); time.sleep(1)
+    press(GUEST, 'hudClose'); time.sleep(2); say(CLOSE not in words(GUEST), 'it closes'); shot(GUEST, 'hud-closed')
+    sh(GUEST, 'settings put system user_rotation 0'); time.sleep(3)
+    sh(GUEST, 'settings put system user_rotation 1'); say(wait(GUEST, CLOSE, 15), 'it comes back at the next turn')
+    sh(GUEST, 'settings put system user_rotation 0'); time.sleep(3); say(CLOSE not in words(GUEST), 'it leaves when the phone is upright')
 
     print('--- Directly, with the link of the QR code')
     tap(HOST, 'Start a party'); code = wait(HOST, r'^\d{3} \d{3}$').replace(' ', '')

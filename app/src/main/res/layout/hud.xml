@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The big, simple screen for a phone on its side. Its colours are always white on black, whatever the theme. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hud" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="#000000" android:clickable="true" android:visibility="gone">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical">
+        <TextClock android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="28sp" android:textStyle="bold" android:textColor="#FFFFFF" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/hudMirror" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="56dp" android:text="Mirror" android:textSize="16sp" android:textColor="#FFFFFF" android:contentDescription="Mirror for a windshield" />
+        <ImageButton android:id="@+id/hudClose" style="@style/Icon" android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/ic_add" android:rotation="45" android:tint="#FFFFFF" android:contentDescription="Close the big screen" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+        <ImageView android:id="@+id/hudArt" android:layout_width="112dp" android:layout_height="112dp" android:layout_marginEnd="24dp" android:background="@drawable/cover_big" android:scaleType="centerCrop" android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/hudTitle" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:maxLines="2" android:ellipsize="end" android:textStyle="bold" android:textColor="#FFFFFF"
+                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="24sp" android:autoSizeMaxTextSize="48sp" android:autoSizeStepGranularity="2sp" />
+            <TextView android:id="@+id/hudBy" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="24sp" android:textColor="#C8C8C8" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:gravity="center_vertical">
+        <TextView android:id="@+id/hudAt" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="56dp" android:textSize="20sp" android:textColor="#FFFFFF" />
+        <ProgressBar android:id="@+id/hudBar" style="?android:progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="16dp" android:layout_weight="1" android:layout_marginHorizontal="8dp" android:progressTint="#FFFFFF" android:progressBackgroundTint="#808080" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/hudLength" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="56dp" android:gravity="end" android:textSize="20sp" android:textColor="#FFFFFF" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="96dp" android:gravity="center">
+        <ImageButton android:id="@+id/hudPrev" style="@style/Icon" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="fitCenter" android:padding="20dp" android:src="@drawable/ic_prev" android:tint="#FFFFFF" android:contentDescription="Previous song" />
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <ImageButton android:id="@+id/hudPlay" android:layout_width="96dp" android:layout_height="96dp" android:layout_gravity="center" android:background="@drawable/round" android:backgroundTint="#FFFFFF" android:scaleType="fitCenter" android:padding="24dp" android:src="@drawable/ic_play" android:tint="#000000" android:contentDescription="Play" />
+        </FrameLayout>
+        <ImageButton android:id="@+id/hudNext" style="@style/Icon" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="fitCenter" android:padding="20dp" android:src="@drawable/ic_next" android:tint="#FFFFFF" android:contentDescription="Next song" />
+    </LinearLayout>
+</LinearLayout>

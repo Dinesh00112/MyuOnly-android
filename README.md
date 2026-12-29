@@ -14,6 +14,7 @@
 - **Looks:** light and dark themes, six colours or your own, a matching app icon, beat lights with adjustable
   sensitivity, home screen widgets.
 - **Feel:** optional haptics, including vibration with the beat while the full player is open.
+- **On its side:** turn the phone and a big, simple player on black appears, with a mirror button for a windshield.
 - **Party mode:** up to ten phones join one phone by QR code or a six-digit code, and play the same music in time with it,
   on the same Wi-Fi or hotspot or over mobile data.
 - **Backup:** save and restore your library as a file.
