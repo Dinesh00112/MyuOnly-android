@@ -79,3 +79,19 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: party, path: out, retention-days: 7 }
+
+  # Files of a finished run can only be downloaded after signing in, so they also go to a branch of their own, which is replaced every time.
+  hand-over:
+    needs: party
+    if: always() && github.ref == 'refs/heads/party-mode'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: all }
+      - run: |
+          mkdir branch; cp all/Release/*.apk branch/unsigned-for-you.apk; cp -r all/party branch/ || true
+          cd branch; git init -q -b build-output
+          git add -A; git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Build of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" build-output

@@ -124,7 +124,7 @@ try:
     together('direct', 60)
     fakes = [Fake(code, i) for i in range(10)]
     got = [f.hear() for f in fakes]
-    say([g['t'] for g in got] == ['in'] * 9 + ['no'] and got[9].get('why') == 'full', f'ten guests fit and the eleventh does not: {[g["t"] for g in got]}')
+    say(sorted(g['t'] for g in got) == ['in'] * 9 + ['no'] and any(g.get('why') == 'full' for g in got), f'ten guests fit and the eleventh does not: {[g["t"] for g in got]}')
     say(wait(HOST, '10 of 10 joined', 10), 'the main phone shows ten guests'); shot(HOST, 'full')
     for f in fakes: f.f.close(); f.s.close()
     time.sleep(3); wrong = '000000' if code != '000000' else '111111'

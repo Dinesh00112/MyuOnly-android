@@ -196,6 +196,7 @@ class PartySync(private val player: ExoPlayer, private val joined: () -> Unit, p
         if (player.playWhenReady) player.pause()
         if (player.playbackParameters != PlaybackParameters.DEFAULT) player.playbackParameters = PlaybackParameters.DEFAULT
         drifts.clear()
+        change = 0.0
         exact = false
     }
 
@@ -245,7 +246,17 @@ class PartySync(private val player: ExoPlayer, private val joined: () -> Unit, p
         player.play()
     }
 
+    private var change = 0.0 // of the speed, while making up for a drift
+
+    /** Phones take the new speed up sooner or later, so the place is watched until the drift is gone. What is already prepared, some 0.4 seconds, still follows. */
+    private fun finish(drift: Double) {
+        drifts.addLast(drift)
+        while (drifts.size > 5) drifts.removeFirst()
+        if (drifts.size == 5 && middle(drifts) * sign(change) <= abs(change) * 400) { screen.removeCallbacks(normal); normal.run() }
+    }
+
     private val normal = Runnable {
+        change = 0.0
         player.playbackParameters = PlaybackParameters.DEFAULT
         settled = Party.myNow + 1500 // sound that is already prepared still has the other speed
         drifts.clear()
@@ -254,8 +265,9 @@ class PartySync(private val player: ExoPlayer, private val joined: () -> Unit, p
     private fun correct(now: Double) {
         if (player.playbackState == Player.STATE_ENDED) { if (now < 5000) phase = Phase.STOPPED; return } // the main phone repeats the song
         if (!player.isPlaying) { settled = Party.myNow + 1000; drifts.clear(); return }
-        if (Party.myNow < settled) return
         val drift = now - player.currentPosition
+        if (change != 0.0) return finish(drift)
+        if (Party.myNow < settled) return
         val length = player.duration
         if (length != C.TIME_UNSET && abs(drift) > length - 5000) return // one phone has begun the song again and the other is about to
         drifts.addLast(drift)
@@ -273,10 +285,11 @@ class PartySync(private val player: ExoPlayer, private val joined: () -> Unit, p
                 aim(now)
             }
             abs(off) > 20 -> { // less cannot be heard
-                val change = sign(off) * (abs(off) / 3000).coerceIn(0.01, 0.04)
+                change = sign(off) * (abs(off) / 3000).coerceIn(0.01, 0.04)
                 settled = Double.MAX_VALUE
                 player.playbackParameters = PlaybackParameters((1 + change).toFloat())
-                screen.postDelayed(normal, (abs(off) * (if (abs(off) > 100) 0.9 else 0.6) / abs(change)).toLong()) // not all of it, as part of what is measured is chance, and chasing that makes it worse
+                drifts.clear()
+                screen.postDelayed(normal, (abs(off) * 1.5 / abs(change)).toLong()) // at the latest
             }
         }
     }
