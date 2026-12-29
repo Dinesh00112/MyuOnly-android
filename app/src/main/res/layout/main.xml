@@ -83,12 +83,14 @@
         <LinearLayout android:id="@+id/fullInner" android:clipChildren="false" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:clipToPadding="false" android:paddingHorizontal="28dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginHorizontal="-12dp">
             <ImageButton android:id="@+id/close" style="@style/IconLight" android:layout_width="48dp" android:layout_height="56dp" android:src="@drawable/ic_down" android:contentDescription="Close player" />
-            <TextView android:id="@+id/partyNote" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:paddingHorizontal="4dp" android:maxLines="2" android:ellipsize="end" android:textSize="13sp" android:textColor="@color/full_text" />
+            <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+            <ImageButton android:id="@+id/openCalm" style="@style/IconLight" android:layout_width="48dp" android:layout_height="56dp" android:src="@drawable/ic_full" android:contentDescription="Full screen" />
             <ImageButton android:id="@+id/openParty" style="@style/IconLight" android:layout_width="48dp" android:layout_height="56dp" android:src="@drawable/ic_party" android:contentDescription="Party mode" />
             <ImageButton android:id="@+id/timer" style="@style/IconLight" android:layout_width="48dp" android:layout_height="48dp" android:layout_marginEnd="4dp" android:layout_gravity="center_vertical" android:background="@drawable/pill" android:src="@drawable/ic_timer" android:contentDescription="Sleep timer" />
             <ImageButton android:id="@+id/openQueue" style="@style/IconLight" android:layout_width="48dp" android:layout_height="56dp" android:src="@drawable/ic_queue" android:contentDescription="Queue" />
             <ImageButton android:id="@+id/fullMore" style="@style/IconLight" android:layout_width="48dp" android:layout_height="56dp" android:src="@drawable/ic_more" android:contentDescription="More options" />
         </LinearLayout>
+        <TextView android:id="@+id/partyNote" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="32dp" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:textColor="@color/full_text" android:visibility="gone" />
         <LinearLayout android:id="@+id/fullBody" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:clipChildren="false" android:gravity="center_vertical" android:orientation="vertical">
         <FrameLayout android:id="@+id/fullPicture" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:clipChildren="false">
             <local.musicplayer.SquareImage android:id="@+id/fullArt" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_gravity="center" android:background="@drawable/cover_big" android:scaleType="centerCrop" android:importantForAccessibility="no" />
@@ -161,6 +163,8 @@
             android:text="Swipe up for lyrics, down to go back" android:textSize="16sp" android:textColor="@color/text" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/hudSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
             android:text="Big, simple player when the phone is on its side" android:textSize="16sp" android:textColor="@color/text" />
+        <TextView android:id="@+id/quiet" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:gravity="center_vertical" android:paddingHorizontal="24dp" android:background="?android:selectableItemBackground"
+            android:text="Hold back notifications in full screen" android:textSize="16sp" android:textColor="@color/text" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/similarSwitch" android:layout_width="match_parent" android:layout_height="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
             android:text="Keep playing similar songs" android:textSize="16sp" android:textColor="@color/text" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="24dp" android:paddingTop="8dp" android:text="Sound quality" android:textSize="16sp" android:textColor="@color/text" />
@@ -197,6 +201,7 @@
         </ScrollView>
     </LinearLayout>
     <include layout="@layout/hud" />
+    <include layout="@layout/calm" />
     <include layout="@layout/setup" />
     <FrameLayout android:id="@+id/splash" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/splash" android:clickable="true" android:visibility="gone">
         <View android:id="@+id/splashGlow" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0" android:background="@drawable/brand" />

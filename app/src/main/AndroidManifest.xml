@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The full screen holds back notifications, if the person allows it -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application android:name=".App" android:label="μOnly" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="true" android:backupAgent=".Backup" android:fullBackupOnly="true"
         android:fullBackupContent="@xml/backup" android:dataExtractionRules="@xml/backup_rules">

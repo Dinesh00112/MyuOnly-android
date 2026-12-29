@@ -30,6 +30,9 @@ class Hud(private val main: MainActivity) {
 
     fun close() { closed = true }
 
+    /** Makes room for the full screen, and comes back after it. */
+    fun hide() { view.visibility = View.GONE; view.keepScreenOn = false }
+
     /** Turns the picture upside down as in water, so it reads the right way in the glass above a phone that lies flat. */
     fun mirror(on: Boolean) { view.scaleY = if (on) -1f else 1f }
 
