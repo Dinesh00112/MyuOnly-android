@@ -1,0 +1,22 @@
+name: Test app
+on:
+  push:
+    branches: [try-app]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: |
+          ./gradlew assembleRelease
+          mkdir /tmp/b; cp app/build/outputs/apk/release/app-release.apk /tmp/b/Oryth-test.apk
+          t=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          { $t/aapt2 dump badging /tmp/b/Oryth-test.apk | grep -E "^package|application-label:|sdkVersion|native-code"; $t/apksigner verify -v /tmp/b/Oryth-test.apk | head -8; } | tee /tmp/b/info.txt
+          cd /tmp/b; git init -q -b x; git add -A; git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Test app"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" x:try-apk
