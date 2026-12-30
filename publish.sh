@@ -5,13 +5,17 @@
 #
 #   ./publish.sh "What is new"              an update people may put off
 #   ./publish.sh "What is new" --required   older versions must update before they can be used
+#   ./publish.sh "What is new" --check      builds and checks everything, and publishes nothing
+#
+# The workflow publish.yml runs this on GitHub, with the key from a repository secret.
 set -eu
 cd "$(dirname "$0")"
 SIGNER=89adcc8ad54ffdc2288d034bd8a2ee1d8406367494473ada198b90b68b3876c5
 notes=${1:?Say what is new, in quotes}
-required=${2:-}
-[ -z "$required" ] || [ "$required" = --required ] || { echo "Unknown option $required"; exit 1; }
-[ "$(git branch --show-current)" = main ] || { echo "Switch to main first"; exit 1; }
+shift
+required="" check=""
+for option; do case $option in --required) required=$option;; --check) check=$option;; *) echo "Unknown option $option"; exit 1;; esac; done
+[ -n "$check" ] || [ "$(git branch --show-current)" = main ] || { echo "Switch to main first"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "Commit your changes first"; exit 1; }
 
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
@@ -26,6 +30,7 @@ grep -q "Version($code, \"$name\"" app/src/main/java/local/musicplayer/News.kt |
 old=""
 if git fetch -q origin releases 2>/dev/null; then old=$(git show FETCH_HEAD:version.json); fi
 page=https://github.com/Dinesh00112/Oryth-android/releases
+curl -sfIL -o /dev/null "$page" || { echo "$page does not open. Rename the repository to match it first, or this version could never find updates"; exit 1; }
 kept() { curl -sfIL -o /dev/null "$page/download/v$1/Oryth-$1.apk" || curl -sfIL -o /dev/null "$page/download/v$1/MyuOnly-$1.apk"; } # the name until 1.25
 # The branch is about to be replaced, so the version on it has to be on the releases page already.
 last=$(printf '%s' "$old" | sed -n 's/.*"versionName": "\([^"]*\)".*/\1/p')
@@ -43,17 +48,29 @@ print(json.dumps({"versionCode": code, "versionName": name,
 PY
 )
 
+echo "$json"
+[ -z "$check" ] || { echo "Version $name ($code) is fine. Nothing was published"; exit 0; }
+
 git push -q origin main
 git tag -f "v$name" > /dev/null
 git push -q origin "v$name"
 # Versions up to 1.25 ask for the update by the app's old name, MyuOnly, so the same file is there under both names.
 # The branch holds only the newest release, so the repository does not grow with every version. The releases page keeps them all.
 app=$(git hash-object -w "$apk")
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    # What a workflow pushes starts no other workflow, and it may not push workflow files. So the releases page comes first, from here, and .github stays out.
+    cp "$apk" "Oryth-$name.apk"
+    printf '%s\n' "$notes" > notes.md
+    gh release view "v$name" > /dev/null 2>&1 || gh release create "v$name" "Oryth-$name.apk" --verify-tag --latest --title "Oryth $name" --notes-file notes.md
+    github=""
+else
+    job=$(git rev-parse HEAD:.github/workflows/release.yml)
+    flows=$(printf '100644 blob %s\trelease.yml\n' "$job" | git mktree)
+    github=$(printf '040000 tree %s\tworkflows\n' "$flows" | git mktree)
+fi
 info=$(printf '%s\n' "$json" | git hash-object -w --stdin)
-job=$(git rev-parse HEAD:.github/workflows/release.yml)
-flows=$(printf '100644 blob %s\trelease.yml\n' "$job" | git mktree)
-github=$(printf '040000 tree %s\tworkflows\n' "$flows" | git mktree)
-tree=$(printf '040000 tree %s\t.github\n100644 blob %s\tMyuOnly-%s.apk\n100644 blob %s\tOryth-%s.apk\n100644 blob %s\tversion.json\n' "$github" "$app" "$name" "$app" "$name" "$info" | git mktree)
+tree=$({ [ -z "$github" ] || printf '040000 tree %s\t.github\n' "$github"
+    printf '100644 blob %s\tMyuOnly-%s.apk\n100644 blob %s\tOryth-%s.apk\n100644 blob %s\tversion.json\n' "$app" "$name" "$app" "$name" "$info"; } | git mktree)
 commit=$(git commit-tree "$tree" -m "Version $name")
 git push -qf origin "$commit:refs/heads/releases"
 echo "Published $name ($code)"

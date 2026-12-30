@@ -1,0 +1,43 @@
+name: Try publishing
+on:
+  push:
+    branches: [try-publish]
+permissions:
+  contents: write
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Throwaway key, through the same base64 step
+        run: |
+          keytool -genkeypair -keystore /tmp/k -storepass android -keypass android -alias androiddebugkey -dname "CN=Throwaway" -keyalg RSA -validity 30 2>/dev/null
+          mkdir -p ~/.android; umask 077
+          base64 -w0 /tmp/k | base64 -di > ~/.android/debug.keystore
+      - name: A wrong key is refused, and so is a branch other than main
+        run: |
+          git config user.name build; git config user.email build@users.noreply.github.com
+          if sh publish.sh "Try" > a.log 2>&1; then exit 1; fi; cat a.log; grep -q "Switch to main first" a.log; rm a.log
+          if sh publish.sh "Try" --check > /tmp/a.log 2>&1; then exit 1; fi; cat /tmp/a.log; grep -q "another key" /tmp/a.log
+      - name: The check passes with the expected key, before and after the rename
+        run: |
+          k=$(keytool -list -v -keystore /tmp/k -storepass android 2>/dev/null | sed -n 's/.*SHA256: //p' | head -1 | tr -d : | tr A-Z a-z)
+          sed -i "s/^SIGNER=.*/SIGNER=$k/" publish.sh; git commit -qam try
+          if sh publish.sh "Try" --check > /tmp/a.log 2>&1; then echo renamed already; else cat /tmp/a.log; grep -q "Rename the repository" /tmp/a.log; fi
+          sed -i "s#^page=.*#page=https://github.com/${{ github.repository }}/releases#" publish.sh; git commit -qam try
+          sh publish.sh "Try" --check
+      - name: The whole of it, onto a branch and tag that nobody reads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed -i -e 's#^\[ -n "$check" \].*##' -e 's#^git push -q origin main#true#' -e 's#gh release view.*#ls -l "Oryth-$name.apk"; cat notes.md#' \
+            -e 's#v$name"#try-$name"#g' -e 's#refs/heads/releases#refs/heads/try-releases#' -e 's#^for i in .*#exit 0#' publish.sh
+          git diff; git commit -qam try
+          # As now: the branch already holds the workflow file.
+          git fetch -q origin releases
+          sh publish.sh "Try \"quotes\" and \$(this)" --required
+          git fetch -q origin try-releases; git ls-tree -r FETCH_HEAD; git show FETCH_HEAD:version.json
