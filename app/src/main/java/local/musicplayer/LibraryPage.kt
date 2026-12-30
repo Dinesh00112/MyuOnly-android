@@ -470,7 +470,7 @@ class LibraryPage(private val main: MainActivity) {
 
         /** Rows that belong together stand on one rounded panel. */
         fun panel(rows: List<Triple<String, String, String>>) {
-            val card = MaterialCardView(main).apply { radius = dp(22).toFloat(); cardElevation = 0f; strokeWidth = 0; setCardBackgroundColor(main.getColor(R.color.panel)) }
+            val card = MaterialCardView(main).apply { radius = dp(28).toFloat(); cardElevation = 0f; strokeWidth = 0; setCardBackgroundColor(main.getColor(R.color.panel)) }
             val inside = LinearLayout(main).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
             for (entry in rows) inside.addView(fill(main.layoutInflater.inflate(R.layout.entry, inside, false), entry))
             card.addView(inside)
@@ -480,7 +480,7 @@ class LibraryPage(private val main: MainActivity) {
         fun heading(words: String, button: View? = null) {
             val line = LinearLayout(main).apply { gravity = android.view.Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setPadding(dp(10), dp(12), 0, 0) }
             line.addView(TextView(main).apply {
-                text = words; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(main.getColor(R.color.text))
+                text = words; textSize = 22f; typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD); letterSpacing = -0.02f; setTextColor(main.getColor(R.color.text))
                 androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             if (button != null) line.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)))

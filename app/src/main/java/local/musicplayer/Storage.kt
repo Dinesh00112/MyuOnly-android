@@ -76,7 +76,7 @@ object Storage {
         }.start()
     }
 
-    fun words(main: MainActivity) = last?.let { if (it.isHigh) "Your phone is ${it.percent}% full. Clear some space" else "${bytes(main, it.all)} used by μOnly" } ?: "What uses space, and clearing it"
+    fun words(main: MainActivity) = last?.let { if (it.isHigh) "Your phone is ${it.percent}% full. Clear some space" else "${bytes(main, it.all)} used by Oryth" } ?: "What uses space, and clearing it"
 
     private fun bytes(context: Context, size: Long) = Formatter.formatShortFileSize(context, size)
 
@@ -114,7 +114,7 @@ object Storage {
             val plain = if (use.isHigh) android.graphics.Color.WHITE else main.getColor(R.color.text)
             page.findViewById<View>(R.id.storagePanel).backgroundTintList = if (use.isHigh) android.content.res.ColorStateList.valueOf(main.getColor(R.color.warning)) else null
             page.findViewById<TextView>(R.id.storagePhone).apply { text = "Your phone is ${use.percent}% full"; setTextColor(plain) }
-            page.findViewById<TextView>(R.id.storageFree).apply { text = "${bytes(main, use.free)} free. μOnly uses ${bytes(main, use.all)}."; setTextColor(if (use.isHigh) plain else main.getColor(R.color.dim)) }
+            page.findViewById<TextView>(R.id.storageFree).apply { text = "${bytes(main, use.free)} free. Oryth uses ${bytes(main, use.all)}."; setTextColor(if (use.isHigh) plain else main.getColor(R.color.dim)) }
             page.findViewById<LinearProgressIndicator>(R.id.storageBar).apply { progress = use.percent; setIndicatorColor(if (use.isHigh) plain else main.accent()); if (use.isHigh) trackColor = 0xFFD98C87.toInt() }
             page.findViewById<View>(R.id.storageHigh).visibility = if (use.isHigh) View.VISIBLE else View.GONE
             page.findViewById<Button>(R.id.storageClear).apply {
@@ -134,7 +134,7 @@ object Storage {
             }
             row(use, "Cache", "Album pictures and leftover files. They come back when needed", use.unneeded, "Clear") { clearCache() }
             row(use, "Your music data", "Playlists, liked songs, history and settings. Kept", use.own)
-            row(use, "The app", "Needed for μOnly to run", use.app)
+            row(use, "The app", "Needed for Oryth to run", use.app)
         }
         window.show()
         last?.let { draw(it) }

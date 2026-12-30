@@ -53,12 +53,12 @@ class SearchStart(private val main: MainActivity) {
         drawRecent(section())
         val singers = taste.singers.take(12)
         val faces = HashMap<String, ImageView>()
-        if (singers.isNotEmpty()) section().let { it.addView(main.heading("Your top artists", 18f)); it.addView(artists(singers, taste.favourites, faces)) }
+        if (singers.isNotEmpty()) section().let { it.addView(main.heading("Your top artists", 22f)); it.addView(artists(singers, taste.favourites, faces)) }
         val albumPlace = section()
         drawAlbums(albumPlace, taste)
         val newPlace = section() // between the albums and the songs, which often have the same covers
         val most = Store.most.take(10)
-        if (most.size > 2) section().let { it.addView(main.heading("Your most played songs", 18f)); it.addView(songs(most)) }
+        if (most.size > 2) section().let { it.addView(main.heading("Your most played songs", 22f)); it.addView(songs(most)) }
         section().let(::drawBrowse)
 
         val who = Listening.now(taste)
@@ -66,7 +66,7 @@ class SearchStart(private val main: MainActivity) {
             val found = Recommend.artists(who, Links::get, singers + taste.singers)
             main.runOnUiThread {
                 if (main.isDestroyed || mine != drawing) return@runOnUiThread
-                if (found.size > 2) { newPlace.addView(main.heading("Artists you might like", 18f)); newPlace.addView(artists(found.map { it.first }, found.map { it.second }, faces)) }
+                if (found.size > 2) { newPlace.addView(main.heading("Artists you might like", 22f)); newPlace.addView(artists(found.map { it.first }, found.map { it.second }, faces)) }
                 lookUp(taste, singers + if (found.size > 2) found.map { it.first } else emptyList(), faces) { if (mine == drawing) drawAlbums(albumPlace, taste) }
             }
         }
@@ -77,7 +77,7 @@ class SearchStart(private val main: MainActivity) {
         val words = recent.take(6)
         if (words.isEmpty()) return
         val head = LinearLayout(main).apply { gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(0, 0, main.dp(8), 0) }
-        head.addView(main.heading("Recent searches", 18f), LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(main.heading("Recent searches", 22f), LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(MaterialButton(main, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             text = "Clear"
             contentDescription = "Clear recent searches"
@@ -126,7 +126,7 @@ class SearchStart(private val main: MainActivity) {
             findViewById<ImageView>(R.id.art).let { it.clipToOutline = true; main.showCover(it, Song(one.id, one.title, "", 0, one.art), 360) }
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); main.showAlbum(Album(one.title, one.art, emptyList(), one.id, one.by)) }
         })
-        into.addView(main.heading("Albums you play most", 18f))
+        into.addView(main.heading("Albums you play most", 22f))
         into.addView(main.sideways(row))
     }
 
@@ -143,13 +143,13 @@ class SearchStart(private val main: MainActivity) {
     }
 
     private fun drawBrowse(into: LinearLayout) {
-        into.addView(main.heading("Browse", 18f))
+        into.addView(main.heading("Browse", 22f))
         for (pair in main.browse.chunked(2)) {
             val line = LinearLayout(main).apply { setPadding(main.dp(14), 0, main.dp(14), 0) }
             for ((title, words) in pair) line.addView(MaterialCardView(main).apply {
-                radius = main.dp(18).toFloat(); cardElevation = 0f; strokeWidth = 0
+                radius = main.dp(24).toFloat(); cardElevation = 0f; strokeWidth = 0
                 setCardBackgroundColor(main.getColor(R.color.panel))
-                addView(TextView(main).apply { text = title; textSize = 15f; setTextColor(main.getColor(R.color.text)); gravity = android.view.Gravity.CENTER_VERTICAL; minHeight = main.dp(60); setPadding(main.dp(16), main.dp(8), main.dp(12), main.dp(8)) }, ViewGroup.LayoutParams(-1, -1))
+                addView(TextView(main).apply { text = title; textSize = 16f; typeface = android.graphics.Typeface.create("sans-serif-medium", 0); setTextColor(main.getColor(R.color.text)); gravity = android.view.Gravity.CENTER_VERTICAL; minHeight = main.dp(72); setPadding(main.dp(16), main.dp(8), main.dp(12), main.dp(8)) }, ViewGroup.LayoutParams(-1, -1))
                 setOnClickListener { Haptics.play(Haptics.Kind.TAP); main.search(words, remember = false) }
             }, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(main.dp(5), main.dp(5), main.dp(5), main.dp(5)) })
             if (pair.size == 1) line.addView(View(main), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(main.dp(5), 0, main.dp(5), 0) })

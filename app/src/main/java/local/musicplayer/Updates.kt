@@ -28,9 +28,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-/** Whether a saved copy such as "MyuOnly-1.23.apk" is no newer than the [installed] version. */
+/** Whether a saved copy such as "Oryth-2.0.apk", or "MyuOnly-1.23.apk" from before the app was renamed, is no newer than the [installed] version. */
 internal fun isOld(file: String, installed: String): Boolean {
-    val found = Regex("MyuOnly-([0-9.]+)( \\(\\d+\\))?\\.apk").matchEntire(file)?.groupValues?.get(1) ?: return false
+    val found = Regex("(?:Oryth|MyuOnly)-([0-9.]+)( \\(\\d+\\))?\\.apk").matchEntire(file)?.groupValues?.get(1) ?: return false
     fun parts(words: String) = words.split('.').map { it.toIntOrNull() ?: 0 }
     val a = parts(found)
     val b = parts(installed)
@@ -46,7 +46,7 @@ internal fun isOld(file: String, installed: String): Boolean {
  * Android itself only accepts an update signed with the same key as the installed app.
  */
 object Updates {
-    private const val SOURCE = "https://raw.githubusercontent.com/Dinesh00112/MyuOnly-android/releases"
+    private const val SOURCE = "https://raw.githubusercontent.com/Dinesh00112/Oryth-android/releases"
     private const val BETWEEN = 30 * 60_000L
     const val NOTICE = 8 // Downloads uses 7
 
@@ -100,8 +100,8 @@ object Updates {
     private fun ask(at: MainActivity, release: Release) {
         val app = at.applicationContext
         offered = true
-        MaterialAlertDialogBuilder(at).setTitle("Update μOnly?")
-            .setMessage("Version ${release.name} is available. You have ${installed(app).second}. It downloads while you keep listening, then μOnly closes once to install it." + if (release.notes.isEmpty()) "" else "\n\nWhat’s new:\n${release.notes}")
+        MaterialAlertDialogBuilder(at).setTitle("Update Oryth?")
+            .setMessage("Version ${release.name} is available. You have ${installed(app).second}. It downloads while you keep listening, then Oryth closes once to install it." + if (release.notes.isEmpty()) "" else "\n\nWhat’s new:\n${release.notes}")
             .setPositiveButton("Update") { _, _ -> fetch(app, release) }.setNegativeButton("Not now", null).show()
     }
 
@@ -117,7 +117,7 @@ object Updates {
             return@work {
                 screen?.let { at ->
                     if (tooOld(app)) { return@let insist(at) }
-                    if (release.code <= now.first) MaterialAlertDialogBuilder(at).setMessage("μOnly is up to date.").setPositiveButton("Got it", null).show()
+                    if (release.code <= now.first) MaterialAlertDialogBuilder(at).setMessage("Oryth is up to date.").setPositiveButton("Got it", null).show()
                     else ask(at, release)
                 }
                 Unit
@@ -138,8 +138,8 @@ object Updates {
         offered = true
         val app = at.applicationContext
         if (at.packageManager.canRequestPackageInstalls()) return install(app)
-        MaterialAlertDialogBuilder(at).setTitle("Allow μOnly to install updates")
-            .setMessage("Android asks for this once. Switch it on for μOnly, then come back here and the update carries on.")
+        MaterialAlertDialogBuilder(at).setTitle("Allow Oryth to install updates")
+            .setMessage("Android asks for this once. Switch it on for Oryth, then come back here and the update carries on.")
             .setPositiveButton("Open settings") { _, _ ->
                 app.getSharedPreferences("updates", 0).edit().putLong("wanted", release.code).putLong("wantedAt", System.currentTimeMillis()).commit()
                 runCatching { at.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))) }.onFailure { install(app) }
@@ -174,7 +174,7 @@ object Updates {
                 // Copies left for installing by hand. Without a storage permission the app sees only the files it saved itself.
                 if (Build.VERSION.SDK_INT >= 29) {
                     val place = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-                    app.contentResolver.query(place, arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME), "${MediaStore.Downloads.DISPLAY_NAME} LIKE ?", arrayOf("MyuOnly-%.apk"), null)?.use {
+                    app.contentResolver.query(place, arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME), "${MediaStore.Downloads.DISPLAY_NAME} LIKE ? OR ${MediaStore.Downloads.DISPLAY_NAME} LIKE ?", arrayOf("Oryth-%.apk", "MyuOnly-%.apk"), null)?.use {
                         while (it.moveToNext()) if (isOld(it.getString(1), name)) app.contentResolver.delete(ContentUris.withAppendedId(place, it.getLong(0)), null, null)
                     }
                 } else app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.listFiles()?.forEach { if (isOld(it.name, name)) it.delete() }
@@ -186,7 +186,7 @@ object Updates {
         val at = screen ?: return
         offered = true
         MaterialAlertDialogBuilder(at).setTitle("Install version ${release.name}?")
-            .setMessage("It is already downloaded. μOnly closes once to install it, and music stops. You can also do it later from Profile, under About.")
+            .setMessage("It is already downloaded. Oryth closes once to install it, and music stops. You can also do it later from Profile, under About.")
             .setPositiveButton("Install") { _, _ -> start(at, release) }.setNegativeButton("Later", null).show()
     }
 
@@ -228,7 +228,7 @@ object Updates {
         if (gate?.isShowing == true && gate?.ownerActivity === at) return
         val app = at.applicationContext
         val dialog = MaterialAlertDialogBuilder(at).setTitle("Update required")
-            .setMessage("This version of μOnly no longer works. Update to keep using it.")
+            .setMessage("This version of Oryth no longer works. Update to keep using it.")
             .setPositiveButton("Update now", null).setNegativeButton("Close") { _, _ -> at.finishAffinity() }.setCancelable(false).create()
         dialog.setOwnerActivity(at)
         dialog.show()
@@ -253,7 +253,7 @@ object Updates {
         size = release.size
         if (isHere(app, release)) return
         require(release.size in 1..200_000_000) { "The version file is wrong" }
-        open("$SOURCE/MyuOnly-${release.name}.apk").inputStream.use { from ->
+        open("$SOURCE/Oryth-${release.name}.apk").inputStream.use { from ->
             to.outputStream().use { out ->
                 val part = ByteArray(65536)
                 var all = 0L
@@ -296,7 +296,7 @@ object Updates {
     fun failed() {
         val at = screen ?: return
         val app = at.applicationContext
-        val name = "MyuOnly-${ready?.name ?: "update"}.apk"
+        val name = "Oryth-${ready?.name ?: "update"}.apk"
         val saved = runCatching {
             if (Build.VERSION.SDK_INT >= 29) {
                 val values = ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, name); put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive") }
@@ -348,7 +348,7 @@ class Updated : BroadcastReceiver() {
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
         // The notification goes up first, so that the app takes it down again if it does open itself.
         runCatching {
-            notices.notify(Updates.NOTICE, Notification.Builder(context, "updates").setSmallIcon(R.drawable.ic_logo).setContentTitle("μOnly was updated to ${Updates.installed(context).second}").setContentText("Touch to open it again")
+            notices.notify(Updates.NOTICE, Notification.Builder(context, "updates").setSmallIcon(R.drawable.ic_logo).setContentTitle("Oryth was updated to ${Updates.installed(context).second}").setContentText("Touch to open it again")
                 .setContentIntent(PendingIntent.getActivity(context, Updates.NOTICE, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).setAutoCancel(true).build())
         }
         // Android decides whether an app may open itself from here. Where it does not, the notification leads back.

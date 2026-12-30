@@ -25,8 +25,8 @@ name=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
 grep -q "Version($code, \"$name\"" app/src/main/java/local/musicplayer/News.kt || { echo "Say what is new in $name in News.kt first"; exit 1; }
 old=""
 if git fetch -q origin releases 2>/dev/null; then old=$(git show FETCH_HEAD:version.json); fi
-page=https://github.com/Dinesh00112/MyuOnly-android/releases
-kept() { curl -sfIL -o /dev/null "$page/download/v$1/MyuOnly-$1.apk"; }
+page=https://github.com/Dinesh00112/Oryth-android/releases
+kept() { curl -sfIL -o /dev/null "$page/download/v$1/Oryth-$1.apk" || curl -sfIL -o /dev/null "$page/download/v$1/MyuOnly-$1.apk"; } # the name until 1.25
 # The branch is about to be replaced, so the version on it has to be on the releases page already.
 last=$(printf '%s' "$old" | sed -n 's/.*"versionName": "\([^"]*\)".*/\1/p')
 [ -z "$last" ] || kept "$last" || { echo "Version $last is not on $page yet. Look at the Release job under Actions first"; exit 1; }
@@ -46,13 +46,14 @@ PY
 git push -q origin main
 git tag -f "v$name" > /dev/null
 git push -q origin "v$name"
+# Versions up to 1.25 ask for the update by the app's old name, MyuOnly, so the same file is there under both names.
 # The branch holds only the newest release, so the repository does not grow with every version. The releases page keeps them all.
 app=$(git hash-object -w "$apk")
 info=$(printf '%s\n' "$json" | git hash-object -w --stdin)
 job=$(git rev-parse HEAD:.github/workflows/release.yml)
 flows=$(printf '100644 blob %s\trelease.yml\n' "$job" | git mktree)
 github=$(printf '040000 tree %s\tworkflows\n' "$flows" | git mktree)
-tree=$(printf '040000 tree %s\t.github\n100644 blob %s\tMyuOnly-%s.apk\n100644 blob %s\tversion.json\n' "$github" "$app" "$name" "$info" | git mktree)
+tree=$(printf '040000 tree %s\t.github\n100644 blob %s\tMyuOnly-%s.apk\n100644 blob %s\tOryth-%s.apk\n100644 blob %s\tversion.json\n' "$github" "$app" "$name" "$app" "$name" "$info" | git mktree)
 commit=$(git commit-tree "$tree" -m "Version $name")
 git push -qf origin "$commit:refs/heads/releases"
 echo "Published $name ($code)"

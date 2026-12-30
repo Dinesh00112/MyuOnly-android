@@ -18,4 +18,4 @@ jobs:
       - run: |
           v=$(jq -r .versionName version.json)
           jq -r .notes version.json > notes.md
-          gh release view "v$v" > /dev/null 2>&1 || gh release create "v$v" "MyuOnly-$v.apk" --verify-tag --latest --title "μOnly $v" --notes-file notes.md
+          gh release view "v$v" > /dev/null 2>&1 || gh release create "v$v" "Oryth-$v.apk" --verify-tag --latest --title "Oryth $v" --notes-file notes.md

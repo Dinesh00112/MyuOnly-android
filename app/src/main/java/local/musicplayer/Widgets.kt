@@ -95,7 +95,7 @@ object Widgets {
     )
 
     private fun player(app: Context, song: Song?, playing: Boolean) = RemoteViews(app.packageName, R.layout.widget_player).apply {
-        setTextViewText(R.id.name, song?.title ?: "μOnly")
+        setTextViewText(R.id.name, song?.title ?: "Oryth")
         setTextViewText(R.id.by, song?.channel ?: "Tap to choose a song")
         setImageViewResource(R.id.play, if (playing) R.drawable.ic_pause else R.drawable.ic_play)
         setContentDescription(R.id.play, if (playing) "Pause" else "Play")
@@ -114,7 +114,7 @@ object Widgets {
     private fun mood(app: Context, mood: Mood?, minutes: Int) = RemoteViews(app.packageName, R.layout.widget_mood).apply {
         setTextViewText(R.id.name, mood?.title ?: "Your mood")
         setTextViewText(R.id.by, if (minutes == 0) "Play a few songs" else "$minutes min today")
-        setInt(R.id.tint, "setColorFilter", mood?.color ?: 0xFF14A08F.toInt())
+        setInt(R.id.tint, "setColorFilter", mood?.color ?: 0xFF3D9BFF.toInt())
         setOnClickPendingIntent(R.id.widget, opening(app, MainActivity.SHOW_MOOD))
         setOnClickPendingIntent(R.id.play, if (mood == null) press(app, "play") else opening(app, MainActivity.SHOW_MOOD))
     }

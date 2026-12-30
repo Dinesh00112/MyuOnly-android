@@ -32,7 +32,7 @@ object ReportPage {
         val phone = "${Build.MANUFACTURER} ${Build.MODEL}".take(60)
         val version = Updates.installed(main).second
 
-        fun hint() { field.hint = if (idea) "What should μOnly do?" else "What did you do, and what went wrong?" }
+        fun hint() { field.hint = if (idea) "What should Oryth do?" else "What did you do, and what went wrong?" }
         fun ready() { send.isEnabled = !sending && draft.isNotBlank(); send.text = if (sending) "Sending…" else "Send" }
         kinds.check(if (idea) R.id.reportIdea else R.id.reportBug)
         kinds.setOnCheckedStateChangeListener { _, on -> Haptics.play(Haptics.Kind.TAP); idea = R.id.reportIdea in on; hint() }
@@ -43,7 +43,7 @@ object ReportPage {
             override fun afterTextChanged(s: android.text.Editable?) { draft = s.toString(); ready() }
         })
         page.findViewById<TextView>(R.id.reportNote).text = "No account needed. What you write is posted publicly on the app’s GitHub page, so leave out names, numbers and anything private. " +
-            "Sent with it: μOnly $version, Android ${Build.VERSION.RELEASE}, $phone."
+            "Sent with it: Oryth $version, Android ${Build.VERSION.RELEASE}, $phone."
         page.findViewById<android.view.View>(R.id.reportClose).setOnClickListener { screen.dismiss() }
         send.setOnClickListener {
             if (sending || draft.isBlank()) return@setOnClickListener
@@ -79,7 +79,7 @@ object ReportPage {
             line.readTimeout = 20000
             line.doOutput = true
             line.setRequestProperty("Content-Type", "text/plain; charset=utf-8")
-            line.setRequestProperty("User-Agent", "MyuOnly")
+            line.setRequestProperty("User-Agent", "Oryth")
             line.outputStream.use { it.write(words.toByteArray()) }
             if (line.responseCode != 200) error("HTTP ${line.responseCode}")
         } finally { line.disconnect() }

@@ -1,6 +1,6 @@
-# μOnly (myuonly) for Android
+# Oryth for Android
 
-**μOnly** means music only, with no ads. A light Android music player for songs and film albums. It plays sound only, with no video.
+**Oryth** (say "Oh-rith") stands for uninterrupted rhythm. It was called μOnly before version 2.0. A light Android music player for songs and film albums. It plays sound only, with no video.
 
 > **Please read first.** The app gets audio from YouTube without ads. That is against YouTube's Terms of Service, so it
 > can stop working at any time. It is meant for personal use. All music belongs to its owners.
@@ -11,7 +11,7 @@
 - **Profile:** your account, playlists, liked songs, recently and most played, a queue you can reorder, offline downloads (five at a time, the rest wait, with speed and time left; pause, cancel or delete one or several), and a Storage page that shows what uses space and clears it.
 - **Player:** lyrics, swipe gestures, a mini player, sleep timer, shuffle and repeat.
 - **Sound:** automatic, low, medium or high quality.
-- **Looks:** light and dark themes, six colours or your own, a matching app icon, beat lights with adjustable
+- **Looks:** light and dark themes, seven colours or your own, a matching app icon, beat lights with adjustable
   sensitivity, home screen widgets.
 - **Feel:** optional haptics, including vibration with the beat while the full player is open.
 - **On its side:** turn the phone and the player opens by itself, without the phone's bars, and the screen stays on.
@@ -34,7 +34,7 @@ Android 8.0 or newer. Picking your own colour needs Android 11 or newer.
 
 ## Install
 
-1. Download the APK from the [releases page](https://github.com/Dinesh00112/MyuOnly-android/releases). The newest version is on top, and older ones stay there.
+1. Download the APK from the [releases page](https://github.com/Dinesh00112/Oryth-android/releases). The newest version is on top, and older ones stay there.
    To go back to an older version, remove the newer app first. That also removes its songs and playlists, so save them first.
 2. Open the file on your phone.
 3. When Android asks, allow your browser or file manager to install apps.
@@ -86,7 +86,7 @@ On `dev`, raise `versionCode` and `versionName` in `app/build.gradle.kts` and co
 Add `--required` when older versions must update before they can be used. The app is signed on your computer;
 the signing key is never in this repository.
 Installed apps read the `releases` branch, which holds only the newest version. From there the [Release workflow](.github/workflows/release.yml) adds it to the
-[releases page](https://github.com/Dinesh00112/MyuOnly-android/releases), which keeps every version. Do not delete old ones there.
+[releases page](https://github.com/Dinesh00112/Oryth-android/releases), which keeps every version. Do not delete old ones there.
 
 ## Reports from the app
 

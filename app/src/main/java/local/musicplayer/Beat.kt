@@ -182,7 +182,7 @@ class BeatSink(output: AudioSink) : ForwardingAudioSink(output) {
 /** A soft light behind the full player. Only its transparency changes with the beat, which costs the phone very little. */
 class GlowView(context: Context, attributes: AttributeSet) : View(context, attributes) {
     private val paint = Paint()
-    var color = 0xFF3CCFBD.toInt()
+    var color = 0xFF3D9BFF.toInt()
         set(value) { if (field != value) { field = value; shade(); invalidate() } }
 
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) = shade()

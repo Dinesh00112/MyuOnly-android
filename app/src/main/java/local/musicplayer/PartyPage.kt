@@ -62,7 +62,7 @@ class PartyPage(private val main: MainActivity) {
         when (Party.role) {
             Party.Role.NONE -> {
                 title("Party mode")
-                words("Up to ${Party.MOST} phones with μOnly join one phone and play the same music at the same moment. They can use mobile data, or the same Wi-Fi or hotspot, which keeps them most exactly in time.")
+                words("Up to ${Party.MOST} phones with Oryth join one phone and play the same music at the same moment. They can use mobile data, or the same Wi-Fi or hotspot, which keeps them most exactly in time.")
                 button("Start a party on this phone", strong = true) { Party.host(main); wake() }
                 button("Scan a party’s QR code") { scan() }
                 button("Type a code") { type() }
@@ -137,7 +137,7 @@ class PartyPage(private val main: MainActivity) {
             if (main.checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) main.explainOff("The camera is off", "Scanning a QR code needs the camera. You can also type the party’s code instead.")
             return@registerScanner
         }
-        val invitation = Party.read(text) ?: return@registerScanner main.say("This is not a μOnly party code")
+        val invitation = Party.read(text) ?: return@registerScanner main.say("This is not a Oryth party code")
         join(invitation.code, invitation)
     }
 
@@ -161,7 +161,7 @@ class PartyPage(private val main: MainActivity) {
 
     /** From a link, which any website could open, so the person is asked first. */
     fun invited(link: String?) {
-        val invitation = Party.read(link) ?: return main.say("This is not a μOnly party code")
+        val invitation = Party.read(link) ?: return main.say("This is not a Oryth party code")
         MaterialAlertDialogBuilder(main).setTitle("Join this party?").setMessage("The main phone will choose what plays here. Your own list comes back afterwards.")
             .setNegativeButton("Cancel", null).setPositiveButton("Join") { _, _ -> join(invitation.code, invitation) }.show()
     }

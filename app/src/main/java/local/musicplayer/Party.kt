@@ -358,7 +358,7 @@ object Party {
             when (words.optString("t")) {
                 "no" -> return when (words.optString("why")) {
                     "full" -> "This party is full. $MOST phones can join."
-                    "version" -> "The two phones have different versions of μOnly. Update both."
+                    "version" -> "The two phones have different versions of Oryth. Update both."
                     "wait" -> "Too many wrong codes. Try again in a minute."
                     else -> WRONG
                 }

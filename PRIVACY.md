@@ -2,22 +2,22 @@
 
 Last changed on 29 December 2026.
 
-μOnly has no accounts of its own, no ads, no tracking and no server of its own. What you play, like, skip, search for and add to playlists
+Oryth has no accounts of its own, no ads, no tracking and no server of its own. What you play, like, skip, search for and add to playlists
 is kept on your phone, and the suggestions are worked out there.
 
 ## Signing in with Google
 
-Signing in is optional. When you do, μOnly asks for one permission: to keep its own data in your Google Drive
+Signing in is optional. When you do, Oryth asks for one permission: to keep its own data in your Google Drive
 (`drive.appdata`). With it, the app
 
 - saves your likes, playlists, listening history, hidden songs, and chosen languages, artists and actors in a hidden folder of your Drive,
 - reads that file again to bring them back on another phone,
 - reads the email address of the account, only to show you which one is used. It stays on your phone.
 
-The app cannot see any other file in your Drive. The data goes straight from your phone to your Drive. The makers of μOnly do not
+The app cannot see any other file in your Drive. The data goes straight from your phone to your Drive. The makers of Oryth do not
 receive it, and it is not sold, shared, or used for ads or for training AI.
 
-**To stop and delete:** in μOnly, open Profile, touch your account at the top, then "Sign out and delete the backup". You can also delete
+**To stop and delete:** in Oryth, open Profile, touch your account at the top, then "Sign out and delete the backup". You can also delete
 the app's hidden data in Google Drive under Settings, Manage apps, and take back the permission at
 [myaccount.google.com/connections](https://myaccount.google.com/connections).
 
@@ -36,4 +36,4 @@ If you turn on Android's own phone backup in Settings, Android also keeps a copy
 
 ## Questions
 
-Open an issue at [github.com/Dinesh00112/MyuOnly-android](https://github.com/Dinesh00112/MyuOnly-android/issues).
+Open an issue at [github.com/Dinesh00112/Oryth-android](https://github.com/Dinesh00112/Oryth-android/issues).

@@ -1,6 +1,6 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="@dimen/card" android:layout_height="wrap_content"
     android:orientation="vertical" android:padding="8dp" android:stateListAnimator="@animator/press">
     <ImageView android:id="@+id/art" android:layout_width="@dimen/card_picture" android:layout_height="@dimen/card_picture" android:background="@drawable/cover" android:scaleType="centerCrop" android:importantForAccessibility="no" />
-    <TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:singleLine="true" android:ellipsize="end" android:textSize="14sp" android:textColor="@color/text" />
-    <TextView android:id="@+id/by" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textSize="12sp" android:textColor="@color/dim" />
+    <TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:singleLine="true" android:ellipsize="end" android:textSize="15sp" android:fontFamily="sans-serif-medium" android:textColor="@color/text" />
+    <TextView android:id="@+id/by" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textSize="13sp" android:textColor="@color/dim" />
 </LinearLayout>

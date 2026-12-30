@@ -302,8 +302,6 @@ class MainActivity : AppCompatActivity() {
         click(R.id.albumPlay) { album?.let { playAll(it.songs) } }
         findViewById<View>(R.id.albumArt).clipToOutline = true
         (findViewById<View>(R.id.home).parent as View).setOnScrollChangeListener { _, _, _, _, _ -> addHomeRows(); placeCovers() }
-        val accent = Accent.entries.getOrNull(prefs.getInt("accent", 0)) ?: Accent.Teal
-        if (accent != Accent.Teal) findViewById<View>(R.id.splashGlow).background = AppIcon.background(accent, ownColour)
         if (!started) showSplash()
         started = true
         YouTube.songsPausedUntil = shelfStore.getLong("paused until", 0)
@@ -395,7 +393,7 @@ class MainActivity : AppCompatActivity() {
         DriveBackup.changed = {}
         if (Updates.screen === this) Updates.screen = null
         // The home screen icon changes once the app is out of sight, as some phones close an app whose icon changes while it is open.
-        if (!isChangingConfigurations) AppIcon.show(this, AppIcon.nearest(Accent.entries.getOrNull(prefs.getInt("accent", 0)) ?: Accent.Teal, ownColour))
+        if (!isChangingConfigurations) AppIcon.show(this, AppIcon.nearest(Accent.entries.getOrNull(prefs.getInt("accent", 0)) ?: Accent.Brand, ownColour))
         shelfStore.edit().putLong("paused until", YouTube.songsPausedUntil).apply()
         seek.removeCallbacks(ticker)
         seek.removeCallbacks(beat)
@@ -420,6 +418,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         // When the app is opened again from another icon, the new screen is there before the old one ends, and has to keep its updates.
         if (!isChangingConfigurations && Downloads.changed === downloadsChanged) { Downloads.changed = {}; Downloads.progress = {}; Party.changed = null; Party.problem = null }
+        opening?.cancel()
         News.leave(this)
         lookups.shutdownNow()
         pictures.shutdownNow()
@@ -439,29 +438,49 @@ class MainActivity : AppCompatActivity() {
     // The loading screen, shown once when the app starts
 
     private fun showSplash() {
+        if (!ValueAnimator.areAnimatorsEnabled()) return
         val splash = findViewById<View>(R.id.splash)
         val logo = findViewById<LogoView>(R.id.splashLogo)
-        val name = findViewById<View>(R.id.splashName)
-        if (!ValueAnimator.areAnimatorsEnabled()) return
+        val ends = (Accent.entries.getOrNull(prefs.getInt("accent", 0)) ?: Accent.Brand).ends(ownColour)
+        val echoes = findViewById<EchoView>(R.id.splashEchoes)
+        val app = findViewById<View>(R.id.content)
+        val short = Phone.light
+        logo.plain = short
+        echoes.visibility = if (short) View.GONE else View.VISIBLE
+        for (layer in listOf(logo, echoes)) { layer.first = ends.first; layer.last = ends.second }
         splash.visibility = View.VISIBLE
         WindowCompat.getInsetsController(window, splash).run { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }
-        // Sound bars draw an M and turn into the logo.
-        findViewById<View>(R.id.splashGlow).animate().alpha(1f).setDuration(500)
-        name.animate().alpha(1f).translationY(dp(92).toFloat()).setStartDelay(150).setDuration(500).setInterpolator(EASE)
-        ValueAnimator.ofFloat(0f, 2.3f).setDuration(2300).apply {
-            interpolator = null
-            addUpdateListener { logo.seconds = it.animatedValue as Float }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
-                    if (isDestroyed) return
-                    name.animate().alpha(0f).setStartDelay(0).setDuration(200)
-                    logo.animate().scaleX(5f).scaleY(5f).alpha(0f).setDuration(450).setInterpolator(EASE_OUT)
-                    splash.animate().alpha(0f).setStartDelay(150).setDuration(300).withEndAction { splash.visibility = View.GONE }
-                    WindowCompat.getInsetsController(window, splash).run { isAppearanceLightStatusBars = !isNight; isAppearanceLightNavigationBars = !isNight }
-                }
-            })
-        }.start()
+        val from = if (short) Opening.SHORT_FROM else 0f
+        val to = if (short) Opening.HOLD + 0.2f else Opening.END
+        val leave = to - 0.25f
+        var frames = 0
+        var slow = 0
+        var t = from
+        var skipped = false
+        // It keeps its own time: it lasts as long on phones set to faster animations, and a slow start of the app does not swallow its beginning.
+        val film = android.animation.TimeAnimator()
+        film.setTimeListener { _, _, passed ->
+            // A phone that cannot keep up does without the blur and the echoes. The first frames are slow on every phone.
+            if (++frames > 6 && passed > 40 && ++slow == 6) { logo.plain = true; echoes.visibility = View.GONE }
+            t = if (skipped && t < leave) leave else t + passed.coerceAtMost(50) / 1000f
+            logo.seconds = t
+            logo.focus()
+            if (echoes.visibility == View.VISIBLE) echoes.seconds = t
+            val gone = Opening.part(t, leave, to)
+            splash.alpha = 1 - gone
+            if (!short) (1.08f - 0.08f * Opening.out(gone)).let { size -> app.scaleX = size; app.scaleY = size } // the app comes nearer too
+            if (t < to) return@setTimeListener
+            film.end()
+            app.scaleX = 1f
+            app.scaleY = 1f
+            splash.visibility = View.GONE
+            WindowCompat.getInsetsController(window, splash).run { isAppearanceLightStatusBars = !isNight; isAppearanceLightNavigationBars = !isNight }
+        }
+        opening = film
+        splash.setOnClickListener { skipped = true }
+        film.start()
     }
+    private var opening: android.animation.Animator? = null
 
     private val isNight get() = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
 
@@ -1034,7 +1053,7 @@ class MainActivity : AppCompatActivity() {
         if (place != null) say(runCatching { contentResolver.openOutputStream(place, "wt")!!.use { it.write(Store.backup().toByteArray()) } }.fold({ "Backup saved" }, { "Could not save the backup" }))
     }
     private val openBackup = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { place ->
-        if (place != null) say(runCatching { Store.restore(contentResolver.openInputStream(place)!!.use { it.readBytes().decodeToString() }) }.fold({ "Backup restored" }, { "This file is not a μOnly backup" }))
+        if (place != null) say(runCatching { Store.restore(contentResolver.openInputStream(place)!!.use { it.readBytes().decodeToString() }) }.fold({ "Backup restored" }, { "This file is not a Oryth backup" }))
         draw()
     }
 
@@ -1162,21 +1181,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Android redraws the whole screen for a new theme. A picture of the old one is kept, so the new one can spread over it. */
-    /** The phone draws the first screen before the app runs, so it is told which theme the person chose. */
+    /** Versions up to 1.25 gave the phone's own first screen the chosen colour. The opening now starts in the dark, so that is undone. */
     private fun startScreen() {
-        val light = when (AppIcon.nearest(Accent.entries.getOrNull(prefs.getInt("accent", 0)) ?: Accent.Teal, ownColour)) {
-            Accent.Blue -> R.style.App_Light_Blue
-            Accent.Purple -> R.style.App_Light_Purple
-            Accent.Pink -> R.style.App_Light_Pink
-            Accent.Orange -> R.style.App_Light_Orange
-            Accent.Red -> R.style.App_Light_Red
-            else -> R.style.App_Light
-        }
-        if (Build.VERSION.SDK_INT >= 31) splashScreen.setSplashScreenTheme(when (themeOf(this)) {
-            AppCompatDelegate.MODE_NIGHT_YES -> R.style.App_Dark
-            AppCompatDelegate.MODE_NIGHT_NO -> light
-            else -> android.content.res.Resources.ID_NULL
-        })
+        if (Build.VERSION.SDK_INT >= 31) splashScreen.setSplashScreenTheme(android.content.res.Resources.ID_NULL)
     }
 
     /** The soft colours of the cover behind the full player. */
@@ -1184,7 +1191,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.backdrop).visibility = if (prefs.getBoolean("ambient", true)) View.VISIBLE else View.INVISIBLE
     }
 
-    private val ownColour get() = prefs.getInt("own colour", 0xFF3CCFBD.toInt())
+    private val ownColour get() = prefs.getInt("own colour", 0xFF3D9BFF.toInt())
 
     private fun pickColour() {
         val preview = TextView(this).apply { text = "Buttons, links and switches"; textSize = 16f; gravity = android.view.Gravity.CENTER; setPadding(0, dp(8), 0, 0) }
@@ -1203,16 +1210,16 @@ class MainActivity : AppCompatActivity() {
     private fun drawSwatches() {
         val row = findViewById<LinearLayout>(R.id.colours)
         val chosen = prefs.getInt("accent", 0)
-        for (accent in Accent.entries) if (accent != Accent.Custom || Build.VERSION.SDK_INT >= 30) row.addView(ImageView(this).apply {
+        for (accent in Accent.entries.sortedBy { it == Accent.Custom }) if (accent != Accent.Custom || Build.VERSION.SDK_INT >= 30) row.addView(ImageView(this).apply {
             val dot = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL; setSize(dp(32), dp(32))
                 // Your own colour shows as all the colours together.
                 if (accent == Accent.Custom) { gradientType = android.graphics.drawable.GradientDrawable.SWEEP_GRADIENT; colors = intArrayOf(0xFFFF4444.toInt(), 0xFFFFCC33.toInt(), 0xFF44DD66.toInt(), 0xFF33CCFF.toInt(), 0xFF6666FF.toInt(), 0xFFEE44CC.toInt(), 0xFFFF4444.toInt()) }
-                else setColor(getColor(accent.swatch))
+                else { orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR; colors = accent.ends(ownColour).toList().toIntArray() }
             }
             if (accent.ordinal == chosen) dot.setStroke(dp(3), getColor(R.color.text))
             setImageDrawable(android.graphics.drawable.InsetDrawable(dot, dp(8)))
-            contentDescription = if (accent == Accent.Custom) "Your own colour" else "${accent.name} colour"
+            contentDescription = if (accent == Accent.Custom) "Your own colour" else if (accent == Accent.Brand) "Oryth cyan and violet" else "${accent.name} colour"
             isSelected = accent.ordinal == chosen
             setOnClickListener {
                 Haptics.play(Haptics.Kind.TAP)
@@ -1269,7 +1276,7 @@ class MainActivity : AppCompatActivity() {
     private fun listen() {
         player?.pause()
         runCatching { startActivity(Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH")) }
-            .onSuccess { say("When Google finds the song, share it to μOnly or type its name here") }
+            .onSuccess { say("When Google finds the song, share it to Oryth or type its name here") }
             .onFailure { say("This needs the Google app on your phone") }
     }
 
@@ -1618,7 +1625,12 @@ class MainActivity : AppCompatActivity() {
         homeShown = now
         rowMissing = false
         home.removeAllViews()
-        home.addView(heading("μOnly", 24f))
+        home.addView(ImageView(this).apply {
+            setImageResource(R.drawable.wordmark)
+            scaleType = ImageView.ScaleType.FIT_START
+            contentDescription = "Oryth"
+            ViewCompat.setAccessibilityHeading(this, true)
+        }, LinearLayout.LayoutParams(-2, dp(38)).apply { setMargins(dp(20), dp(16), dp(20), dp(12)) })
 
         val chips = LinearLayout(this).apply { setPadding(dp(16), 0, dp(16), dp(4)) }
         for (name in languages) chips.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
@@ -1627,7 +1639,7 @@ class MainActivity : AppCompatActivity() {
             isChecked = name == language
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putString("language", name).apply(); rowsShown = FIRST_ROWS; drawHome() }
         }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        if (languages.size > 1) home.addView(sideways(chips))
+        if (languages.size > 1) home.addView(sideways(chips).apply { tag = LANGUAGES })
         signIn.card()?.let(home::addView)
 
         Mood.now()?.let { mood -> foundShelf(home, "For your ${mood.title.lowercase()} mood", rowFor(mood)) }
@@ -1827,13 +1839,14 @@ class MainActivity : AppCompatActivity() {
         val open = layoutInflater.inflate(R.layout.forward, home, false)
         val head = LinearLayout(this).apply {
             gravity = android.view.Gravity.CENTER_VERTICAL
-            addView(heading(title, 18f), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(heading(title, 22f), LinearLayout.LayoutParams(0, -2, 1f))
             addView(open)
         }
         open.contentDescription = "More: $title"
         for (view in listOf(head, open)) view.setOnClickListener { if (open.visibility == View.VISIBLE) { Haptics.play(Haptics.Kind.TAP); library.openRow(key, title) } }
         home.addView(head)
-        val row = LinearLayout(this).apply { tag = open; setPadding(dp(12), 0, dp(12), 0); minimumHeight = dp(200) }
+        val row = LinearLayout(this).apply { tag = open; setPadding(dp(12), 0, dp(12), 0); minimumHeight = dp(214) }
+        if ((0 until home.childCount).none { home.getChildAt(it) is SidewaysScroll && home.getChildAt(it).tag != LANGUAGES }) row.setTag(R.id.home, true) // the first row stands out
         home.addView(sideways(row))
         songs?.let { fillRow(row, it, mood) }
         return row
@@ -1850,6 +1863,13 @@ class MainActivity : AppCompatActivity() {
                 findViewById<TextView>(R.id.name).text = song.title
                 findViewById<TextView>(R.id.by).text = song.channel
                 findViewById<View>(R.id.art).clipToOutline = true
+                if (row.getTag(R.id.home) == true) {
+                    val wide = resources.getDimensionPixelSize(R.dimen.card_first)
+                    layoutParams.width = wide
+                    findViewById<View>(R.id.art).layoutParams.run { width = wide - dp(16); height = wide - dp(16) }
+                    findViewById<TextView>(R.id.name).textSize = 18f
+                    findViewById<TextView>(R.id.by).textSize = 14f
+                }
                 tag = song
                 cardCover(this, song, (row.parent as? SidewaysScroll)?.near != false)
                 setOnClickListener { Haptics.play(Haptics.Kind.TAP); playNow(song) }
@@ -1890,7 +1910,7 @@ class MainActivity : AppCompatActivity() {
     fun heading(words: String, size: Float) = TextView(this, null, 0, R.style.Heading).apply {
         text = words
         textSize = size
-        setPadding(dp(20), dp(16), dp(20), dp(8))
+        setPadding(dp(20), dp(20), dp(20), dp(8))
     }
 
     fun sideways(row: View) = SidewaysScroll(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
@@ -2007,7 +2027,7 @@ class MainActivity : AppCompatActivity() {
 
     /** The beat lights take the colour of the song's picture, or the colour chosen for the app. */
     private fun paintGlow() {
-        val colour = artColour.takeIf { prefs.getInt("beat colour", 0) == 0 } ?: accent()
+        val colour = artColour.takeIf { prefs.getInt("beat colour", 0) == 0 } ?: glow()
         glow.color = colour
         miniGlow.color = colour
     }
@@ -2235,6 +2255,7 @@ class MainActivity : AppCompatActivity() {
     )
 
     companion object {
+        private const val LANGUAGES = "languages" // marks the row of language buttons on Home
         const val SHOW_MOOD = "local.musicplayer.MOOD"
         private const val FIRST_ROWS = 2
         private const val ROW_SONGS = 10 // songs in a sideways row

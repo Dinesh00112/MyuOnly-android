@@ -25,7 +25,13 @@ object News {
             "Smoother scrolling, less memory and less battery, also on slower phones",
             "Choose the screen refresh rate in Settings, up to 120 Hz where your phone has it",
             "Fewer effects: a new switch in Settings for slower phones",
-            "Your songs, playlists and history are stored more safely. Everything from older versions comes along")
+            "Your songs, playlists and history are stored more safely. Everything from older versions comes along"),
+        Version(27, "2.0",
+            "μOnly is now Oryth, said “Oh-rith”. It is the same app, with your songs, playlists and history as they were",
+            "A new logo: strands of sound that twist into an O",
+            "A new look, from cyan to violet. Choose another colour in Settings, and the logo, buttons and opening all follow it",
+            "A new opening. Touch the screen to skip it",
+            "Teal is still there, under Colour in Settings")
     )
     private const val BEFORE = 24L // the last version that did not tell what is new
 

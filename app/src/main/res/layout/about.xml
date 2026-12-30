@@ -7,12 +7,12 @@
     </LinearLayout>
     <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal" android:paddingHorizontal="16dp" android:paddingBottom="16dp">
-            <com.google.android.material.card.MaterialCardView style="@style/Widget.Material3.CardView.Filled" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" app:cardBackgroundColor="@color/panel" app:cardCornerRadius="22dp">
+            <com.google.android.material.card.MaterialCardView style="@style/Widget.Material3.CardView.Filled" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" app:cardBackgroundColor="@color/panel" app:cardCornerRadius="28dp">
                 <LinearLayout android:id="@+id/aboutList" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingVertical="6dp" />
             </com.google.android.material.card.MaterialCardView>
             <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" android:minHeight="28dp" />
             <ImageView android:layout_width="240dp" android:layout_height="150dp" android:src="@drawable/crow_bank" android:contentDescription="A crow putting a coin in a piggy bank" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:gravity="center" android:text="Help us raise funds to keep μOnly going" android:textSize="15sp" android:textColor="@color/dim" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:gravity="center" android:text="Help us raise funds to keep Oryth going" android:textSize="15sp" android:textColor="@color/dim" />
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center" android:text="Thank me later, feed me better." android:textSize="18sp" android:textStyle="italic" android:textColor="@color/text" />
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center_vertical">
                 <Button android:id="@+id/aboutLess" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="56dp" android:layout_height="52dp" android:text="−" android:textSize="20sp" android:contentDescription="Less" />

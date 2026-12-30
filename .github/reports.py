@@ -34,7 +34,7 @@ def issue(message):
         return None
     first = text.split("\n")[0]
     title = first if len(first) <= 70 else first[:69].rstrip() + "…"
-    about = ", ".join(f"{name} {re.sub(r'[^\w .()+-]', '', clean(report.get(key), 60))}" for name, key in (("μOnly", "app"), ("Android", "android"), ("phone", "phone")))
+    about = ", ".join(f"{name} {re.sub(r'[^\w .()+-]', '', clean(report.get(key), 60))}" for name, key in (("Oryth", "app"), ("Android", "android"), ("phone", "phone")))
     # In a code block nobody is notified by an @name, and nothing is a link or a picture.
     fence = "`" * max([3] + [len(run) + 1 for run in re.findall("`+", text)])
     return title, f"{fence}text\n{text}\n{fence}\n\nSent from the app: {about}\n\n<!-- report:{message['id']} -->", kind

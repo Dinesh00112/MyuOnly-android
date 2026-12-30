@@ -1,20 +1,42 @@
 <resources>
+    <!-- The two ends of the play buttons and the chosen tab. The app's own colours run from one to the other. -->
+    <attr name="shineFrom" format="color" />
+    <attr name="shineTo" format="color" />
+    <color name="shine_from">#2F6BFF</color>
+    <color name="shine_to">#7A3CFF</color>
+    <color name="shine_teal_from">#0B8F7E</color>
+    <color name="shine_teal_to">#0F6E9E</color>
+    <color name="shine_blue_from">#0E86D4</color>
+    <color name="shine_blue_to">#3B4FD8</color>
+    <color name="shine_purple_from">#8A3FE0</color>
+    <color name="shine_purple_to">#4F46D8</color>
+    <color name="shine_pink_from">#D42A6E</color>
+    <color name="shine_pink_to">#9A2FC0</color>
+    <color name="shine_orange_from">#C75A00</color>
+    <color name="shine_orange_to">#C92A3A</color>
+    <color name="shine_red_from">#D8442F</color>
+    <color name="shine_red_to">#B01E6A</color>
+    <color name="shine_custom_from">#2F6BFF</color>
+    <color name="shine_custom_to">#7A3CFF</color>
+    <color name="quiet">#C9C9D6</color>
+    <color name="accent_teal">#0B7F74</color>
+    <color name="on_accent_teal">#FFFFFF</color>
+    <color name="tint_teal">#CDE8E4</color>
     <color name="bg">#FFFFFF</color>
-    <color name="panel">#EFF5F5</color>
-    <color name="line">#DCE6E6</color>
-    <color name="text">#1A2530</color>
-    <color name="dim">#5C6974</color>
-    <color name="accent">#0B7F74</color>
+    <color name="panel">#F3F3F8</color>
+    <color name="line">#E1E1EA</color>
+    <color name="text">#12121A</color>
+    <color name="dim">#5D5D6B</color>
+    <color name="accent">#5A2FE0</color>
     <color name="on_accent">#FFFFFF</color>
-    <color name="brand">#0B7F74</color>
-    <color name="splash">#0B7F74</color>
-    <color name="tint">#CDE8E4</color>
-    <color name="full_bg">#EAF3F2</color>
-    <color name="full_text">#1A2530</color>
-    <color name="full_dim">#45525C</color>
-    <color name="full_track">#4D1A2530</color>
-    <color name="full_pill">#261A2530</color>
-    <color name="full_button">#0B7F74</color>
+    <color name="brand">#3D9BFF</color>
+    <color name="splash">#0B0B10</color>
+    <color name="tint">#DFE0FF</color>
+    <color name="full_bg">#F3F3F8</color>
+    <color name="full_text">#12121A</color>
+    <color name="full_dim">#4B4B59</color>
+    <color name="full_track">#4012121A</color>
+    <color name="full_pill">#2212121A</color>
     <color name="full_on_button">#FFFFFF</color>
     <color name="full_top">#CCFFFFFF</color>
     <color name="full_bottom">#EBFFFFFF</color>
@@ -22,6 +44,8 @@
     <style name="Base" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="colorPrimary">@color/accent</item>
+        <item name="shineFrom">@color/shine_from</item>
+        <item name="shineTo">@color/shine_to</item>
         <item name="colorOnPrimary">@color/on_accent</item>
         <item name="colorSecondaryContainer">@color/tint</item>
         <item name="colorOnSecondaryContainer">@color/text</item>
@@ -35,8 +59,17 @@
         <item name="colorOnSurface">@color/text</item>
         <item name="colorOnSurfaceVariant">@color/dim</item>
         <item name="colorOutlineVariant">@color/line</item>
+        <item name="chipStyle">@style/Pill</item>
         <item name="android:textColorPrimary">@color/text</item>
         <item name="android:textColorSecondary">@color/dim</item>
+    </style>
+    <style name="Pill" parent="Widget.Material3.Chip.Filter">
+        <item name="shapeAppearance">@style/PillShape</item>
+        <item name="chipStrokeColor">@color/line</item>
+    </style>
+    <style name="PillShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
     </style>
     <style name="Icon">
         <item name="android:background">?android:selectableItemBackgroundBorderless</item>
@@ -44,8 +77,10 @@
     </style>
     <style name="Heading">
         <item name="android:textColor">@color/text</item>
-        <item name="android:textSize">24sp</item>
+        <item name="android:textSize">26sp</item>
+        <item name="android:fontFamily">sans-serif-black</item>
         <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
     <style name="IconLight" parent="Icon">
         <item name="android:tint">@color/full_text</item>
@@ -66,8 +101,19 @@
     <color name="accent_red">#C0352B</color>
     <color name="on_accent_red">#FFFFFF</color>
     <color name="tint_red">#F8DAD7</color>
+    <style name="Accent.Teal" parent="">
+        <item name="colorPrimary">@color/accent_teal</item>
+        <item name="shineFrom">@color/shine_teal_from</item>
+        <item name="shineTo">@color/shine_teal_to</item>
+        <item name="colorOnPrimary">@color/on_accent_teal</item>
+        <item name="colorControlActivated">@color/accent_teal</item>
+        <item name="colorSecondary">@color/accent_teal</item>
+        <item name="colorSecondaryContainer">@color/tint_teal</item>
+    </style>
     <style name="Accent.Blue" parent="">
         <item name="colorPrimary">@color/accent_blue</item>
+        <item name="shineFrom">@color/shine_blue_from</item>
+        <item name="shineTo">@color/shine_blue_to</item>
         <item name="colorOnPrimary">@color/on_accent_blue</item>
         <item name="colorControlActivated">@color/accent_blue</item>
         <item name="colorSecondary">@color/accent_blue</item>
@@ -75,6 +121,8 @@
     </style>
     <style name="Accent.Purple" parent="">
         <item name="colorPrimary">@color/accent_purple</item>
+        <item name="shineFrom">@color/shine_purple_from</item>
+        <item name="shineTo">@color/shine_purple_to</item>
         <item name="colorOnPrimary">@color/on_accent_purple</item>
         <item name="colorControlActivated">@color/accent_purple</item>
         <item name="colorSecondary">@color/accent_purple</item>
@@ -82,6 +130,8 @@
     </style>
     <style name="Accent.Pink" parent="">
         <item name="colorPrimary">@color/accent_pink</item>
+        <item name="shineFrom">@color/shine_pink_from</item>
+        <item name="shineTo">@color/shine_pink_to</item>
         <item name="colorOnPrimary">@color/on_accent_pink</item>
         <item name="colorControlActivated">@color/accent_pink</item>
         <item name="colorSecondary">@color/accent_pink</item>
@@ -89,6 +139,8 @@
     </style>
     <style name="Accent.Orange" parent="">
         <item name="colorPrimary">@color/accent_orange</item>
+        <item name="shineFrom">@color/shine_orange_from</item>
+        <item name="shineTo">@color/shine_orange_to</item>
         <item name="colorOnPrimary">@color/on_accent_orange</item>
         <item name="colorControlActivated">@color/accent_orange</item>
         <item name="colorSecondary">@color/accent_orange</item>
@@ -96,6 +148,8 @@
     </style>
     <style name="Accent.Red" parent="">
         <item name="colorPrimary">@color/accent_red</item>
+        <item name="shineFrom">@color/shine_red_from</item>
+        <item name="shineTo">@color/shine_red_to</item>
         <item name="colorOnPrimary">@color/on_accent_red</item>
         <item name="colorControlActivated">@color/accent_red</item>
         <item name="colorSecondary">@color/accent_red</item>
@@ -107,26 +161,34 @@
         <item name="android:paddingHorizontal">24dp</item>
         <item name="android:paddingTop">20dp</item>
         <item name="android:paddingBottom">8dp</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">sans-serif-black</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:textAllCaps">true</item>
-        <item name="android:letterSpacing">0.08</item>
-        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:textColor">@color/text</item>
+    </style>
+    <!-- The chosen tab: a solid pill in the chosen colour -->
+    <style name="TabMark" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">?attr/colorPrimary</item>
+        <item name="android:width">64dp</item>
+        <item name="android:height">36dp</item>
     </style>
     <style name="Divider">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">1dp</item>
-        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:layout_marginTop">16dp</item>
         <item name="android:layout_marginStart">24dp</item>
         <item name="android:layout_marginEnd">24dp</item>
         <item name="android:background">@color/line</item>
     </style>
     <!-- Filled in with the person's own colour when the app opens -->
-    <color name="accent_custom">#0B7F74</color>
+    <color name="accent_custom">#5A2FE0</color>
     <color name="on_accent_custom">#FFFFFF</color>
-    <color name="tint_custom">#CDE8E4</color>
+    <color name="tint_custom">#DFE0FF</color>
     <style name="Accent.Custom" parent="">
         <item name="colorPrimary">@color/accent_custom</item>
+        <item name="shineFrom">@color/shine_custom_from</item>
+        <item name="shineTo">@color/shine_custom_to</item>
         <item name="colorOnPrimary">@color/on_accent_custom</item>
         <item name="colorControlActivated">@color/accent_custom</item>
         <item name="colorSecondary">@color/accent_custom</item>

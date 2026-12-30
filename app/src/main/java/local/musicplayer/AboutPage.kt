@@ -13,7 +13,7 @@ import android.widget.TextView
 
 /** Updates, the code, a place to report problems, and a way to say thanks. */
 object AboutPage {
-    private const val CODE = "https://github.com/Dinesh00112/MyuOnly-android"
+    private const val CODE = "https://github.com/Dinesh00112/Oryth-android"
     private const val UPI = "raj-kasarapu@ptaxis"
     private const val LEAST = 5 // rupees
     private const val STEP = 5
