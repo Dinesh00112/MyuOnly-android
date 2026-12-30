@@ -10,7 +10,7 @@
 # The workflow publish.yml runs this on GitHub, with the key from a repository secret.
 set -eu
 cd "$(dirname "$0")"
-SIGNER=89adcc8ad54ffdc2288d034bd8a2ee1d8406367494473ada198b90b68b3876c5
+SIGNER=9946dde4f0d48f2b40fb8a2124e10faa28f2dc678d23d63e3cc60e6c34b14309
 notes=${1:?Say what is new, in quotes}
 shift
 required="" check=""
