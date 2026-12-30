@@ -88,6 +88,15 @@ the signing key is never in this repository.
 Installed apps read the `releases` branch, which holds only the newest version. From there the [Release workflow](.github/workflows/release.yml) adds it to the
 [releases page](https://github.com/Dinesh00112/Oryth-android/releases), which keeps every version. Do not delete old ones there.
 
+### Publishing from anywhere
+
+With the signing key stored as a secret, GitHub can do the above without your computer, also from a phone's browser:
+[Actions, Publish an update](https://github.com/Dinesh00112/Oryth-android/actions/workflows/publish.yml), Run workflow.
+"Try without publishing" builds and checks the app and leaves it under Artifacts to install and try. "Publish to everyone" works only on `main`.
+
+To store the key, once: run `base64 -w0 ~/.android/debug.keystore` on the computer that has it, and paste the result as the value of a
+[new repository secret](https://github.com/Dinesh00112/Oryth-android/settings/secrets/actions/new) named `SIGNING_KEY`. Never put it anywhere else.
+
 ## Reports from the app
 
 The app leaves what people write at a public [ntfy.sh](https://ntfy.sh) topic. The [Reports workflow](.github/workflows/reports.yml)
