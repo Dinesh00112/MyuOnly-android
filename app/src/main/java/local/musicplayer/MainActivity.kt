@@ -217,7 +217,8 @@ class MainActivity : AppCompatActivity() {
         click(R.id.openSettings) { openSettings(true) }
         click(R.id.listen) { if (query.text.isEmpty()) listen() else clearSearch() }
         click(R.id.openQueue) { openQueue() }
-        Downloads.changed = { draw() }
+        Downloads.changed = downloadsChanged
+        Downloads.progress = { library.progress() }
         Party.changed = { draw(); party.draw() }
         Party.problem = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
         Downloads.problem = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
@@ -394,11 +395,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        if (!isChangingConfigurations) { Downloads.changed = {}; Party.changed = null; Party.problem = null }
+        // When the app is opened again from another icon, the new screen is there before the old one ends, and has to keep its updates.
+        if (!isChangingConfigurations && Downloads.changed === downloadsChanged) { Downloads.changed = {}; Downloads.progress = {}; Party.changed = null; Party.problem = null }
         lookups.shutdownNow()
         pictures.shutdownNow()
         super.onDestroy()
     }
+
+    private val downloadsChanged: () -> Unit = { draw() }
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = draw()
@@ -557,9 +561,9 @@ class MainActivity : AppCompatActivity() {
     fun download(songs: List<Song>) {
         val fresh = songs.filter { !Downloads.has(it) && !Downloads.isWaiting(it) }
         if (fresh.isEmpty()) return say("Already downloaded")
-        askForNotices()
+        askForNotices(forDownload = true)
         Downloads.add(this, fresh)
-        say(if (fresh.size == 1) "Downloading. See Profile, Downloads." else "Downloading ${fresh.size} songs. See Profile, Downloads.")
+        say(if (fresh.size == 1) "Downloading. See Profile, Downloads." else "Downloading ${fresh.size} songs${if (fresh.size > Downloads.AT_ONCE) ", ${Downloads.AT_ONCE} at a time" else ""}. See Profile, Downloads.")
     }
 
     // The three-dot menu
@@ -603,8 +607,8 @@ class MainActivity : AppCompatActivity() {
             say(if (isHidden) "This song can be suggested again" else "This song will not be suggested")
             if (page == Page.HOME) drawHome() else draw()
         }
-        if (Downloads.has(song)) option(R.drawable.ic_remove, "Remove download") { Downloads.remove(song) }
-        else if (Downloads.isWaiting(song)) option(R.drawable.ic_remove, "Stop downloading") { Downloads.remove(song) }
+        if (Downloads.has(song)) option(R.drawable.ic_remove, "Remove download") { Downloads.remove(listOf(song)) }
+        else if (Downloads.isWaiting(song)) option(R.drawable.ic_remove, "Cancel download") { Downloads.remove(listOf(song)) }
         else option(R.drawable.ic_download, "Download") { download(listOf(song)) }
         if (song.channel.isNotEmpty()) option(R.drawable.ic_person, "More from ${song.channel}") {
             if (playerOpen) openPlayer(false)
@@ -933,6 +937,7 @@ class MainActivity : AppCompatActivity() {
                 mood.isOpen -> mood.open(false)
                 settingsOpen -> openSettings(false)
                 playerOpen -> openPlayer(false)
+                library.selecting -> library.select(false)
                 beforeQueue != null -> leaveQueue()
                 page == Page.PLAYLIST && LibraryPage.opened != null || page == Page.HOME && LibraryPage.category != null -> library.open(null)
                 suggesting -> { suggesting = false; hideKeyboard(); draw(); updateBack() }
@@ -951,8 +956,22 @@ class MainActivity : AppCompatActivity() {
     private var revealY = 0f
 
     // The one permission the person has to give. Music controls show without it, but the progress of downloads does not.
-    private val askNotices = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
-    private fun askForNotices() {
+    private val askNotices = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { given ->
+        if (!given && noticesForDownload && !prefs.getBoolean("notices explained", false)) {
+            prefs.edit().putBoolean("notices explained", true).apply()
+            explainOff("Notifications are off", "Songs download all the same, but you will not see their progress outside the app.")
+        }
+    }
+    private var noticesForDownload = false
+
+    /** Android asks for a permission only twice. After that it can only be given in the phone's settings. */
+    fun explainOff(title: String, words: String) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle(title).setMessage("$words You can turn it on in the settings of this app.").setNegativeButton("Not now", null)
+            .setPositiveButton("Open settings") { _, _ -> runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null))) } }.show()
+    }
+
+    private fun askForNotices(forDownload: Boolean = false) {
+        noticesForDownload = forDownload
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             askNotices.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }

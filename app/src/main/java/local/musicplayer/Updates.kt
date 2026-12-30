@@ -77,6 +77,9 @@ object Updates {
 
     private fun file(context: Context) = File(context.cacheDir, "update.apk")
 
+    /** The file of a new version was cleared away, so it has to be downloaded again. */
+    fun forget() { if (!working) { ready = null; screen?.redraw() } }
+
     /** Looks by itself when the app is opened. It says something only when there is a new version, and downloads it only if the person wants it. */
     fun look(context: MainActivity) {
         val app = context.applicationContext

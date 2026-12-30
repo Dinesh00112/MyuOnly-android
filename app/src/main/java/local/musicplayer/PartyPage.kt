@@ -133,7 +133,10 @@ class PartyPage(private val main: MainActivity) {
     }
 
     private val scanner = main.registerScanner { text ->
-        if (text == null) return@registerScanner
+        if (text == null) {
+            if (main.checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) main.explainOff("The camera is off", "Scanning a QR code needs the camera. You can also type the party’s code instead.")
+            return@registerScanner
+        }
         val invitation = Party.read(text) ?: return@registerScanner main.say("This is not a μOnly party code")
         join(invitation.code, invitation)
     }

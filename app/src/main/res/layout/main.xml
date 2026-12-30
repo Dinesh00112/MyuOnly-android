@@ -52,6 +52,18 @@
                     <ImageButton android:id="@+id/collectionMore" style="@style/Icon" android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_more" android:contentDescription="Playlist options" />
                     <Button android:id="@+id/collectionPlay" style="@style/Widget.Material3.Button" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Play" />
                 </LinearLayout>
+                <LinearLayout android:id="@+id/selectBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingHorizontal="8dp" android:visibility="gone">
+                    <Button android:id="@+id/selectAll" style="@style/Widget.Material3.Button.TextButton.Icon" android:layout_width="wrap_content" android:layout_height="48dp" android:maxLines="1" android:minWidth="0dp" android:paddingHorizontal="10dp" android:text="Select all" />
+                    <Button android:id="@+id/selectNone" style="@style/Widget.Material3.Button.TextButton.Icon" android:layout_width="wrap_content" android:layout_height="48dp" android:maxLines="1" android:minWidth="0dp" android:paddingHorizontal="10dp" android:text="Deselect all" />
+                    <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                    <Button android:id="@+id/selectPause" style="@style/Widget.Material3.Button.TextButton.Icon" android:layout_width="wrap_content" android:layout_height="48dp" android:maxLines="1" android:minWidth="0dp" android:paddingHorizontal="10dp" android:text="Pause" android:visibility="gone" />
+                    <Button android:id="@+id/selectDelete" style="@style/Widget.Material3.Button.TextButton.Icon" android:layout_width="wrap_content" android:layout_height="48dp" android:maxLines="1" android:minWidth="0dp" android:paddingHorizontal="10dp" android:text="Delete" />
+                </LinearLayout>
+                <LinearLayout android:id="@+id/downloadsNow" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginHorizontal="16dp" android:layout_marginVertical="4dp" android:paddingHorizontal="16dp" android:paddingVertical="12dp" android:background="@drawable/panel_round" android:visibility="gone">
+                    <TextView android:id="@+id/downloadsCount" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/text" />
+                    <TextView android:id="@+id/downloadsSpeed" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:singleLine="true" android:ellipsize="end" android:textSize="13sp" android:textColor="@color/dim" />
+                    <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/downloadsProgress" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:importantForAccessibility="no" app:trackThickness="4dp" app:trackCornerRadius="2dp" app:trackStopIndicatorSize="0dp" />
+                </LinearLayout>
                 <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="20dp" android:textSize="15sp" android:textColor="@color/dim" />
                 <androidx.recyclerview.widget.RecyclerView android:id="@+id/songs" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="match_parent" />
             </LinearLayout>

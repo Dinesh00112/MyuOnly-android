@@ -8,7 +8,7 @@
 ## Features
 
 - **Search** songs and films. A film opens as an album and plays through in order before similar songs follow.
-- **Profile:** your account, playlists, liked songs, recently and most played, a queue you can reorder, offline downloads.
+- **Profile:** your account, playlists, liked songs, recently and most played, a queue you can reorder, offline downloads (five at a time, the rest wait, with speed and time left; pause, cancel or delete one or several), and a Storage page that shows what uses space and clears it.
 - **Player:** lyrics, swipe gestures, a mini player, sleep timer, shuffle and repeat.
 - **Sound:** automatic, low, medium or high quality.
 - **Looks:** light and dark themes, six colours or your own, a matching app icon, beat lights with adjustable
