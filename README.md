@@ -19,7 +19,7 @@
   to change the song, up or down to pause or play, and double tap to leave.
 - **Updates:** when it starts, the app looks for a newer version, asks once, then downloads, closes once to install and removes the downloaded file; you can say later.
   Profile, then About, then "Check for updates" checks at once, and asks before it downloads.
-- **What’s new and a tour:** a box after each update says what changed, and new listeners get a short tour they can skip. Both are under About.
+- **What’s new and a tour:** a box after each update says what changed, and a tour walks you through the app once, lighting up each thing. Skip it or finish it and it does not come back, also after updates or a restore. Both are under About.
 - **Found a bug?** Profile, then About, lets anyone report a problem or an idea without a GitHub account.
 - **Party mode:** up to ten phones join one phone by QR code or a six-digit code, and play the same music in time with it,
   on the same Wi-Fi or hotspot or over mobile data.

@@ -80,7 +80,8 @@ class MainActivity : AppCompatActivity() {
     val signIn = SignInPage(this)
     private val searchStart = SearchStart(this)
     /** Whether the first questions cover the app. */
-    private val asking get() = ::setup.isInitialized && (setup.isOpen || signIn.isOpen)
+    private val tour = Tour(this)
+    private val asking get() = tour.isOpen || ::setup.isInitialized && (setup.isOpen || signIn.isOpen)
     private val names by lazy { Names(this) }
     private lateinit var library: LibraryPage
     private var albums = listOf<Album>() // every film with the searched name
@@ -352,7 +353,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         Updates.screen = this
         Updates.seen(this)
-        if (!asking) { News.look(this); Updates.look(this) }
+        if (!asking) News.look(this) { if (Store.isSetUp && !Store.toured) tour.open { Updates.look(this) } else Updates.look(this) }
         val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         connecting = future
         future.addListener({
@@ -374,7 +375,7 @@ class MainActivity : AppCompatActivity() {
         fun ask() { if (!prefs.getBoolean("notices asked", false)) { prefs.edit().putBoolean("notices asked", true).apply(); askForNotices() } }
         if (!isNew) return ask()
         isNew = false
-        Tour.open(this) { ask() }
+        if (Store.toured) ask() else tour.open { ask() }
     }
 
     /** Signing in was skipped, or done, which may have brought back songs and answers. */
@@ -698,6 +699,32 @@ class MainActivity : AppCompatActivity() {
 
     // Moving around
 
+    fun startTour() = tour.open()
+
+    /** The tour asks for a screen: whatever else is open is closed. */
+    fun tourGo(next: Page, player: Boolean = false, settings: Boolean = false) {
+        if (calm.isOpen) openCalm(false)
+        if (mood.isOpen) mood.open(false)
+        leaveQueue()
+        if (library.selecting) library.select(false)
+        if (LibraryPage.opened != null || LibraryPage.category != null) library.open(null)
+        if (page != next) show(next) else if (next == Page.HOME) (findViewById<View>(R.id.home).parent as View).scrollTo(0, 0)
+        if (next == Page.SEARCH && (lastSearch.isNotEmpty() || query.text.isNotEmpty())) clearSearch()
+        hideKeyboard()
+        if (settings != settingsOpen) openSettings(settings)
+        if (player != playerOpen) openPlayer(player)
+    }
+
+    /** A row of Home, its heading and its songs, or the whole page where there is no such row. */
+    fun homeRow(title: String): List<View?> {
+        val home = findViewById<LinearLayout>(R.id.home)
+        for (i in 0 until home.childCount - 1) {
+            val head = home.getChildAt(i) as? ViewGroup ?: continue
+            if ((head.getChildAt(0) as? TextView)?.text == title) return listOf(head, home.getChildAt(i + 1))
+        }
+        return listOf(findViewById(R.id.pages))
+    }
+
     private fun show(next: Page) { tabs.selectedItemId = when (next) { Page.HOME -> R.id.tabHome; Page.SEARCH -> R.id.tabSearch; Page.PLAYLIST -> R.id.tabPlaylist } }
 
     /** Called when a tab is chosen. To change page from code, use show, which also moves the tab. */
@@ -944,6 +971,7 @@ class MainActivity : AppCompatActivity() {
     private val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             when {
+                tour.isOpen -> tour.back()
                 calm.isOpen -> openCalm(false)
                 signIn.isOpen -> if (!DriveBackup.busy) signIn.back()
                 setup.isOpen -> if (!setup.back()) moveTaskToBack(true)
@@ -960,7 +988,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun updateBack() { back.isEnabled = calm.isOpen || asking || mood.isOpen || settingsOpen || playerOpen || suggesting || page != Page.HOME || LibraryPage.category != null }
+    fun updateBack() { back.isEnabled = tour.isOpen || calm.isOpen || asking || mood.isOpen || settingsOpen || playerOpen || suggesting || page != Page.HOME || LibraryPage.category != null }
 
     // Settings
 

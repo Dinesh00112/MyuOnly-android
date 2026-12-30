@@ -39,6 +39,10 @@ object Store {
     // The one-time questions
 
     val isSetUp get() = "choices" in prefs
+    /** The tour was finished or skipped. It goes with the backup, so it is not shown again on another phone. */
+    var toured
+        get() = prefs.getBoolean("toured", false)
+        set(now) = prefs.edit().putBoolean("toured", now).apply()
     var choices: Choices
         get() = readChoices(prefs.getString("choices", null))
         set(now) = prefs.edit().putString("choices", JSONObject().put("languages", JSONArray(now.languages)).put("artists", JSONArray(now.artists)).put("actors", JSONArray(now.actors)).toString()).apply()
@@ -115,6 +119,7 @@ object Store {
     fun backup(): String = JSONObject().put("app", "Music Player").put("version", 1).apply {
         for (name in listOf("liked", "recent", "playlists", "heard", "diary", "hidden")) put(name, JSONArray(prefs.getString(name, null) ?: "[]"))
         put("choices", JSONObject(prefs.getString("choices", null) ?: "{}"))
+        put("toured", toured)
     }.toString()
 
     /** Adds what is in the file to what is here. Nothing here is lost. Fails before changing anything when the file is not a backup. */
@@ -145,6 +150,7 @@ object Store {
         diary += oldDiary.filter { it.time !in times }
         diary.sortBy { it.time }
         saveDiary()
+        if (all.optBoolean("toured")) toured = true
     }
 
     private fun objects(text: String?) = JSONArray(text ?: "[]").let { all -> (0 until all.length()).map { all.getJSONObject(it) } }

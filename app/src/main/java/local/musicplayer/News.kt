@@ -20,7 +20,7 @@ object News {
             "Updates ask you once, and install after they are downloaded"),
         Version(26, "1.25",
             "This box, which tells you what is new after an update",
-            "A short tour of everything μOnly can do. You find it in Profile, under About")
+            "A tour that walks you through the app and lights up each thing. You find it again in Profile, under About")
     )
     private const val BEFORE = 24L // the last version that did not tell what is new
 
@@ -30,13 +30,13 @@ object News {
     private fun prefs(main: MainActivity) = main.getSharedPreferences("updates", 0)
 
     /** Looks when the app is opened. Someone who has just installed the app has nothing new to read about. */
-    fun look(main: MainActivity) {
+    fun look(main: MainActivity, then: () -> Unit) {
         val info = main.packageManager.getPackageInfo(main.packageName, 0)
         val now = Updates.installed(main).first
         val told = prefs(main).getLong("told", if (info.firstInstallTime == info.lastUpdateTime) now else BEFORE)
         val new = untold(versions, told, now)
         // Told only once the box is closed: after an update some phones open the app twice, and the first screen is thrown away.
-        val done = { prefs(main).edit().putLong("told", now).apply() }
+        val done = { prefs(main).edit().putLong("told", now).apply(); then() }
         if (new.isEmpty()) done() else show(main, new, done)
     }
 
@@ -59,7 +59,7 @@ object News {
         fun lines(one: Version) = one.news.joinToString("\n\n") { "•  $it" }
         box = MaterialAlertDialogBuilder(main).setTitle("What’s new in ${new.first().name}")
             .setMessage(lines(new.first()) + new.drop(1).joinToString("") { "\n\n\nIn ${it.name}\n\n${lines(it)}" })
-            .setPositiveButton("Got it", null).setNeutralButton("Take the tour") { _, _ -> Tour.open(main) }
+            .setPositiveButton("Got it", null).setNeutralButton("Take the tour") { _, _ -> main.startTour() }
             .setOnDismissListener { box = null; on = null; closed() }.show()
     }
 }

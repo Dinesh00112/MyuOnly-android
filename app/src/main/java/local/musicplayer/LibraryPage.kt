@@ -452,6 +452,7 @@ class LibraryPage(private val main: MainActivity) {
 
         fun fill(into: View, entry: Triple<String, String, String>): View {
             val (key, name, about) = entry
+            into.tag = key // the tour finds the row by this
             into.findViewById<TextView>(R.id.name).text = name
             into.findViewById<TextView>(R.id.by).apply { text = about; setTextColor(main.getColor(if (key == STORAGE && Storage.last?.isHigh == true) R.color.accent_red else R.color.dim)) }
             val art = into.findViewById<ImageView>(R.id.art)
