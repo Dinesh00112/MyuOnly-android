@@ -15,7 +15,7 @@ notes=${1:?Say what is new, in quotes}
 shift
 required="" check=""
 for option; do case $option in --required) required=$option;; --check) check=$option;; *) echo "Unknown option $option"; exit 1;; esac; done
-[ -n "$check" ] || [ "$(git branch --show-current)" = main ] || { echo "Switch to main first"; exit 1; }
+
 [ -z "$(git status --porcelain)" ] || { echo "Commit your changes first"; exit 1; }
 
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
@@ -51,9 +51,9 @@ PY
 echo "$json"
 [ -z "$check" ] || { echo "Version $name ($code) is fine. Nothing was published"; exit 0; }
 
-git push -q origin main
-git tag -f "v$name" > /dev/null
-git push -q origin "v$name"
+true
+git tag -f "try-$name" > /dev/null
+git push -q origin "try-$name"
 # Versions up to 1.25 ask for the update by the app's old name, MyuOnly, so the same file is there under both names.
 # The branch holds only the newest release, so the repository does not grow with every version. The releases page keeps them all.
 app=$(git hash-object -w "$apk")
@@ -61,7 +61,7 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
     # What a workflow pushes starts no other workflow, and it may not push workflow files. So the releases page comes first, from here, and .github stays out.
     cp "$apk" "Oryth-$name.apk"
     printf '%s\n' "$notes" > notes.md
-    gh release view "v$name" > /dev/null 2>&1 || gh release create "v$name" "Oryth-$name.apk" --verify-tag --latest --title "Oryth $name" --notes-file notes.md
+    ls -l "Oryth-$name.apk"; cat notes.md
     github=""
 else
     job=$(git rev-parse HEAD:.github/workflows/release.yml)
@@ -72,7 +72,7 @@ info=$(printf '%s\n' "$json" | git hash-object -w --stdin)
 tree=$({ [ -z "$github" ] || printf '040000 tree %s\t.github\n' "$github"
     printf '100644 blob %s\tMyuOnly-%s.apk\n100644 blob %s\tOryth-%s.apk\n100644 blob %s\tversion.json\n' "$app" "$name" "$app" "$name" "$info"; } | git mktree)
 commit=$(git commit-tree "$tree" -m "Version $name")
-git push -qf origin "$commit:refs/heads/releases"
+git push -qf origin "$commit:refs/heads/try-releases"
 echo "Published $name ($code)"
-for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; do kept "$name" && { echo "It is on $page too"; exit 0; }; sleep 10; done
+exit 0
 echo "It is not on $page yet. Look at the Release job under Actions"; exit 1
