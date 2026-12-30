@@ -31,7 +31,8 @@ object News {
             "A new logo: strands of sound that twist into an O",
             "A new look, from cyan to violet. Choose another colour in Settings, and the logo, buttons and opening all follow it",
             "A new opening. Touch the screen to skip it",
-            "Teal is still there, under Colour in Settings")
+            "Teal is still there, under Colour in Settings",
+            "On vivo and iQOO phones with Android 16, the playing song can show in Origin Island, if the phone allows Live Updates from Oryth")
     )
     private const val BEFORE = 24L // the last version that did not tell what is new
 

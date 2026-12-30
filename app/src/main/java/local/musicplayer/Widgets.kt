@@ -87,7 +87,7 @@ object Widgets {
 
     private fun quick() = (Store.recent.take(2) + Store.most + Store.recent + Store.liked).distinctBy { it.id }.take(4)
 
-    private fun press(app: Context, action: String, id: String = ""): PendingIntent = PendingIntent.getBroadcast(
+    internal fun press(app: Context, action: String, id: String = ""): PendingIntent = PendingIntent.getBroadcast(
         app, 0, Intent(app, WidgetPress::class.java).setAction(action).setData(android.net.Uri.parse("widget:$action/$id")), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
     private fun opening(app: Context, action: String?) = PendingIntent.getActivity(
@@ -149,6 +149,10 @@ object Widgets {
         }
         setOnClickPendingIntent(R.id.widget, opening(app, null))
     }
+
+    /** For Origin Island, which shows the same covers. Everything given here is done one after the other. */
+    fun withCover(song: Song, then: (Bitmap?) -> Unit) = drawing.execute { then(cover(song)) }
+    fun inOrder(job: Runnable) = drawing.execute(job)
 
     private fun cover(song: Song): Bitmap? = pictures[song.id] ?: runCatching {
         val bytes = Downloads.cover(song.id)?.readBytes()

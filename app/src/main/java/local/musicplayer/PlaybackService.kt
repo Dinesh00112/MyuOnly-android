@@ -122,6 +122,9 @@ class PlaybackService : MediaSessionService() {
                     keepGoing(player)
                 }
             }
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) OriginIsland.follow(this@PlaybackService, player)
+            }
             override fun onPlayerError(error: PlaybackException) {
                 if (error.isOnlyWhole()) return player.prepare()
                 if (Party.isGuest) return // the main phone chooses the next song
@@ -296,6 +299,7 @@ class PlaybackService : MediaSessionService() {
         finder.shutdownNow()
         screen.removeCallbacksAndMessages(null)
         Widgets.show(this, session.player.currentMediaItem?.toSong(), false)
+        OriginIsland.hide(this)
         session.player.release()
         session.release()
         Lists.settle()
