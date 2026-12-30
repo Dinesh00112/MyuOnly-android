@@ -1,0 +1,21 @@
+# Keeps every version for download on the releases page. publish.sh builds and signs the app on a computer and puts it on the
+# "releases" branch together with this file; this only copies it from there. Nothing is ever removed from the page.
+name: Release
+on:
+  push:
+    branches: [releases]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          v=$(jq -r .versionName version.json)
+          jq -r .notes version.json > notes.md
+          gh release view "v$v" > /dev/null 2>&1 || gh release create "v$v" "MyuOnly-$v.apk" --verify-tag --latest --title "μOnly $v" --notes-file notes.md

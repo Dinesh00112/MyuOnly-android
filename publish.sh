@@ -1,6 +1,7 @@
 #!/bin/sh
 # Publishes the version in app/build.gradle.kts: builds it here, where the signing key is, pushes main,
-# and puts the app and version.json on the "releases" branch, which installed apps read.
+# and puts the app and version.json on the "releases" branch, which installed apps read. From there GitHub
+# adds it to the releases page, which keeps every version.
 #
 #   ./publish.sh "What is new"              an update people may put off
 #   ./publish.sh "What is new" --required   older versions must update before they can be used
@@ -24,6 +25,11 @@ name=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
 grep -q "Version($code, \"$name\"" app/src/main/java/local/musicplayer/News.kt || { echo "Say what is new in $name in News.kt first"; exit 1; }
 old=""
 if git fetch -q origin releases 2>/dev/null; then old=$(git show FETCH_HEAD:version.json); fi
+page=https://github.com/Dinesh00112/MyuOnly-android/releases
+kept() { curl -sfIL -o /dev/null "$page/download/v$1/MyuOnly-$1.apk"; }
+# The branch is about to be replaced, so the version on it has to be on the releases page already.
+last=$(printf '%s' "$old" | sed -n 's/.*"versionName": "\([^"]*\)".*/\1/p')
+[ -z "$last" ] || kept "$last" || { echo "Version $last is not on $page yet. Look at the Release job under Actions first"; exit 1; }
 json=$(OLD="$old" NOTES="$notes" REQUIRED="$required" python3 -I - "$code" "$name" "$apk" <<'PY'
 import hashlib, json, os, sys
 code, name, apk = int(sys.argv[1]), sys.argv[2], sys.argv[3]
@@ -38,10 +44,17 @@ PY
 )
 
 git push -q origin main
-# The branch holds only the newest release, so the repository does not grow with every version.
+git tag -f "v$name" > /dev/null
+git push -q origin "v$name"
+# The branch holds only the newest release, so the repository does not grow with every version. The releases page keeps them all.
 app=$(git hash-object -w "$apk")
 info=$(printf '%s\n' "$json" | git hash-object -w --stdin)
-tree=$(printf '100644 blob %s\tMyuOnly-%s.apk\n100644 blob %s\tversion.json\n' "$app" "$name" "$info" | git mktree)
+job=$(git rev-parse HEAD:.github/workflows/release.yml)
+flows=$(printf '100644 blob %s\trelease.yml\n' "$job" | git mktree)
+github=$(printf '040000 tree %s\tworkflows\n' "$flows" | git mktree)
+tree=$(printf '040000 tree %s\t.github\n100644 blob %s\tMyuOnly-%s.apk\n100644 blob %s\tversion.json\n' "$github" "$app" "$name" "$info" | git mktree)
 commit=$(git commit-tree "$tree" -m "Version $name")
 git push -qf origin "$commit:refs/heads/releases"
 echo "Published $name ($code)"
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; do kept "$name" && { echo "It is on $page too"; exit 0; }; sleep 10; done
+echo "It is not on $page yet. Look at the Release job under Actions"; exit 1

@@ -33,7 +33,8 @@ Android 8.0 or newer. Picking your own colour needs Android 11 or newer.
 
 ## Install
 
-1. Download the APK from this repository's [releases branch](https://github.com/Dinesh00112/MyuOnly-android/tree/releases).
+1. Download the APK from the [releases page](https://github.com/Dinesh00112/MyuOnly-android/releases). The newest version is on top, and older ones stay there.
+   To go back to an older version, remove the newer app first. That also removes its songs and playlists, so save them first.
 2. Open the file on your phone.
 3. When Android asks, allow your browser or file manager to install apps.
 
@@ -83,6 +84,8 @@ to go out, and publish only from `main`. On a new computer, start with `git swit
 On `dev`, raise `versionCode` and `versionName` in `app/build.gradle.kts` and commit. Then merge `dev` into `main` and, on `main`, run `./publish.sh "What is new"`.
 Add `--required` when older versions must update before they can be used. The app is signed on your computer;
 the signing key is never in this repository.
+Installed apps read the `releases` branch, which holds only the newest version. From there the [Release workflow](.github/workflows/release.yml) adds it to the
+[releases page](https://github.com/Dinesh00112/MyuOnly-android/releases), which keeps every version. Do not delete old ones there.
 
 ## Reports from the app
 
