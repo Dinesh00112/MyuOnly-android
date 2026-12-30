@@ -24,6 +24,9 @@
     <color name="tint_teal">#CDE8E4</color>
     <color name="bg">#FFFFFF</color>
     <color name="bar">#F7F2F2F7</color>
+    <color name="glass">#94FFFFFF</color>
+    <color name="sheet">#D9F2F2F7</color>
+    <color name="mark">#17000000</color>
     <color name="panel">#F2F2F7</color>
     <color name="line">#E5E5EA</color>
     <color name="text">#000000</color>
@@ -61,8 +64,15 @@
         <item name="colorOnSurfaceVariant">@color/dim</item>
         <item name="colorOutlineVariant">@color/line</item>
         <item name="chipStyle">@style/Pill</item>
+        <item name="bottomSheetDialogTheme">@style/GlassSheets</item>
         <item name="android:textColorPrimary">@color/text</item>
         <item name="android:textColorSecondary">@color/dim</item>
+    </style>
+    <style name="GlassSheets" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/GlassSheet</item>
+    </style>
+    <style name="GlassSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/sheet</item>
     </style>
     <style name="Pill" parent="Widget.Material3.Chip.Filter">
         <item name="shapeAppearance">@style/PillShape</item>
@@ -170,7 +180,7 @@
     </style>
     <!-- The chosen tab: a solid pill in the chosen colour -->
     <style name="TabMark" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
-        <item name="android:color">@color/line</item>
+        <item name="android:color">@color/mark</item>
         <item name="android:width">72dp</item>
         <item name="android:height">36dp</item>
     </style>

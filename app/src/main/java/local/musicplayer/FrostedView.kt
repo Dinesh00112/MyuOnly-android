@@ -2,15 +2,25 @@ package local.musicplayer
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RenderEffect
 import android.graphics.RenderNode
+import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewTreeObserver
+import androidx.annotation.RequiresApi
 
-/** Shows a blurred copy of what lies behind it, like frosted glass. Before Android 12 it is a plain color. */
+/**
+ * A pane of glass over what lies behind it: blurred, richer in colour, bent along the rim (Android 13)
+ * and with light on its edge. Before Android 12, and with fewer effects, it is a plain color.
+ */
 class FrostedView(context: Context, attributes: AttributeSet) : View(context, attributes), ViewTreeObserver.OnPreDrawListener {
     /** The view to blur. It must not contain this one. */
     var behind: View? = null
@@ -19,7 +29,11 @@ class FrostedView(context: Context, attributes: AttributeSet) : View(context, at
     private var copied = IntArray(4) // where the last copy was taken
     private val mine = IntArray(2)
     private val theirs = IntArray(2)
-    private val radius = 22 * resources.displayMetrics.density
+    private val density = resources.displayMetrics.density
+    private val corner = 36 * density
+    private val shape = Path()
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * density }
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * density; color = 0x26000000 } // so that the pane also shows over white
 
     /** Takes the size its parent gets from the other views, and never makes the parent larger. */
     override fun onMeasure(width: Int, height: Int) {
@@ -27,10 +41,38 @@ class FrostedView(context: Context, attributes: AttributeSet) : View(context, at
         setMeasuredDimension(size(width), size(height))
     }
 
+    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+        if (width == 0 || height == 0) return
+        val round = minOf(corner, height / 2f, width / 2f)
+        shape.reset()
+        shape.addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), round, round, Path.Direction.CW)
+        // Bright where the light falls, at the top left, and faintly again at the opposite corner.
+        val white = 0xFFFFFF
+        rim.shader = LinearGradient(0f, 0f, width * 0.35f, height * 1.4f,
+            intArrayOf(white or (0xD0 shl 24), white or (0x18 shl 24), white or (0x08 shl 24), white or (0x70 shl 24)),
+            floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP)
+        if (Build.VERSION.SDK_INT >= 31) node!!.setRenderEffect(glass(width.toFloat(), height.toFloat(), round))
+    }
+
+    @RequiresApi(31)
+    private fun glass(width: Float, height: Float, round: Float): RenderEffect {
+        val soft = 12 * density
+        var effect = RenderEffect.createBlurEffect(soft, soft, Shader.TileMode.CLAMP)
+        effect = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.8f) }), effect)
+        if (Build.VERSION.SDK_INT >= 33) {
+            val lens = RuntimeShader(LENS)
+            lens.setFloatUniform("size", width, height)
+            lens.setFloatUniform("corner", round)
+            lens.setFloatUniform("edge", 22 * density)
+            lens.setFloatUniform("bend", 26 * density)
+            effect = RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(lens, "content"), effect)
+        }
+        return effect
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (Build.VERSION.SDK_INT >= 31) {
-            node!!.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
             setLayerType(LAYER_TYPE_HARDWARE, null) // the blur is kept until what lies behind it changes
             viewTreeObserver.addOnPreDrawListener(this)
         }
@@ -60,13 +102,39 @@ class FrostedView(context: Context, attributes: AttributeSet) : View(context, at
         } finally {
             node.endRecording()
         }
+        invalidate()
         return true
     }
 
     override fun onDraw(canvas: Canvas) {
         val glass = Build.VERSION.SDK_INT >= 31 && !Phone.light && canvas.isHardwareAccelerated && node!!.hasDisplayList()
+        canvas.save()
+        canvas.clipPath(shape)
         if (glass && Build.VERSION.SDK_INT >= 31) canvas.drawRenderNode(node!!)
-        val tint = context.tint()
-        canvas.drawColor(if (glass) tint and 0xFFFFFF or (0xA6 shl 24) else tint)
+        canvas.drawColor(context.getColor(if (glass) R.color.glass else R.color.bar))
+        canvas.restore()
+        canvas.drawPath(shape, edge)
+        canvas.drawPath(shape, rim) // half of the line falls outside and is cut off by whoever clips the pane
+    }
+
+    private companion object {
+        /** Near the rim the picture is drawn from further inside, the more so the closer to the edge, as a thick pane does. */
+        const val LENS = """
+            uniform shader content;
+            uniform float2 size;
+            uniform float corner;
+            uniform float edge;
+            uniform float bend;
+            float outside(float2 p) {
+                float2 q = abs(p - size * 0.5) - (size * 0.5 - corner);
+                return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
+            }
+            half4 main(float2 p) {
+                float near = clamp(1.0 + outside(p) / edge, 0.0, 1.0);
+                float2 out1 = float2(outside(p + float2(1.0, 0.0)) - outside(p - float2(1.0, 0.0)),
+                                     outside(p + float2(0.0, 1.0)) - outside(p - float2(0.0, 1.0)));
+                return content.eval(p - out1 / max(length(out1), 0.001) * bend * near * near);
+            }
+        """
     }
 }

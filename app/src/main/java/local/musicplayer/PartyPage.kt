@@ -43,7 +43,8 @@ class PartyPage(private val main: MainActivity) {
             setContentView(ScrollView(main).apply { addView(all) })
             behavior.state = BottomSheetBehavior.STATE_EXPANDED
             behavior.skipCollapsed = true
-            setOnDismissListener { all.removeCallbacks(redraw); sheet = null; body = null }
+            setOnDismissListener { all.removeCallbacks(redraw); sheet = null; body = null; main.blurBehind(false) }
+            main.blurBehind(true)
             show()
         }
         draw()

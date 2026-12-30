@@ -127,6 +127,7 @@ class MainActivity : AppCompatActivity() {
         val wide = width >= dp(600)
         rail.visibility = if (wide) View.VISIBLE else View.GONE
         tabs.visibility = if (wide || typing) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.tabGlass).visibility = tabs.visibility
 
         fun side(space: Int, widest: Int) = ((space - dp(widest)) / 2).coerceAtLeast(0)
         fun View.sides(margin: Int) {
@@ -300,7 +301,7 @@ class MainActivity : AppCompatActivity() {
                 }
             })
         }
-        findViewById<FrostedView>(R.id.frost).behind = findViewById(R.id.pages)
+        for (id in listOf(R.id.frost, R.id.tabFrost)) findViewById<FrostedView>(id).behind = findViewById(R.id.under)
         click(R.id.moreFailed) { moreFailed = false; loadMore() }
         click(R.id.albumDownload) { album?.let { download(it.songs) } }
         click(R.id.albumPlay) { album?.let { playAll(it.songs) } }
@@ -715,6 +716,8 @@ class MainActivity : AppCompatActivity() {
             }
         }, LinearLayout.LayoutParams(-1, -2))
         sheet.setContentView(list)
+        blurBehind(true)
+        sheet.setOnDismissListener { blurBehind(false) }
         sheet.show()
     }
 
@@ -722,7 +725,7 @@ class MainActivity : AppCompatActivity() {
         (findViewById<com.google.android.material.chip.ChipGroup>(R.id.qualityChips).getChildAt(Quality.chosen) as? Chip)?.isChecked = true
     }
 
-    private fun blurBehind(on: Boolean) {
+    fun blurBehind(on: Boolean) {
         if (Build.VERSION.SDK_INT < 31 || Phone.light) return
         val screen = findViewById<View>(R.id.root)
         ValueAnimator.ofFloat(if (on) 0f else 1f, if (on) 1f else 0f).setDuration(250).apply {
@@ -1185,7 +1188,7 @@ class MainActivity : AppCompatActivity() {
                 findViewById<View>(R.id.beatMore).visibility = if (light.isChecked) View.GONE else View.VISIBLE
             }
             readBeat()
-            findViewById<View>(R.id.frost).invalidate()
+            for (id in listOf(R.id.frost, R.id.tabFrost)) findViewById<View>(id).invalidate()
         }
     }
 

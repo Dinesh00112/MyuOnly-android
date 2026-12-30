@@ -19,6 +19,9 @@
     <color name="tint_teal">#1F4A45</color>
     <color name="bg">#000000</color>
     <color name="bar">#F71C1C1E</color>
+    <color name="glass">#731C1C1E</color>
+    <color name="sheet">#CC1C1C1E</color>
+    <color name="mark">#2EFFFFFF</color>
     <color name="panel">#1C1C1E</color>
     <color name="line">#38383A</color>
     <color name="text">#FFFFFF</color>
