@@ -119,7 +119,7 @@ class Tour(private val main: MainActivity) {
             Step("Your look", "Pick a dark or light theme and your own colour.", ::settings) { listOf(id(R.id.themes), id(R.id.colours)) },
             Step("Sound quality", "Lower quality uses less data.", ::settings) { listOf(id(R.id.qualityChips)) },
             Step("Keep your library safe", "Sign in with Google to back it up to your own Drive, or save it as a file.", ::settings) { listOf(id(R.id.driveRow), id(R.id.saveBackup), id(R.id.restoreBackup)) },
-            Step("That’s all", "To see this again, open Profile, then Help, then “Take the tour”.", ::home)
+            Step("That’s all", "To see this again, open Library, then Help, then “Take the tour”.", ::home)
         )
     }
 }

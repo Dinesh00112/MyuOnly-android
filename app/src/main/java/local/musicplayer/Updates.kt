@@ -186,7 +186,7 @@ object Updates {
         val at = screen ?: return
         offered = true
         MaterialAlertDialogBuilder(at).setTitle("Install version ${release.name}?")
-            .setMessage("It is already downloaded. Oryth closes once to install it, and music stops. You can also do it later from Profile, under About.")
+            .setMessage("It is already downloaded. Oryth closes once to install it, and music stops. You can also do it later from Library, under About.")
             .setPositiveButton("Install") { _, _ -> start(at, release) }.setNegativeButton("Later", null).show()
     }
 

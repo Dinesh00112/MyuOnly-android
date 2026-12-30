@@ -16,12 +16,12 @@ object News {
             "Five songs download at the same time, and the rest wait in a queue",
             "See how far each download is, how fast it goes and how long it still takes",
             "Pause, cancel or delete one song, or hold and drag to choose many",
-            "New Storage page in Profile: see what uses space and clear it",
+            "New Storage page in Library: see what uses space and clear it",
             "Updates ask you once, and install after they are downloaded"),
         Version(26, "1.25",
             "This box, which tells you what is new after an update",
-            "A Help page in Profile with answers to common questions",
-            "A tour that walks you through the app and lights up each thing. You find it again in Profile, under Help",
+            "A Help page in Library with answers to common questions",
+            "A tour that walks you through the app and lights up each thing. You find it again in Library, under Help",
             "Smoother scrolling, less memory and less battery, also on slower phones",
             "Choose the screen refresh rate in Settings, up to 120 Hz where your phone has it",
             "Fewer effects: a new switch in Settings for slower phones",
@@ -29,7 +29,7 @@ object News {
         Version(27, "2.0",
             "μOnly is now Oryth, said “Oh-rith”. It is the same app, with your songs, playlists and history as they were",
             "A new logo: strands of sound that twist into an O",
-            "A new look, from cyan to violet. Choose another colour in Settings, and the logo, buttons and opening all follow it",
+            "A cleaner look with large titles. Choose another colour in Settings, and the logo, buttons and opening all follow it",
             "A new opening. Touch the screen to skip it",
             "Teal is still there, under Colour in Settings",
             "On vivo and iQOO phones with Android 16, the playing song can show in Origin Island, if the phone allows Live Updates from Oryth")
@@ -71,7 +71,7 @@ object News {
         fun lines(one: Version) = one.news.joinToString("\n\n") { "•  $it" }
         box = MaterialAlertDialogBuilder(main).setTitle("What’s new in ${new.first().name}")
             .setMessage(lines(new.first()) + new.drop(1).joinToString("") { "\n\n\nIn ${it.name}\n\n${lines(it)}" })
-            .setPositiveButton("Got it", null).setNeutralButton("Take the tour") { _, _ -> main.startTour() }
+            .setPositiveButton("Got it", null).apply { if (!Store.toured) setNeutralButton("Take the tour") { _, _ -> main.startTour() } }
             .setOnDismissListener { box = null; on = null; closed() }.show()
     }
 }

@@ -354,7 +354,9 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         Updates.screen = this
         Updates.seen(this)
-        if (!asking) News.look(this) { if (Store.isSetUp && !Store.toured) tour.open { Updates.look(this) } else Updates.look(this) }
+        // Boxes about an update wait for the opening to end. The tour is only for someone who has neither finished nor skipped it.
+        val tell = { if (!asking) News.look(this) { if (Store.isSetUp && !Store.toured) tour.open { Updates.look(this) } else Updates.look(this) } }
+        if (opening?.isRunning == true) afterOpening = tell else tell()
         val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         connecting = future
         future.addListener({
@@ -475,12 +477,15 @@ class MainActivity : AppCompatActivity() {
             app.scaleY = 1f
             splash.visibility = View.GONE
             WindowCompat.getInsetsController(window, splash).run { isAppearanceLightStatusBars = !isNight; isAppearanceLightNavigationBars = !isNight }
+            afterOpening?.invoke()
+            afterOpening = null
         }
         opening = film
         splash.setOnClickListener { skipped = true }
         film.start()
     }
     private var opening: android.animation.Animator? = null
+    private var afterOpening: (() -> Unit)? = null
 
     private val isNight get() = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
 
@@ -606,7 +611,7 @@ class MainActivity : AppCompatActivity() {
         if (fresh.isEmpty()) return say("Already downloaded")
         askForNotices(forDownload = true)
         Downloads.add(this, fresh)
-        say(if (fresh.size == 1) "Downloading. See Profile, Downloads." else "Downloading ${fresh.size} songs${if (fresh.size > Downloads.AT_ONCE) ", ${Downloads.AT_ONCE} at a time" else ""}. See Profile, Downloads.")
+        say(if (fresh.size == 1) "Downloading. See Library, Downloads." else "Downloading ${fresh.size} songs${if (fresh.size > Downloads.AT_ONCE) ", ${Downloads.AT_ONCE} at a time" else ""}. See Library, Downloads.")
     }
 
     // The three-dot menu
@@ -1215,6 +1220,7 @@ class MainActivity : AppCompatActivity() {
                 shape = android.graphics.drawable.GradientDrawable.OVAL; setSize(dp(32), dp(32))
                 // Your own colour shows as all the colours together.
                 if (accent == Accent.Custom) { gradientType = android.graphics.drawable.GradientDrawable.SWEEP_GRADIENT; colors = intArrayOf(0xFFFF4444.toInt(), 0xFFFFCC33.toInt(), 0xFF44DD66.toInt(), 0xFF33CCFF.toInt(), 0xFF6666FF.toInt(), 0xFFEE44CC.toInt(), 0xFFFF4444.toInt()) }
+                else if (accent == Accent.Brand) setColor(getColor(R.color.accent))
                 else { orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR; colors = accent.ends(ownColour).toList().toIntArray() }
             }
             if (accent.ordinal == chosen) dot.setStroke(dp(3), getColor(R.color.text))
@@ -1625,12 +1631,16 @@ class MainActivity : AppCompatActivity() {
         homeShown = now
         rowMissing = false
         home.removeAllViews()
-        home.addView(ImageView(this).apply {
-            setImageResource(R.drawable.wordmark)
-            scaleType = ImageView.ScaleType.FIT_START
-            contentDescription = "Oryth"
-            ViewCompat.setAccessibilityHeading(this, true)
-        }, LinearLayout.LayoutParams(-2, dp(38)).apply { setMargins(dp(20), dp(16), dp(20), dp(12)) })
+        val top = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(4)) }
+        top.addView(heading("Home", 34f).apply { setPadding(0, 0, 0, 0); ViewCompat.setAccessibilityHeading(this, true) }, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(TextView(this).apply {
+            text = DriveBackup.account.take(1).uppercase().ifEmpty { "O" }
+            textSize = 17f; gravity = android.view.Gravity.CENTER; setTextColor(accent()); setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setBackgroundResource(R.drawable.avatar)
+            contentDescription = "Library and account"
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); show(Page.PLAYLIST) }
+        }, LinearLayout.LayoutParams(dp(40), dp(40)))
+        home.addView(top)
 
         val chips = LinearLayout(this).apply { setPadding(dp(16), 0, dp(16), dp(4)) }
         for (name in languages) chips.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
@@ -1839,7 +1849,7 @@ class MainActivity : AppCompatActivity() {
         val open = layoutInflater.inflate(R.layout.forward, home, false)
         val head = LinearLayout(this).apply {
             gravity = android.view.Gravity.CENTER_VERTICAL
-            addView(heading(title, 22f), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(heading(title, 22f).apply { setPadding(dp(20), dp(20), 0, dp(8)) }, LinearLayout.LayoutParams(-2, -2))
             addView(open)
         }
         open.contentDescription = "More: $title"
@@ -1866,7 +1876,7 @@ class MainActivity : AppCompatActivity() {
                 if (row.getTag(R.id.home) == true) {
                     val wide = resources.getDimensionPixelSize(R.dimen.card_first)
                     layoutParams.width = wide
-                    findViewById<View>(R.id.art).layoutParams.run { width = wide - dp(16); height = wide - dp(16) }
+                    findViewById<View>(R.id.art).layoutParams.run { width = wide - dp(16); height = (wide - dp(16)) * 5 / 4 }
                     findViewById<TextView>(R.id.name).textSize = 18f
                     findViewById<TextView>(R.id.by).textSize = 14f
                 }

@@ -1,4 +1,4 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="76dp"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="68dp"
     android:gravity="center_vertical" android:paddingHorizontal="14dp" android:background="?android:selectableItemBackground">
     <ImageView android:id="@+id/art" android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/tile" android:scaleType="centerInside" android:importantForAccessibility="no" />
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="14dp">

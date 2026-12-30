@@ -264,7 +264,7 @@ object Downloads {
         if (running.isNotEmpty()) return show()
         service = null
         screen.removeCallbacks(ticker)
-        if (failed.isNotEmpty() || failuresInARow >= AT_ONCE) problem(if (folder.usableSpace < 20_000_000) "The phone is full, so the downloads stopped. See Profile, Storage." else "Downloads stopped. They go on the next time you open the app with internet.")
+        if (failed.isNotEmpty() || failuresInARow >= AT_ONCE) problem(if (folder.usableSpace < 20_000_000) "The phone is full, so the downloads stopped. See Library, Storage." else "Downloads stopped. They go on the next time you open the app with internet.")
         from.finish()
     }
 

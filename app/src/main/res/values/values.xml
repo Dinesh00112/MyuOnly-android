@@ -23,18 +23,18 @@
     <color name="on_accent_teal">#FFFFFF</color>
     <color name="tint_teal">#CDE8E4</color>
     <color name="bg">#FFFFFF</color>
-    <color name="panel">#F3F3F8</color>
-    <color name="line">#E1E1EA</color>
-    <color name="text">#12121A</color>
-    <color name="dim">#5D5D6B</color>
-    <color name="accent">#5A2FE0</color>
+    <color name="panel">#F2F2F7</color>
+    <color name="line">#E5E5EA</color>
+    <color name="text">#000000</color>
+    <color name="dim">#6C6C70</color>
+    <color name="accent">#007AFF</color>
     <color name="on_accent">#FFFFFF</color>
-    <color name="brand">#3D9BFF</color>
+    <color name="brand">#007AFF</color>
     <color name="splash">#0B0B10</color>
-    <color name="tint">#DFE0FF</color>
-    <color name="full_bg">#F3F3F8</color>
-    <color name="full_text">#12121A</color>
-    <color name="full_dim">#4B4B59</color>
+    <color name="tint">#E3F0FF</color>
+    <color name="full_bg">#F2F2F7</color>
+    <color name="full_text">#000000</color>
+    <color name="full_dim">#3C3C43</color>
     <color name="full_track">#4012121A</color>
     <color name="full_pill">#2212121A</color>
     <color name="full_on_button">#FFFFFF</color>
@@ -169,8 +169,8 @@
     </style>
     <!-- The chosen tab: a solid pill in the chosen colour -->
     <style name="TabMark" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
-        <item name="android:color">?attr/colorPrimary</item>
-        <item name="android:width">64dp</item>
+        <item name="android:color">@color/line</item>
+        <item name="android:width">72dp</item>
         <item name="android:height">36dp</item>
     </style>
     <style name="Divider">

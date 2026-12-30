@@ -75,7 +75,7 @@ class PartyPage(private val main: MainActivity) {
                         text = "${Party.code.take(3)} ${Party.code.drop(3)}"; textSize = 36f; letterSpacing = 0.1f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD); setTextColor(main.accent())
                         contentDescription = "Code " + Party.code.toList().joinToString(" ")
                     }, space(12))
-                    words("On the other phones, open Profile, Party mode, then scan this or type the code. " + if (Party.isOnline) "They can be on mobile data or any Wi-Fi." else "This phone has no internet now, so they must be on the same Wi-Fi or on its hotspot.")
+                    words("On the other phones, open Library, Party mode, then scan this or type the code. " + if (Party.isOnline) "They can be on mobile data or any Wi-Fi." else "This phone has no internet now, so they must be on the same Wi-Fi or on its hotspot.")
                 }
                 people(if (Party.people.isEmpty()) "Nobody has joined yet" else "${Party.people.size} of ${Party.MOST} joined")
                 button("End the party") { Party.end() }

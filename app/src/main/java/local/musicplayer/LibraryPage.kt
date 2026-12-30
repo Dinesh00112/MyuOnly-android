@@ -405,7 +405,7 @@ class LibraryPage(private val main: MainActivity) {
         val list = playlist()
         view<ImageView>(R.id.closeCollection).apply {
             setImageResource(if (selecting) R.drawable.ic_close else R.drawable.ic_back)
-            contentDescription = if (selecting) "Stop selecting" else if (main.beforeQueue != null) "Back to the player" else if (main.isHome) "Back to Home" else "Back to Profile"
+            contentDescription = if (selecting) "Stop selecting" else if (main.beforeQueue != null) "Back to the player" else if (main.isHome) "Back to Home" else "Back to Library"
         }
         view<TextView>(R.id.collectionName).text = if (selecting) "${chosen.size} selected" else title
         view<TextView>(R.id.collectionSize).text = when {
@@ -470,7 +470,7 @@ class LibraryPage(private val main: MainActivity) {
 
         /** Rows that belong together stand on one rounded panel. */
         fun panel(rows: List<Triple<String, String, String>>) {
-            val card = MaterialCardView(main).apply { radius = dp(28).toFloat(); cardElevation = 0f; strokeWidth = 0; setCardBackgroundColor(main.getColor(R.color.panel)) }
+            val card = MaterialCardView(main).apply { radius = dp(28).toFloat(); cardElevation = 0f; strokeWidth = 0; setCardBackgroundColor(0) }
             val inside = LinearLayout(main).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
             for (entry in rows) inside.addView(fill(main.layoutInflater.inflate(R.layout.entry, inside, false), entry))
             card.addView(inside)
@@ -488,12 +488,8 @@ class LibraryPage(private val main: MainActivity) {
         }
 
         panel(listOf(byKey.getValue(ACCOUNT)))
-        heading("My library")
-        for (pair in listOf(listOf(LIKED, DOWNLOADS), listOf(RECENT, MOST))) {
-            val line = LinearLayout(main)
-            for (key in pair) line.addView(fill(main.layoutInflater.inflate(R.layout.library_card, line, false), byKey.getValue(key)))
-            place.addView(line)
-        }
+        heading("Your music")
+        panel(listOf(LIKED, DOWNLOADS, RECENT, MOST).map { byKey.getValue(it) })
         panel(listOf(PARTY, MOOD, QUEUE).map { byKey.getValue(it) })
         heading("Playlists", com.google.android.material.button.MaterialButton(main, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             text = "New playlist"; setIconResource(R.drawable.ic_add); iconTint = textColors
