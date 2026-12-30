@@ -2100,9 +2100,11 @@ class MainActivity : AppCompatActivity() {
     /** The cover, blurred behind the full player. It is shrunk first, which also blurs it on phones without blur effects. */
     private fun showBackdrop(song: Song) {
         val url = coverUrl(song, 160)
-        val cover = covers[url]
-        if (cover == null || shownCover == url) return
+        val kept = covers[url]
+        if (kept == null || shownCover == url) return
         shownCover = url
+        // An upload without an album cover has the same picture for every size, so this may be one that only the screen can read.
+        val cover = if (Build.VERSION.SDK_INT >= 26 && kept.config == Bitmap.Config.HARDWARE) kept.copy(Bitmap.Config.ARGB_8888, false) ?: return else kept
         artColour = lively(Bitmap.createScaledBitmap(cover, 1, 1, true).getPixel(0, 0))
         paintGlow()
         val view = findViewById<ImageView>(R.id.backdrop)
