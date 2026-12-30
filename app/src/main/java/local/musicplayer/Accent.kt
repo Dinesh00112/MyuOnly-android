@@ -50,7 +50,7 @@ fun applyOwnColour(context: Context, colour: Int) {
         R.color.tint_custom to ColorUtils.blendARGB(context.getColor(R.color.bg), accent, 0.28f)))
 }
 
-private fun Context.themed(attribute: Int) = TypedValue().also { theme.resolveAttribute(attribute, it, true) }.data
+fun Context.themed(attribute: Int) = TypedValue().also { theme.resolveAttribute(attribute, it, true) }.data
 
 /** The chosen colour. Only an activity's context knows it. */
 fun Context.accent() = themed(androidx.appcompat.R.attr.colorPrimary)

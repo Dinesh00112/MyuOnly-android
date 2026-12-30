@@ -26,6 +26,8 @@
     <color name="bar">#F7F2F2F7</color>
     <color name="glass">#94FFFFFF</color>
     <color name="sheet">#D9F2F2F7</color>
+    <color name="field">#A6E9E9F0</color>
+    <color name="pane">#12787880</color>
     <color name="mark">#17000000</color>
     <color name="panel">#F2F2F7</color>
     <color name="line">#E5E5EA</color>
@@ -64,6 +66,7 @@
         <item name="colorOnSurfaceVariant">@color/dim</item>
         <item name="colorOutlineVariant">@color/line</item>
         <item name="chipStyle">@style/Pill</item>
+        <item name="materialAlertDialogTheme">@style/GlassDialogs</item>
         <item name="bottomSheetDialogTheme">@style/GlassSheets</item>
         <item name="android:textColorPrimary">@color/text</item>
         <item name="android:textColorSecondary">@color/dim</item>
@@ -74,9 +77,14 @@
     <style name="GlassSheet" parent="Widget.Material3.BottomSheet.Modal">
         <item name="backgroundTint">@color/sheet</item>
     </style>
+    <style name="GlassDialogs" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurfaceContainerHigh">@color/sheet</item>
+        <item name="android:backgroundDimAmount">0.22</item>
+    </style>
     <style name="Pill" parent="Widget.Material3.Chip.Filter">
         <item name="shapeAppearance">@style/PillShape</item>
         <item name="chipStrokeColor">@color/line</item>
+        <item name="chipBackgroundColor">@color/chip_glass</item>
     </style>
     <style name="PillShape" parent="">
         <item name="cornerFamily">rounded</item>

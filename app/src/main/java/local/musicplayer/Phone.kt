@@ -25,6 +25,11 @@ object Phone {
         get() = prefs.getBoolean("light", weak)
         set(on) = prefs.edit().putBoolean("light", on).apply()
 
+    /** How the glass looks: 0 mostly blur, 1 in between, 2 as real glass does, more shine and less blur. */
+    var glass: Int
+        get() = prefs.getInt("glass", 1).coerceIn(0, 2)
+        set(how) = prefs.edit().putInt("glass", how).apply()
+
     /** Times a second the screen is renewed, as the person chose. 0 follows the phone. */
     var rate: Int
         get() = prefs.getInt("screen rate", 0)

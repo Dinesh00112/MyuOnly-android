@@ -344,7 +344,7 @@ class LibraryPage(private val main: MainActivity) {
         main.updateBack()
     }
 
-    fun setRoom(room: Int) { for (id in listOf(R.id.library, R.id.songs)) view<View>(id).setPadding(0, 0, 0, room) }
+    fun setRoom(room: Int) { for (id in listOf(R.id.library, R.id.songs)) view<View>(id).run { setPadding(0, paddingTop, 0, room) } }
 
     fun draw() {
         if (dragging) return
@@ -463,7 +463,7 @@ class LibraryPage(private val main: MainActivity) {
             val art = into.findViewById<ImageView>(R.id.art)
             val first = lists.firstOrNull { it.id == key }?.songs?.firstOrNull()
             if (first != null) { art.clipToOutline = true; art.scaleType = ImageView.ScaleType.CENTER_CROP; main.showCover(art, first, 160) }
-            else { art.setImageResource(icons[key] ?: R.drawable.ic_list); art.setColorFilter(main.accent()) }
+            else { art.setImageResource(icons[key] ?: R.drawable.ic_list); art.setColorFilter(main.accent()); art.background = GlassDrawable(main, 16 * main.resources.displayMetrics.density, R.color.field) }
             into.setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else if (key == HELP) HelpPage.open(main) else if (key == ABOUT) AboutPage.open(main) else if (key == STORAGE) Storage.open(main) else if (key == ACCOUNT) main.signIn.touched() else open(key) }
             return into
         }

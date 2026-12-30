@@ -24,6 +24,8 @@ import androidx.annotation.RequiresApi
 class FrostedView(context: Context, attributes: AttributeSet) : View(context, attributes), ViewTreeObserver.OnPreDrawListener {
     /** The view to blur. It must not contain this one. */
     var behind: View? = null
+    /** What lies further back still. It moves on its own and is taken as it is whenever the copy is renewed. */
+    var waves: WavesView? = null
 
     private val node = if (Build.VERSION.SDK_INT >= 31) RenderNode("frosted") else null
     private var copied = IntArray(4) // where the last copy was taken
@@ -54,17 +56,24 @@ class FrostedView(context: Context, attributes: AttributeSet) : View(context, at
         if (Build.VERSION.SDK_INT >= 31) node!!.setRenderEffect(glass(width.toFloat(), height.toFloat(), round))
     }
 
+    /** Takes the chosen strength of glass. */
+    fun renew() {
+        onSizeChanged(width, height, width, height)
+        copied = IntArray(4)
+        invalidate()
+    }
+
     @RequiresApi(31)
     private fun glass(width: Float, height: Float, round: Float): RenderEffect {
-        val soft = 12 * density
+        val soft = Glass.blur * density
         var effect = RenderEffect.createBlurEffect(soft, soft, Shader.TileMode.CLAMP)
         effect = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.8f) }), effect)
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= 33 && Glass.bend > 0f) {
             val lens = RuntimeShader(LENS)
             lens.setFloatUniform("size", width, height)
             lens.setFloatUniform("corner", round)
             lens.setFloatUniform("edge", 22 * density)
-            lens.setFloatUniform("bend", 26 * density)
+            lens.setFloatUniform("bend", Glass.bend * density)
             effect = RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(lens, "content"), effect)
         }
         return effect
@@ -97,6 +106,13 @@ class FrostedView(context: Context, attributes: AttributeSet) : View(context, at
         try {
             canvas.drawColor(context.getColor(R.color.bg))
             canvas.clipRect(0, 0, width, height) // what lies elsewhere is skipped
+            waves?.let { far ->
+                val back = IntArray(2).also(far::getLocationInWindow)
+                canvas.save()
+                canvas.translate((back[0] - mine[0]).toFloat(), (back[1] - mine[1]).toFloat())
+                far.paintWaves(canvas)
+                canvas.restore()
+            }
             canvas.translate((theirs[0] - mine[0]).toFloat(), (theirs[1] - mine[1]).toFloat())
             view.draw(canvas)
         } finally {
@@ -111,7 +127,9 @@ class FrostedView(context: Context, attributes: AttributeSet) : View(context, at
         canvas.save()
         canvas.clipPath(shape)
         if (glass && Build.VERSION.SDK_INT >= 31) canvas.drawRenderNode(node!!)
-        canvas.drawColor(context.getColor(if (glass) R.color.glass else R.color.bar))
+        canvas.drawColor(if (glass) Glass.tint(context.getColor(R.color.glass)) else context.getColor(R.color.bar))
+        if (glass && Glass.shine > 0) canvas.drawPaint(Glass.sheen(height.toFloat()))
+        rim.strokeWidth = 2 * density * Glass.rimWidth
         canvas.restore()
         canvas.drawPath(shape, edge)
         canvas.drawPath(shape, rim) // half of the line falls outside and is cut off by whoever clips the pane

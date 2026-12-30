@@ -147,6 +147,7 @@ class SearchStart(private val main: MainActivity) {
         for (pair in main.browse.chunked(2)) {
             val line = LinearLayout(main).apply { setPadding(main.dp(14), 0, main.dp(14), 0) }
             for ((title, words) in pair) line.addView(MaterialCardView(main).apply {
+                foreground = GlassDrawable(main, 18 * main.resources.displayMetrics.density, R.color.pane)
                 radius = main.dp(24).toFloat(); cardElevation = 0f; strokeWidth = 0
                 setCardBackgroundColor(main.getColor(R.color.panel))
                 addView(TextView(main).apply { text = title; textSize = 16f; typeface = android.graphics.Typeface.create("sans-serif-medium", 0); setTextColor(main.getColor(R.color.text)); gravity = android.view.Gravity.CENTER_VERTICAL; minHeight = main.dp(72); setPadding(main.dp(16), main.dp(8), main.dp(12), main.dp(8)) }, ViewGroup.LayoutParams(-1, -1))

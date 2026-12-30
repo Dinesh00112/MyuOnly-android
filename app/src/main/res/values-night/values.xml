@@ -21,6 +21,8 @@
     <color name="bar">#F71C1C1E</color>
     <color name="glass">#731C1C1E</color>
     <color name="sheet">#CC1C1C1E</color>
+    <color name="field">#8C2C2C2E</color>
+    <color name="pane">#1FFFFFFF</color>
     <color name="mark">#2EFFFFFF</color>
     <color name="panel">#1C1C1E</color>
     <color name="line">#38383A</color>

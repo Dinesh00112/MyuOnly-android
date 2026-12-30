@@ -209,6 +209,29 @@ class MainActivity : AppCompatActivity() {
             if (bottom - top != oldBottom - oldTop) view.post { roomBelow(view.height) }
         }
         onBackPressedDispatcher.addCallback(this, back)
+        // The tops of Search and of a list of songs are glass too: what scrolls begins below them and runs under them.
+        for (id in listOf(R.id.frost, R.id.tabFrost, R.id.searchFrost, R.id.collectionFrost)) findViewById<FrostedView>(id).waves = findViewById(R.id.waves)
+        fun under(top: Int, frost: Int, behind: Int, then: (Int) -> Unit) {
+            findViewById<FrostedView>(frost).behind = findViewById(behind)
+            findViewById<View>(top).addOnLayoutChangeListener { view, _, _, _, bottom, _, _, _, oldBottom ->
+                if (bottom != oldBottom) view.post { then(bottom + (view.parent as View).top) }
+            }
+        }
+        under(R.id.searchTop, R.id.searchFrost, R.id.searchReload) { room ->
+            for (id in listOf(R.id.results, R.id.searchStart, R.id.suggestions, R.id.note)) findViewById<View>(id).updatePadding(top = room + if (id == R.id.note) dp(20) else 0)
+            findViewById<SwipeRefreshLayout>(R.id.searchReload).setProgressViewOffset(false, room - dp(48), room + dp(16))
+        }
+        under(R.id.collectionTop, R.id.collectionFrost, R.id.songsUnder) { room ->
+            findViewById<View>(R.id.songs).updatePadding(top = room)
+            findViewById<View>(R.id.empty).updatePadding(top = room + dp(20))
+        }
+        findViewById<View>(R.id.query).background = GlassDrawable(this, tone = R.color.field)
+        for (id in listOf(R.id.downloadsNow, R.id.storagePanel, R.id.storageList)) findViewById<View>(id)?.background = GlassDrawable(this, 24 * resources.displayMetrics.density, R.color.field)
+        findViewById<View>(R.id.tools).background = GlassDrawable(this)
+        for (id in listOf(R.id.play, R.id.prev, R.id.next)) findViewById<View>(id).apply {
+            val ripple = background
+            background = android.graphics.drawable.LayerDrawable(listOfNotNull(GlassDrawable(this@MainActivity), ripple).toTypedArray())
+        }
         for (id in listOf(R.id.miniArt, R.id.fullArt, R.id.calmArt)) findViewById<View>(id).clipToOutline = true
 
         tabs.setOnItemSelectedListener { item ->
@@ -291,7 +314,7 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<ListView>(R.id.results).apply {
             addHeaderView(layoutInflater.inflate(R.layout.album, this, false), null, true) // selectable, or the list would open below it
-            addFooterView(layoutInflater.inflate(R.layout.more, this, false), null, false)
+            addFooterView(layoutInflater.inflate(R.layout.more, this, false).also { it.findViewById<ProgressBar>(R.id.moreSpinner).indeterminateDrawable = LiquidDrawable(themed(R.attr.shineFrom), themed(R.attr.shineTo)) }, null, false)
             adapter = resultAdapter
             setOnItemClickListener { _, _, index, _ -> results.getOrNull(index - headerViewsCount)?.let { Haptics.play(Haptics.Kind.TAP); playNow(it) } }
             setOnScrollListener(object : android.widget.AbsListView.OnScrollListener {
@@ -623,7 +646,7 @@ class MainActivity : AppCompatActivity() {
 
     /** [inQueue] is the song's place when the menu is opened from the queue, and [inPlaylist] the playlist it is opened from. */
     fun showOptions(song: Song, inQueue: Int? = null, inPlaylist: String? = null, inPlayer: Boolean = false) {
-        val sheet = BottomSheetDialog(this)
+        lateinit var sheet: android.app.Dialog
         val view = layoutInflater.inflate(R.layout.sheet, null)
         view.findViewById<TextView>(R.id.name).text = song.title
         view.findViewById<TextView>(R.id.by).text = "${song.channel}  ${clock(song.seconds)}"
@@ -680,16 +703,14 @@ class MainActivity : AppCompatActivity() {
             Store.playlists.firstOrNull { it.id == inPlaylist }?.let { list -> Store.setSongs(list.id, list.songs.filter { it.id != song.id }) }
             draw()
         }
-        sheet.setContentView(view)
-        blurBehind(true)
-        sheet.setOnDismissListener { blurBehind(false) }
+        sheet = popup(this, view)
         sheet.show()
     }
 
     /** The quality choices, each with a line saying what it is for. */
     private fun chooseQuality() {
         val saved = player?.currentMediaItem?.let { Downloads.file(it.mediaId) } != null
-        val sheet = BottomSheetDialog(this)
+        lateinit var sheet: android.app.Dialog
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(20), dp(12), dp(20)) }
         list.addView(TextView(this).apply { text = "Sound quality"; textSize = 20f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.text)); setPadding(dp(12), 0, dp(12), dp(12)) })
         val hints = listOf(if (saved) "This song is downloaded, in the best quality" else if (Quality.chosen == 0 && Quality.now > 0) "Follows your internet speed. Now ${Quality.now} kbps" else "Follows your internet speed",
@@ -715,9 +736,7 @@ class MainActivity : AppCompatActivity() {
                 if (saved) say("This song is downloaded, so it stays in the best quality")
             }
         }, LinearLayout.LayoutParams(-1, -2))
-        sheet.setContentView(list)
-        blurBehind(true)
-        sheet.setOnDismissListener { blurBehind(false) }
+        sheet = popup(this, android.widget.ScrollView(this).apply { addView(list) })
         sheet.show()
     }
 
@@ -725,12 +744,20 @@ class MainActivity : AppCompatActivity() {
         (findViewById<com.google.android.material.chip.ChipGroup>(R.id.qualityChips).getChildAt(Quality.chosen) as? Chip)?.isChecked = true
     }
 
-    fun blurBehind(on: Boolean) {
+    // A popup, sheet or question takes the focus. The screen behind it is then seen through glass.
+    override fun onWindowFocusChanged(focused: Boolean) {
+        super.onWindowFocusChanged(focused)
+        if (focused == blurred) blurBehind(!focused)
+    }
+    private var blurred = false
+
+    private fun blurBehind(on: Boolean) {
+        blurred = on
         if (Build.VERSION.SDK_INT < 31 || Phone.light) return
         val screen = findViewById<View>(R.id.root)
         ValueAnimator.ofFloat(if (on) 0f else 1f, if (on) 1f else 0f).setDuration(250).apply {
             addUpdateListener {
-                val radius = 40f * (it.animatedValue as Float)
+                val radius = floatArrayOf(60f, 40f, 16f)[Phone.glass] * (it.animatedValue as Float)
                 screen.setRenderEffect(if (radius < 1f) null else RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
             }
         }.start()
@@ -1101,6 +1128,12 @@ class MainActivity : AppCompatActivity() {
             isChecked = themeOf(context) == mode
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (themeOf(context) != mode) setTheme(mode, this) }
         })
+        findViewById<View>(R.id.glassChoice).visibility = if (Phone.light || Build.VERSION.SDK_INT < 31) View.GONE else View.VISIBLE
+        val glasses = findViewById<com.google.android.material.chip.ChipGroup>(R.id.glassChips).apply { isSingleSelection = true; isSelectionRequired = true }
+        Glass.NAMES.forEachIndexed { i, words -> glasses.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
+            id = View.generateViewId(); text = words; isCheckable = true; isChecked = Phone.glass == i
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); Phone.glass = i; Glass.renew(window.decorView) }
+        }) }
         val qualities = findViewById<com.google.android.material.chip.ChipGroup>(R.id.qualityChips).apply { isSingleSelection = true; isSelectionRequired = true }
         listOf("Auto", "Low", "Medium", "High").forEachIndexed { i, words -> qualities.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
             id = View.generateViewId(); text = words; isCheckable = true; isChecked = Quality.chosen == i; setOnClickListener { Haptics.play(Haptics.Kind.TAP); Quality.chosen = i }
@@ -1782,6 +1815,8 @@ class MainActivity : AppCompatActivity() {
         for (id in listOf(R.id.homePage, R.id.searchReload)) findViewById<SwipeRefreshLayout>(id).apply {
             setColorSchemeColors(accent())
             setProgressBackgroundColorSchemeColor(getColor(R.color.panel))
+            // The circle's picture is changed for flowing strands.
+            for (i in 0 until childCount) (getChildAt(i) as? ImageView)?.setImageDrawable(LiquidDrawable(themed(R.attr.shineFrom), themed(R.attr.shineTo)))
         }
         val search = findViewById<SwipeRefreshLayout>(R.id.searchReload)
         search.setOnChildScrollUpCallback { _, _ -> suggesting || lastSearch.isEmpty() || findViewById<View>(R.id.results).canScrollVertically(-1) }
@@ -1932,6 +1967,11 @@ class MainActivity : AppCompatActivity() {
 
     fun sideways(row: View) = SidewaysScroll(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
     fun dp(size: Int) = (size * resources.displayMetrics.density).toInt()
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) findViewById<WavesView>(R.id.waves).stir()
+        return super.dispatchTouchEvent(event)
+    }
 
     private fun roomBelow(room: Int) {
         findViewById<View>(R.id.home).updatePadding(bottom = dp(16) + room)
