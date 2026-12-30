@@ -72,7 +72,7 @@
             android:layout_gravity="bottom" android:layout_marginHorizontal="8dp" android:layout_marginBottom="6dp" android:visibility="gone" app:cardBackgroundColor="@android:color/transparent" app:cardCornerRadius="26dp">
             <local.musicplayer.FrostedView android:id="@+id/frost" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
             <local.musicplayer.MiniGlow android:id="@+id/miniGlow" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0" android:importantForAccessibility="no" />
-            <LinearLayout android:background="@drawable/gloss" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
             <LinearLayout android:layout_width="match_parent" android:layout_height="72dp" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="8dp">
                 <ImageView android:id="@+id/miniArt" android:layout_width="50dp" android:layout_height="50dp" android:background="@drawable/cover" android:scaleType="centerCrop" android:importantForAccessibility="no" />
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingHorizontal="12dp">

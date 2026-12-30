@@ -13,8 +13,6 @@
     <color name="shine_orange_to">#FF8A6B</color>
     <color name="shine_red_from">#FFAA7A</color>
     <color name="shine_red_to">#FF7FA6</color>
-    <color name="gloss">#1FFFFFFF</color>
-    <color name="rim">#26FFFFFF</color>
     <color name="quiet">#383846</color>
     <color name="accent_teal">#3CCFBD</color>
     <color name="on_accent_teal">#08211E</color>
