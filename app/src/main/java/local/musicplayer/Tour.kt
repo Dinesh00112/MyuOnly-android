@@ -35,7 +35,7 @@ class Tour(private val main: MainActivity) {
         if (after != null) ended = after
         if (isOpen) return
         waiting = true
-        AboutPage.close()
+        HelpPage.close()
         main.updateBack()
         start()
     }
@@ -114,12 +114,12 @@ class Tour(private val main: MainActivity) {
             Step("Liked songs", "Every song you give a heart is here. Your history is just below.", ::profile) { listOf(entry(LibraryPage.LIKED)) },
             Step("Party mode", "Play the same music on up to 10 more phones. The others scan a code to join.", ::profile) { listOf(entry(LibraryPage.PARTY)) },
             Step("My mood and queue", "See your mood from your music, with a weekly report. The queue lets you drag songs into any order.", ::profile) { listOf(entry(LibraryPage.MOOD), entry(LibraryPage.QUEUE)) },
-            Step("Storage and About", "See what uses space and clear it. About has updates, what is new, this tour and a place to report a problem.", ::profile) { listOf(entry(LibraryPage.STORAGE), entry(LibraryPage.ABOUT)) },
+            Step("Storage, Help and About", "See what uses space and clear it. Help has answers and this tour. About has updates and what is new.", ::profile) { listOf(entry(LibraryPage.STORAGE), entry(LibraryPage.HELP), entry(LibraryPage.ABOUT)) },
             Step("Settings", "This button opens the settings. Let’s look inside.", ::profile) { listOf(id(R.id.openSettings)) },
             Step("Your look", "Pick a dark or light theme and your own colour.", ::settings) { listOf(id(R.id.themes), id(R.id.colours)) },
             Step("Sound quality", "Lower quality uses less data.", ::settings) { listOf(id(R.id.qualityChips)) },
             Step("Keep your library safe", "Sign in with Google to back it up to your own Drive, or save it as a file.", ::settings) { listOf(id(R.id.driveRow), id(R.id.saveBackup), id(R.id.restoreBackup)) },
-            Step("That’s all", "To see this again, open Profile, then About, then “Take the tour”.", ::home)
+            Step("That’s all", "To see this again, open Profile, then Help, then “Take the tour”.", ::home)
         )
     }
 }

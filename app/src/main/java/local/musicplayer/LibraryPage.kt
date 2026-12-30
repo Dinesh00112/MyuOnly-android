@@ -439,14 +439,14 @@ class LibraryPage(private val main: MainActivity) {
     private fun downloadsSize() = count(Downloads.songs) + ", ${Downloads.size() / 1_000_000} MB" + if (Downloads.waiting.isEmpty()) "" else ", ${Downloads.waiting.size} on the way"
 
     private fun drawEntries() {
-        val icons = mapOf(QUEUE to R.drawable.ic_queue, DOWNLOADS to R.drawable.ic_download, LIKED to R.drawable.ic_heart, RECENT to R.drawable.ic_history, MOST to R.drawable.ic_most, MOOD to R.drawable.ic_mood, PARTY to R.drawable.ic_party, ABOUT to R.drawable.ic_logo, STORAGE to R.drawable.ic_storage, ACCOUNT to R.drawable.ic_person)
+        val icons = mapOf(QUEUE to R.drawable.ic_queue, DOWNLOADS to R.drawable.ic_download, LIKED to R.drawable.ic_heart, RECENT to R.drawable.ic_history, MOST to R.drawable.ic_most, MOOD to R.drawable.ic_mood, PARTY to R.drawable.ic_party, ABOUT to R.drawable.ic_logo, HELP to R.drawable.ic_help, STORAGE to R.drawable.ic_storage, ACCOUNT to R.drawable.ic_person)
         val lists = Store.playlists
         val entries = listOf(
             if (DriveBackup.isOn) Triple(ACCOUNT, DriveBackup.account.ifEmpty { "Google account" }, main.signIn.state()) else Triple(ACCOUNT, "Guest", "Sign in to sync your data"),
             Triple(QUEUE, "Queue", count(main.queue()) + " next"), Triple(DOWNLOADS, "Downloads", downloadsSize()), Triple(LIKED, "Liked songs", count(Store.liked)),
             Triple(PARTY, "Party mode", Party.words().ifEmpty { "Play the same music on up to ${Party.MOST} more phones" }),
             Triple(MOOD, "My mood", (Mood.now()?.let { "${it.title} right now" } ?: "Your moods and weekly report")), Triple(RECENT, "Recently played", count(Store.recent)), Triple(MOST, "Most played", count(Store.most))
-        ) + lists.map { Triple(it.id, it.name, count(it.songs) + (it.songs.firstOrNull()?.let { song -> ", ${song.title}" } ?: "")) } + Triple(STORAGE, "Storage", Storage.words(main)) + Triple(ABOUT, "About", Updates.words() ?: "Updates, code, bugs and support")
+        ) + lists.map { Triple(it.id, it.name, count(it.songs) + (it.songs.firstOrNull()?.let { song -> ", ${song.title}" } ?: "")) } + Triple(STORAGE, "Storage", Storage.words(main)) + Triple(HELP, "Help", "The tour, and answers to questions") + Triple(ABOUT, "About", Updates.words() ?: "Updates, code, bugs and support")
         Storage.measure(main) { if (main.isLibrary && opened == null) draw() }
         val place = view<LinearLayout>(R.id.entries)
         if (entries == entriesShown) return
@@ -464,7 +464,7 @@ class LibraryPage(private val main: MainActivity) {
             val first = lists.firstOrNull { it.id == key }?.songs?.firstOrNull()
             if (first != null) { art.clipToOutline = true; art.scaleType = ImageView.ScaleType.CENTER_CROP; main.showCover(art, first, 160) }
             else { art.setImageResource(icons[key] ?: R.drawable.ic_list); art.setColorFilter(main.accent()) }
-            into.setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else if (key == ABOUT) AboutPage.open(main) else if (key == STORAGE) Storage.open(main) else if (key == ACCOUNT) main.signIn.touched() else open(key) }
+            into.setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (key == MOOD) main.mood.open(true) else if (key == PARTY) main.party.open() else if (key == HELP) HelpPage.open(main) else if (key == ABOUT) AboutPage.open(main) else if (key == STORAGE) Storage.open(main) else if (key == ACCOUNT) main.signIn.touched() else open(key) }
             return into
         }
 
@@ -501,7 +501,7 @@ class LibraryPage(private val main: MainActivity) {
         })
         if (lists.isEmpty()) place.addView(TextView(main).apply { text = "No playlists yet. Touch “New playlist” to make one."; textSize = 14f; setTextColor(main.getColor(R.color.dim)); setPadding(dp(10), dp(4), dp(10), 0) })
         else panel(lists.map { byKey.getValue(it.id) })
-        panel(listOf(STORAGE, ABOUT).map { byKey.getValue(it) })
+        panel(listOf(STORAGE, HELP, ABOUT).map { byKey.getValue(it) })
         place.setPadding(dp(9), 0, dp(9), dp(16))
     }
 
@@ -546,6 +546,7 @@ class LibraryPage(private val main: MainActivity) {
         const val MOOD = "@mood"
         const val PARTY = "@party"
         const val ABOUT = "@about"
+        const val HELP = "@help"
         const val STORAGE = "@storage"
         const val ACCOUNT = "@account"
         var category: Pair<String, String>? = null // the Home row that is open: its key and title

@@ -20,11 +20,6 @@ object AboutPage {
     private const val MOST = 100_000 // UPI itself takes no more
 
     private var redraw: (() -> Unit)? = null // set while the page is open
-    private var shown: Screen? = null
-
-    /** The tour walks the screens under this page, so it has to go first. */
-    fun close() { shown?.dismiss() }
-
     /** Shows how far an update is. */
     fun draw() { redraw?.invoke() }
 
@@ -44,15 +39,13 @@ object AboutPage {
         val version = "You have version ${Updates.installed(main).second}"
         val update = row(R.drawable.ic_download, "Check for updates", version) { Updates.tap(main) }
         row(R.drawable.ic_mood, "What’s new", "What the last versions brought") { News.open(main) }
-        row(R.drawable.ic_forward, "Take the tour", "Everything μOnly can do, in simple words") { main.startTour() }
         row(R.drawable.ic_code, "Take me to the app repo", "The code, on GitHub") {
             try { main.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CODE))) } catch (e: ActivityNotFoundException) { main.say("No browser to open it with") }
         }
         row(R.drawable.ic_bug, "Find a bug, help me improve", "Or ask for something new. No account needed") { ReportPage.open(main) }
         val mine = { update.text = Updates.words() ?: version }
         redraw = mine
-        screen.setOnDismissListener { if (redraw === mine) redraw = null; if (shown === screen) shown = null }
-        shown = screen
+        screen.setOnDismissListener { if (redraw === mine) redraw = null }
         mine()
 
         var rupees = LEAST

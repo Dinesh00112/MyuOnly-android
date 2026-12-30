@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Help: the tour again, a box to search, and the questions under their topics. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical" android:paddingHorizontal="8dp">
+        <ImageButton android:id="@+id/helpClose" style="@style/Icon" android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_back" android:contentDescription="Back" />
+        <TextView style="@style/Heading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:accessibilityHeading="true" android:text="Help" />
+    </LinearLayout>
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingBottom="24dp">
+            <Button android:id="@+id/helpTour" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="8dp" android:text="Take the tour" />
+            <EditText android:id="@+id/helpSearch" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="8dp" android:hint="Search help" android:inputType="text" android:imeOptions="actionSearch" android:importantForAutofill="no" android:textColor="@color/text" android:textColorHint="@color/dim" android:textSize="16sp" />
+            <LinearLayout android:id="@+id/helpList" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+            <TextView android:id="@+id/helpNone" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="24dp" android:gravity="center" android:text="Nothing found. Try another word, or ask below." android:textColor="@color/dim" android:visibility="gone" />
+            <Button android:id="@+id/helpAsk" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="20dp" android:text="Still stuck? Ask or report a problem" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>
