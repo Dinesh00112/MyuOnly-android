@@ -20,7 +20,11 @@ object News {
             "Updates ask you once, and install after they are downloaded"),
         Version(26, "1.25",
             "This box, which tells you what is new after an update",
-            "A tour that walks you through the app and lights up each thing. You find it again in Profile, under About")
+            "A tour that walks you through the app and lights up each thing. You find it again in Profile, under About",
+            "Smoother scrolling, less memory and less battery, also on slower phones",
+            "Choose the screen refresh rate in Settings, up to 120 Hz where your phone has it",
+            "Fewer effects: a new switch in Settings for slower phones",
+            "Your songs, playlists and history are stored more safely. Everything from older versions comes along")
     )
     private const val BEFORE = 24L // the last version that did not tell what is new
 

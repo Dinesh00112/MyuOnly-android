@@ -45,7 +45,7 @@ object Widgets {
         val weeks = ids(WeekWidget::class.java)
         if (players.isEmpty() && moods.isEmpty() && picks.isEmpty() && weeks.isEmpty()) return
         val prefs = app.getSharedPreferences("playlist", Context.MODE_PRIVATE)
-        val now = song ?: readSongs(prefs.getString("songs", null)).getOrNull(prefs.getInt("current", 0))
+        val now = song ?: Lists.songs("songs").getOrNull(prefs.getInt("current", 0))
         val isPlaying = playing
         val showsMood = moods.isNotEmpty() || weeks.isNotEmpty()
         val mood = if (showsMood) Mood.now() else null
@@ -67,7 +67,7 @@ object Widgets {
         val manager = AppWidgetManager.getInstance(app)
         if (!manager.isRequestPinAppWidgetSupported) return failed()
         val prefs = app.getSharedPreferences("playlist", Context.MODE_PRIVATE)
-        val now = song ?: readSongs(prefs.getString("songs", null)).getOrNull(prefs.getInt("current", 0))
+        val now = song ?: Lists.songs("songs").getOrNull(prefs.getInt("current", 0))
         val mood = Mood.now()
         val minutes = Report(dayStart(0), Long.MAX_VALUE).minutes
         val quick = quick()

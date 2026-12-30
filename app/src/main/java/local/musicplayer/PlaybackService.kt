@@ -20,7 +20,6 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import org.json.JSONArray
 import org.json.JSONObject
 
 fun Song.toItem(): MediaItem = MediaItem.Builder().setMediaId(id).setUri("yt://v/$id").setMediaMetadata(
@@ -37,15 +36,10 @@ fun MediaItem.toSong() = mediaMetadata.run {
 fun uploadPicture(id: String, kind: String) = "https://i.ytimg.com/vi/$id/$kind.jpg"
 
 /** The same cover at another size: its address ends in the size, such as =w120-h120-l90-rj. */
-fun artUrl(art: String, size: Int) = art.ifEmpty { null }?.replace(Regex("=w\\d+-h\\d+"), "=w$size-h$size")
+fun artUrl(art: String, size: Int) = art.ifEmpty { null }?.replace(ART_SIZE, "=w$size-h$size")
+private val ART_SIZE = Regex("=w\\d+-h\\d+")
 
 fun Song.toJson(): JSONObject = JSONObject().put("id", id).put("title", title).put("channel", channel).put("seconds", seconds).put("art", art).apply { if (queued) put("queued", true) }
-
-fun readSongs(text: String?): List<Song> = JSONArray(text ?: "[]").let { all ->
-    (0 until all.length()).map { i ->
-        all.getJSONObject(i).let { Song(it.getString("id"), it.getString("title"), it.getString("channel"), it.getLong("seconds"), it.optString("art"), it.optBoolean("queued")) }
-    }
-}
 
 /** Holds the player and playlist, so music continues with the screen off or the app in the background. */
 @OptIn(UnstableApi::class)
@@ -238,11 +232,13 @@ class PlaybackService : MediaSessionService() {
         if (ended) { player.seekToNextMediaItem(); player.prepare() }
     }
 
+    private var saved: List<Song>? = null // the list as it was last written
+
     private fun save(player: Player) {
         if (Party.isGuest) return // this phone's own list waits for the end of the party
-        val songs = JSONArray()
-        for (i in 0 until player.mediaItemCount) songs.put(player.getMediaItemAt(i).toSong().toJson())
-        prefs.edit().putString("songs", songs.toString()).putInt("current", player.currentMediaItemIndex).apply()
+        val songs = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toSong() }
+        if (songs != saved) { saved = songs; Lists.put("songs", songs) }
+        if (prefs.getInt("current", -1) != player.currentMediaItemIndex) prefs.edit().putInt("current", player.currentMediaItemIndex).apply()
     }
 
     // What was heard. A song counts as played after half a minute, or half of a short song.
@@ -282,7 +278,7 @@ class PlaybackService : MediaSessionService() {
 
     /** The list is read before the player changes, as every change of the player is saved. */
     private fun restore(player: Player): Boolean {
-        val items = readSongs(prefs.getString("songs", null)).map { it.toItem() }
+        val items = Lists.songs("songs").map { it.toItem() }
         if (items.isNotEmpty()) player.setMediaItems(items, prefs.getInt("current", 0).coerceIn(items.indices), 0)
         return items.isNotEmpty()
     }
@@ -302,6 +298,7 @@ class PlaybackService : MediaSessionService() {
         Widgets.show(this, session.player.currentMediaItem?.toSong(), false)
         session.player.release()
         session.release()
+        Lists.settle()
         super.onDestroy()
     }
 }

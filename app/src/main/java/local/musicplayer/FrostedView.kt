@@ -44,7 +44,7 @@ class FrostedView(context: Context, attributes: AttributeSet) : View(context, at
     /** Only renews the copy, in the frame that is being drawn anyway, so it asks for no extra frames. */
     override fun onPreDraw(): Boolean {
         val view = behind
-        if (Build.VERSION.SDK_INT < 31 || view == null || !isShown || width == 0) return true
+        if (Build.VERSION.SDK_INT < 31 || view == null || !isShown || width == 0 || Phone.light) return true
         getLocationInWindow(mine)
         view.getLocationInWindow(theirs)
         val place = intArrayOf(theirs[0] - mine[0], theirs[1] - mine[1], width, height)
@@ -64,7 +64,7 @@ class FrostedView(context: Context, attributes: AttributeSet) : View(context, at
     }
 
     override fun onDraw(canvas: Canvas) {
-        val glass = Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated && node!!.hasDisplayList()
+        val glass = Build.VERSION.SDK_INT >= 31 && !Phone.light && canvas.isHardwareAccelerated && node!!.hasDisplayList()
         if (glass && Build.VERSION.SDK_INT >= 31) canvas.drawRenderNode(node!!)
         val tint = context.tint()
         canvas.drawColor(if (glass) tint and 0xFFFFFF or (0xA6 shl 24) else tint)

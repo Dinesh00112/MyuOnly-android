@@ -156,6 +156,15 @@
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/ambientSwitch" android:layout_width="match_parent" android:layout_height="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
             android:text="Colourful background" android:textSize="16sp" android:textColor="@color/text" />
         <View style="@style/Divider" />
+        <TextView style="@style/Section" android:text="Smoothness" />
+        <LinearLayout android:id="@+id/rateMore" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingTop="8dp" android:visibility="gone">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Screen refresh rate" android:textSize="16sp" android:textColor="@color/text" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Automatic follows your phone’s own setting. A higher rate looks smoother, a lower one saves battery." android:textSize="14sp" android:textColor="@color/dim" />
+            <com.google.android.material.chip.ChipGroup android:id="@+id/rateChips" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/lightSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
+            android:text="Fewer effects, for slower phones" android:textSize="16sp" android:textColor="@color/text" />
+        <View style="@style/Divider" />
         <TextView style="@style/Section" android:text="Beat glow" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/beatSwitch" android:layout_width="match_parent" android:layout_height="64dp" android:paddingHorizontal="24dp" android:saveEnabled="false"
             android:text="Glow with the beat" android:textSize="16sp" android:textColor="@color/text" />

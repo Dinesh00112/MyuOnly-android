@@ -1,0 +1,56 @@
+package local.musicplayer
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.SharedPreferences
+import android.os.Build
+import android.view.Window
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** What the phone can do, and what the person wants of it: fewer effects on slower phones, and how often the screen is renewed. */
+object Phone {
+    private const val LITTLE = 3_300_000_000L // bytes of memory. A phone sold with 3 GB says a bit less than that
+    private lateinit var prefs: SharedPreferences
+    private var weak = false
+
+    fun open(context: Context) {
+        prefs = context.getSharedPreferences("playlist", Context.MODE_PRIVATE)
+        val manager = context.getSystemService(ActivityManager::class.java)
+        weak = manager.isLowRamDevice || ActivityManager.MemoryInfo().also(manager::getMemoryInfo).totalMem < LITTLE
+    }
+
+    /** Without blurs and lights, and with smaller pictures. Phones with little memory start this way. */
+    var light: Boolean
+        get() = prefs.getBoolean("light", weak)
+        set(on) = prefs.edit().putBoolean("light", on).apply()
+
+    /** Times a second the screen is renewed, as the person chose. 0 follows the phone. */
+    var rate: Int
+        get() = prefs.getInt("screen rate", 0)
+        set(now) = prefs.edit().putInt("screen rate", now).apply()
+
+    /** What this screen offers, the fastest first. */
+    fun rates(context: Context): List<Int> = runCatching {
+        @Suppress("DEPRECATION") val display = (if (Build.VERSION.SDK_INT >= 30) context.display else null) ?: context.getSystemService(android.view.WindowManager::class.java).defaultDisplay
+        val now = display.mode
+        val same = display.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+        same.flatMap { mode -> listOf(mode.refreshRate) + if (Build.VERSION.SDK_INT >= 31) mode.alternativeRefreshRates.toList() else emptyList() }
+            .map { it.roundToInt() }.filter { it >= 59 }.distinct().sortedDescending()
+    }.getOrDefault(emptyList())
+
+    /** Asks for the chosen rate, or leaves it to the phone. Android never goes above the phone's own setting. */
+    fun renew(window: Window) {
+        val wanted = rate.toFloat()
+        if (abs(window.attributes.preferredRefreshRate - wanted) > 0.5f) window.attributes = window.attributes.apply { preferredRefreshRate = wanted }
+    }
+}
+
+/** Answers that take a while to work out and are asked for again and again. */
+internal class Memo<V : Any>(private val most: Int, private val find: (String) -> V) {
+    private val all = object : LinkedHashMap<String, V>(64, 0.75f, true) { override fun removeEldestEntry(old: Map.Entry<String, V>) = size > most }
+    operator fun get(words: String): V {
+        synchronized(all) { all[words] }?.let { return it }
+        return find(words).also { synchronized(all) { all[words] = it } }
+    }
+}

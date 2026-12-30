@@ -15,7 +15,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import okhttp3.Call
 import okhttp3.Request
-import org.json.JSONArray
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -61,9 +60,12 @@ object Downloads {
     private val screen = Handler(Looper.getMainLooper())
 
     var songs = listOf<Song>() // finished, the latest first
-        private set
+        private set(all) { field = all; finishedIds = all.mapTo(HashSet()) { it.id }; allSize = -1 }
     var waiting = listOf<Song>() // with the ones on their way
-        private set
+        private set(all) { field = all; waitingIds = all.mapTo(HashSet()) { it.id } }
+    private var finishedIds = setOf<String>()
+    private var waitingIds = setOf<String>()
+    private var allSize = -1L // of the finished songs, or -1 until it is asked for
     var changed: () -> Unit = {}
     /** Every second while songs are on their way. */
     var progress: () -> Unit = {}
@@ -74,8 +76,8 @@ object Downloads {
         folder = File(context.filesDir, "songs").apply { mkdirs() }
         // What an interrupted download left behind
         folder.listFiles()?.forEach { if (it.name.endsWith(".part") || it.name.endsWith(".jpg") && file(it.name.removeSuffix(".jpg")) == null) it.delete() }
-        songs = readSongs(prefs.getString("downloads", null)).filter { file(it.id) != null }
-        waiting = readSongs(prefs.getString("downloading", null)).filter { !has(it) }
+        songs = Lists.songs("downloads").filter { file(it.id) != null }
+        waiting = Lists.songs("downloading").filter { !has(it) }
         paused = prefs.getStringSet("downloads paused", null).orEmpty().filter { id -> waiting.any { it.id == id } }.toSet()
     }
 
@@ -84,8 +86,8 @@ object Downloads {
     /** From any thread. */
     fun cover(id: String) = File(folder, "$id.jpg").takeIf { it.exists() }
 
-    fun has(song: Song) = songs.any { it.id == song.id }
-    fun isWaiting(song: Song) = waiting.any { it.id == song.id }
+    fun has(song: Song) = song.id in finishedIds
+    fun isWaiting(song: Song) = song.id in waitingIds
     /** How much of the song has arrived, or null when nothing of it has. */
     fun percent(song: Song) = (running[song.id] ?: held[song.id]?.takeIf { it.total > 0 })?.percent
     fun isRunning(song: Song) = song.id in running
@@ -116,7 +118,7 @@ object Downloads {
         val left = waiting.filter { it.id !in paused }.sumOf { song -> running[song.id]?.takeIf { it.total > 0 }?.let { it.total - it.at } ?: (song.seconds * perSecond) }
         return listOfNotNull(speedWords(now), timeLeft(left, now)?.let { "about $it" }).joinToString(", ")
     }
-    fun size(of: List<Song> = songs) = of.sumOf { file(it.id)?.length() ?: 0 }
+    fun size(): Long { if (allSize < 0) allSize = songs.sumOf { file(it.id)?.length() ?: 0 }; return allSize }
 
     fun add(context: Context, more: List<Song>) {
         waiting = waiting + more.filter { !has(it) && !isWaiting(it) }.distinctBy { it.id }.map { it.copy(queued = false) }
@@ -166,8 +168,9 @@ object Downloads {
     }
 
     private fun save() {
-        fun text(list: List<Song>) = JSONArray(list.map { it.toJson() }).toString()
-        prefs.edit().putString("downloads", text(songs)).putString("downloading", text(waiting)).putStringSet("downloads paused", paused).apply()
+        Lists.put("downloads", songs)
+        Lists.put("downloading", waiting)
+        if (prefs.getStringSet("downloads paused", null).orEmpty() != paused) prefs.edit().putStringSet("downloads paused", paused).apply()
         changed()
     }
 

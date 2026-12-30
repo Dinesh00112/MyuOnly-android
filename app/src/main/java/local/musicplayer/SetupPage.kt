@@ -40,9 +40,10 @@ class Names(context: Context) {
         return found.filter { one -> languagesOf(one).let { it.isEmpty() || language in it } }
     }
 
+    private val homes by lazy { HashMap<String, MutableSet<String>>().also { all -> for (one in languages) for (name in artists(one) + actors(one)) all.getOrPut(name.lowercase()) { HashSet() } += one } }
     /** Whether a name is known only for other languages than this one. */
     fun elsewhere(name: String, language: String) =
-        languages.filter { one -> (artists(one) + actors(one)).any { it.equals(name, true) } }.let { it.isNotEmpty() && language !in it }
+        homes[name.lowercase()].let { it != null && language !in it }
 }
 
 /** The one-time questions: languages, artists and actors. The answers shape Home and the suggestions. */

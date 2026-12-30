@@ -8,6 +8,8 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         YouTube.keepPictures(java.io.File(cacheDir, "covers"))
+        Lists.open(this) // first, as it moves what older versions kept elsewhere
+        Phone.open(this)
         Store.open(this)
         Links.open(filesDir)
         DriveBackup.open(this)

@@ -1,3 +1,4 @@
 <full-backup-content>
     <include domain="sharedpref" path="playlist.xml" />
+    <include domain="file" path="library" />
 </full-backup-content>

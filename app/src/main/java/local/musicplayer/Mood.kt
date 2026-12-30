@@ -40,9 +40,16 @@ enum class Mood(val title: String, val about: String, val color: Int, val rows: 
         /** A guess, because YouTube names no mood: from the row the song was found in, then its title, then the singer's other songs. */
         fun of(song: Song): Mood? = ofRow(Store.moodOf(song.id)) ?: WORDS.entries.firstOrNull { it.value.containsMatchIn(song.title) }?.key ?: bySinger(song)
 
+        private var ofSingers: Map<String, List<Mood>>? = null // of the songs heard of each singer
+        /** What was heard has changed, so the singers' moods are worked out again when they are needed. */
+        fun heardMore() { ofSingers = null }
+
         private fun bySinger(song: Song): Mood? {
             val singer = Taste.singers(song).firstOrNull() ?: return null
-            val moods = Store.heard.values.filter { singer in Taste.singers(it.song) }.mapNotNull { ofRow(it.mood) }
+            val moods = (ofSingers ?: HashMap<String, MutableList<Mood>>().also { all ->
+                for (one in Store.heard.values) ofRow(one.mood)?.let { mood -> for (name in Taste.singers(one.song).distinct()) all.getOrPut(name) { ArrayList() } += mood }
+                ofSingers = all
+            })[singer].orEmpty()
             val (mood, count) = moods.groupingBy { it }.eachCount().maxByOrNull { it.value } ?: return null
             return mood.takeIf { count >= 2 && count * 2 > moods.size }
         }
@@ -59,8 +66,10 @@ enum class Mood(val title: String, val about: String, val color: Int, val rows: 
 /** One song that was listened to, and for how long. */
 class Listen(val time: Long, val song: Song, var seconds: Int, val known: Mood?) {
     var feel: Mood? = null // from its drums, when nothing better is known
-    private val named by lazy { known ?: Mood.of(song) }
-    val mood get() = named ?: feel
+    private val named = lazy { known ?: Mood.of(song) }
+    val mood get() = named.value ?: feel
+    /** The mood without working it out now: that would take long for a full diary, and can wait until someone looks. */
+    val settled get() = if (named.isInitialized()) mood else known ?: feel
 }
 
 /** Numbers about a stretch of time. */

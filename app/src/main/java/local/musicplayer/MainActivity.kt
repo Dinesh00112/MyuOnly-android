@@ -64,7 +64,7 @@ class MainActivity : AppCompatActivity() {
 
     val lookups = Executors.newFixedThreadPool(4)
     private val pictures = Executors.newFixedThreadPool(4)
-    private val covers = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8 / 1024).toInt()) { override fun sizeOf(url: String, picture: Bitmap) = picture.byteCount / 1024 }
+    private val covers = object : LruCache<String, Bitmap>(minOf(Runtime.getRuntime().maxMemory() / 8 / 1024, if (Phone.light) 8_000 else 24_000).toInt()) { override fun sizeOf(url: String, picture: Bitmap) = picture.byteCount / 1024 }
     private val prefs by lazy { getSharedPreferences("playlist", MODE_PRIVATE) }
     private var connecting: ListenableFuture<MediaController>? = null
     private var player: MediaController? = null
@@ -184,6 +184,7 @@ class MainActivity : AppCompatActivity() {
             if (it == Accent.Custom) { applyOwnColour(this, ownColour); theme.applyStyle(R.style.Base, true) }
             theme.applyStyle(it.style, true)
         }
+        Phone.renew(window)
         setContentView(R.layout.main)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -300,13 +301,15 @@ class MainActivity : AppCompatActivity() {
         click(R.id.albumDownload) { album?.let { download(it.songs) } }
         click(R.id.albumPlay) { album?.let { playAll(it.songs) } }
         findViewById<View>(R.id.albumArt).clipToOutline = true
-        (findViewById<View>(R.id.home).parent as View).setOnScrollChangeListener { _, _, _, _, _ -> addHomeRows() }
+        (findViewById<View>(R.id.home).parent as View).setOnScrollChangeListener { _, _, _, _, _ -> addHomeRows(); placeCovers() }
         val accent = Accent.entries.getOrNull(prefs.getInt("accent", 0)) ?: Accent.Teal
         if (accent != Accent.Teal) findViewById<View>(R.id.splashGlow).background = AppIcon.background(accent, ownColour)
         if (!started) showSplash()
         started = true
         YouTube.songsPausedUntil = shelfStore.getLong("paused until", 0)
-        setUpSettings()
+        startScreen()
+        showAmbient()
+        readBeat()
         setUpReload()
         setup = SetupPage(this, names) {
             shelves.keys.removeAll { it.startsWith("@") }
@@ -362,6 +365,7 @@ class MainActivity : AppCompatActivity() {
             tick()
         }, mainExecutor)
         if (page == Page.HOME) drawHome(again = false)
+        placeCovers()
         Downloads.resume(this)
         DriveBackup.changed = { signIn.draw(); if (isLibrary && LibraryPage.opened == null) library.draw() }
         signIn.draw()
@@ -400,6 +404,12 @@ class MainActivity : AppCompatActivity() {
         connecting = null
         player = null
         super.onStop()
+    }
+
+    /** Out of sight, the app keeps only the pictures it would show at once. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) { covers.evictAll(); placeCovers(0) } else if (level >= TRIM_MEMORY_RUNNING_LOW) covers.trimToSize(covers.maxSize() / 4)
     }
 
     override fun onSaveInstanceState(state: Bundle) {
@@ -685,7 +695,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun blurBehind(on: Boolean) {
-        if (Build.VERSION.SDK_INT < 31) return
+        if (Build.VERSION.SDK_INT < 31 || Phone.light) return
         val screen = findViewById<View>(R.id.root)
         ValueAnimator.ofFloat(if (on) 0f else 1f, if (on) 1f else 0f).setDuration(250).apply {
             addUpdateListener {
@@ -798,7 +808,7 @@ class MainActivity : AppCompatActivity() {
     private var lyricsMove: ValueAnimator? = null
 
     private fun blur(view: View, radius: Float) {
-        if (Build.VERSION.SDK_INT >= 31) view.setRenderEffect(if (radius < 1f) null else RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
+        if (Build.VERSION.SDK_INT >= 31) view.setRenderEffect(if (Phone.light) null else if (radius < 1f) null else RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
     }
 
     private fun glide(from: Float, to: Float, time: Long, ease: android.animation.TimeInterpolator, step: (Float) -> Unit, done: () -> Unit = {}): ValueAnimator {
@@ -832,13 +842,16 @@ class MainActivity : AppCompatActivity() {
 
     // The player shrinks into the mini player, its cover flying to the small one, while the page behind comes into focus.
     private fun placePlayer(part: Float) {
+        val opens = (part < 1f) != (playerPart < 1f)
         playerPart = part
+        if (opens) player?.currentMediaItem?.let { drawArt(it.toSong()) }
         val root = findViewById<View>(R.id.root)
         val mini = findViewById<View>(R.id.mini)
         val down = travel()
         full.translationY = down * part
         full.alpha = ((1 - part) / 0.25f).coerceIn(0f, 1f)
         val moving = part > 0f && part < 1f
+        findViewById<View>(R.id.content).visibility = if (part == 0f) View.INVISIBLE else View.VISIBLE // nothing of it can be seen, so it costs nothing
         blur(findViewById(R.id.content), if (moving) 45 * (1 - part) else 0f)
 
         val small = if (mini.height > 0) spot(mini, root) else 0f to down
@@ -1043,7 +1056,11 @@ class MainActivity : AppCompatActivity() {
         for (kind in Haptics.Kind.entries) kinds.addView(chip(kind.words, Haptics.uses(kind)).apply { setOnClickListener { Haptics.use(kind, isChecked); if (isChecked) Haptics.feel() } })
     }
 
+    private var settingsFilled = false
+    /** Filled when they are opened for the first time, so that the app starts faster. */
     private fun setUpSettings() {
+        if (settingsFilled) return
+        settingsFilled = true
         val themes = findViewById<com.google.android.material.chip.ChipGroup>(R.id.themes).apply { isSingleSelection = true; isSelectionRequired = true }
         val modes = listOf("System default" to AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, "Light" to AppCompatDelegate.MODE_NIGHT_NO, "Dark" to AppCompatDelegate.MODE_NIGHT_YES)
         for ((name, mode) in modes) themes.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
@@ -1057,8 +1074,7 @@ class MainActivity : AppCompatActivity() {
         listOf("Auto", "Low", "Medium", "High").forEachIndexed { i, words -> qualities.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
             id = View.generateViewId(); text = words; isCheckable = true; isChecked = Quality.chosen == i; setOnClickListener { Haptics.play(Haptics.Kind.TAP); Quality.chosen = i }
         }) }
-        startScreen()
-        showAmbient()
+        setUpScreen()
         findViewById<MaterialSwitch>(R.id.ambientSwitch).apply {
             isChecked = prefs.getBoolean("ambient", true)
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putBoolean("ambient", isChecked).apply(); showAmbient() }
@@ -1097,7 +1113,7 @@ class MainActivity : AppCompatActivity() {
         }
         val beatMore = findViewById<View>(R.id.beatMore)
         findViewById<MaterialSwitch>(R.id.beatSwitch).apply {
-            isChecked = prefs.getBoolean("beat", true)
+            isChecked = prefs.getBoolean("beat", !Phone.light)
             beatMore.visibility = if (isChecked) View.VISIBLE else View.GONE
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putBoolean("beat", isChecked).apply(); beatMore.visibility = if (isChecked) View.VISIBLE else View.GONE; readBeat() }
         }
@@ -1111,12 +1127,37 @@ class MainActivity : AppCompatActivity() {
         listOf("Album art", "My colour").forEachIndexed { i, words -> colours.addView(chip(words, prefs.getInt("beat colour", 0) == i) { prefs.edit().putInt("beat colour", i).apply() }) }
         val places = findViewById<com.google.android.material.chip.ChipGroup>(R.id.beatPlaces)
         for ((words, key) in listOf("Full player" to "beat full", "Mini player" to "beat mini")) places.addView(chip(words, prefs.getBoolean(key, true)) { prefs.edit().putBoolean(key, isChecked).apply() })
-        readBeat()
         click(R.id.closeSettings) { openSettings(false) }
         lyrics.setOnClickListener {
             lyricsOn = lyrics.isChecked
             prefs.edit().putBoolean("lyrics", lyricsOn).apply()
             drawLyrics(false)
+        }
+    }
+
+    /** How often the screen is renewed, where it can do more than 60 times a second, and the effects that slow phones do without. */
+    private fun setUpScreen() {
+        val rates = Phone.rates(this)
+        if (rates.size > 1) {
+            findViewById<View>(R.id.rateMore).visibility = View.VISIBLE
+            val group = findViewById<com.google.android.material.chip.ChipGroup>(R.id.rateChips).apply { isSingleSelection = true; isSelectionRequired = true }
+            val now = Phone.rate.takeIf { it in rates } ?: 0
+            for (rate in listOf(0) + rates) group.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
+                id = View.generateViewId(); text = if (rate == 0) "Automatic" else "$rate Hz"; isCheckable = true; isChecked = rate == now
+                setOnClickListener { Haptics.play(Haptics.Kind.TAP); Phone.rate = rate; Phone.renew(window) }
+            })
+        }
+        val light = findViewById<MaterialSwitch>(R.id.lightSwitch)
+        light.isChecked = Phone.light
+        light.setOnClickListener {
+            Haptics.play(Haptics.Kind.TAP)
+            Phone.light = light.isChecked
+            if ("beat" !in prefs) { // the glow goes along until the person chooses it for themselves
+                findViewById<MaterialSwitch>(R.id.beatSwitch).isChecked = !light.isChecked
+                findViewById<View>(R.id.beatMore).visibility = if (light.isChecked) View.GONE else View.VISIBLE
+            }
+            readBeat()
+            findViewById<View>(R.id.frost).invalidate()
         }
     }
 
@@ -1261,6 +1302,7 @@ class MainActivity : AppCompatActivity() {
         val settings = findViewById<View>(R.id.settings)
         val width = resources.displayMetrics.widthPixels.toFloat()
         if (open) {
+            setUpSettings()
             findViewById<MaterialSwitch>(R.id.lyricsSwitch).isChecked = lyricsOn
             settings.visibility = View.VISIBLE
             settings.translationX = if (animate) width else 0f
@@ -1552,13 +1594,15 @@ class MainActivity : AppCompatActivity() {
     private var rowMissing = false // a row could not be loaded, so it is tried again the next time
     private var quickAt = 0L // when Quick picks were last worked out, also when nothing was found
 
-    /** Everything Home is made of. While it stays the same, the page is left alone. */
+    private var homeList = listOf<Pair<String, String>>() // all rows Home can have, worked out when it is drawn
+
+    /** Everything Home is made of, the rows last. While it stays the same, the page is left alone. */
     private fun homeNow(): List<Any?> {
         fun ids(songs: List<Song>) = songs.take(ROW_SONGS + 1).map { it.id }
-        val rows = homeRows(language).take(rowsShown)
+        val rows = homeList.take(rowsShown)
         return listOf(
-            language, languages, signIn.card() != null, Mood.now(), canPick, canSuggest, rows, ids(Store.recent), ids(Store.most), ids(Store.liked),
-            ids(Recommend.forgotten(Store.heard.values, Store.hidden.map { it.id }.toSet()))
+            language, languages, signIn.card() != null, Mood.now(), canPick, canSuggest, ids(Store.recent), ids(Store.most), ids(Store.liked),
+            ids(Recommend.forgotten(Store.heard.values, Store.hidden.map { it.id }.toSet())), rows
         )
     }
     private val quickIsOld get() = isOld(QUICK) && System.currentTimeMillis() - quickAt >= 2 * 3600_000L
@@ -1568,8 +1612,10 @@ class MainActivity : AppCompatActivity() {
         val home = findViewById<LinearLayout>(R.id.home)
         val language = language
         taste = Taste.now()
-        if (!again && home.childCount > 0 && !rowMissing && !(canPick && quickIsOld) && homeNow() == homeShown) return
-        homeShown = homeNow()
+        homeList = homeRows(language)
+        val now = homeNow()
+        if (!again && home.childCount > 0 && !rowMissing && !(canPick && quickIsOld) && now == homeShown) return
+        homeShown = now
         rowMissing = false
         home.removeAllViews()
         home.addView(heading("μOnly", 24f))
@@ -1596,7 +1642,7 @@ class MainActivity : AppCompatActivity() {
         if (forgotten.size > 2) { shelves[FORGOTTEN] = Shelf(forgotten, null); shelf(home, "Forgotten favourites", shelves[FORGOTTEN], LibraryPage.ROW + FORGOTTEN) }
         val liked = Store.liked
         if (liked.isNotEmpty()) shelf(home, "Liked songs", Shelf(liked, null), LibraryPage.LIKED)
-        for ((title, words) in homeRows(language).take(rowsShown)) if (words != Mood.now()?.let(::rowFor)) foundShelf(home, title, words)
+        for ((title, words) in homeList.take(rowsShown)) if (words != Mood.now()?.let(::rowFor)) foundShelf(home, title, words)
         home.post { addHomeRows() }
     }
 
@@ -1604,12 +1650,32 @@ class MainActivity : AppCompatActivity() {
     private fun addHomeRows() {
         val home = findViewById<LinearLayout>(R.id.home)
         val window = home.parent as View
-        val rows = homeRows(language)
+        val rows = homeList
         while (page == Page.HOME && rowsShown < rows.size && home.height > 0 && !home.isLayoutRequested && home.height - window.scrollY - window.height < dp(400)) {
             val (title, words) = rows[rowsShown++]
             foundShelf(home, title, words)
-            homeShown = homeNow()
+            homeShown = homeShown?.dropLast(1)?.plusElement(rows.take(rowsShown))
         }
+    }
+
+    /** Rows of Home far from what is on the screen are not drawn and let go of their pictures. They get them back before they are seen again. */
+    private fun placeCovers(margin: Int = findViewById<View>(R.id.root).height * 3 / 4) {
+        val home = findViewById<LinearLayout>(R.id.home)
+        val window = home.parent as View
+        if (home.isLayoutRequested || window.height == 0) return
+        for (i in 0 until home.childCount) {
+            val row = home.getChildAt(i) as? SidewaysScroll ?: continue
+            val near = row.bottom > window.scrollY - margin && row.top < window.scrollY + window.height + margin
+            if (near == row.near) continue
+            row.near = near
+            val cards = row.getChildAt(0) as? ViewGroup ?: continue
+            cards.visibility = if (near) View.VISIBLE else View.INVISIBLE // otherwise the phone goes through all of them for each frame
+            for (j in 0 until cards.childCount) cards.getChildAt(j).let { card -> (card.tag as? Song)?.let { cardCover(card, it, near) } }
+        }
+    }
+    private fun cardCover(card: View, song: Song, near: Boolean) {
+        val art = card.findViewById<ImageView>(R.id.art) ?: return
+        if (near) showCover(art, song, if (Phone.light) 240 else 360) else { art.tag = null; art.setImageDrawable(null) }
     }
 
     private fun foundShelf(home: LinearLayout, title: String, words: String) {
@@ -1695,7 +1761,7 @@ class MainActivity : AppCompatActivity() {
         home.setOnRefreshListener {
             shelvesFailed = false
             rowsShown = FIRST_ROWS // the rows further down are looked up again when they are reached
-            val rows = homeRows(language).map { it.second }.take(rowsShown) + listOfNotNull(FOR_YOU.takeIf { canSuggest }, QUICK.takeIf { canPick })
+            val rows = homeList.map { it.second }.take(rowsShown) + listOfNotNull(FOR_YOU.takeIf { canSuggest }, QUICK.takeIf { canPick })
             var left = rows.size
             var failed = false
             for (words in rows) loadShelf(words) {
@@ -1783,7 +1849,9 @@ class MainActivity : AppCompatActivity() {
             for (song in shelf.songs.take(ROW_SONGS).drop(row.childCount).take(6)) row.addView(layoutInflater.inflate(R.layout.card, row, false).apply {
                 findViewById<TextView>(R.id.name).text = song.title
                 findViewById<TextView>(R.id.by).text = song.channel
-                findViewById<ImageView>(R.id.art).let { it.clipToOutline = true; showCover(it, song, 360) }
+                findViewById<View>(R.id.art).clipToOutline = true
+                tag = song
+                cardCover(this, song, (row.parent as? SidewaysScroll)?.near != false)
                 setOnClickListener { Haptics.play(Haptics.Kind.TAP); playNow(song) }
                 setOnLongClickListener { Haptics.play(Haptics.Kind.TAP); showOptions(song); true }
             })
@@ -1881,7 +1949,7 @@ class MainActivity : AppCompatActivity() {
         for (id in listOf(R.id.miniTitle, R.id.fullTitle, R.id.calmTitle)) text(id, song.title)
         for (id in listOf(R.id.miniBy, R.id.fullBy, R.id.calmBy)) text(id, by)
         showCover(findViewById(R.id.miniArt), song, 160)
-        showCover(findViewById(R.id.fullArt), song, 1000)
+        drawArt(song)
         if (on != shownOn) {
             for (id in listOf(R.id.play, R.id.miniPlay)) findViewById<ImageButton>(id).apply {
                 setImageResource(if (on) R.drawable.ic_pause else R.drawable.ic_play)
@@ -1899,7 +1967,7 @@ class MainActivity : AppCompatActivity() {
         for ((id, enabled) in listOf(R.id.prev to before, R.id.next to more, R.id.miniNext to more)) {
             findViewById<View>(id).apply { isEnabled = enabled; alpha = if (enabled) 1f else 0.35f }
         }
-        if (calm.isOpen) showCover(findViewById(R.id.calmArt), song, 1000)
+        if (calm.isOpen) showCover(findViewById(R.id.calmArt), song, bigCover)
         showHud()
         tick()
     }
@@ -1926,7 +1994,7 @@ class MainActivity : AppCompatActivity() {
     private val miniBar by lazy { findViewById<ShineBar>(R.id.miniProgress) }
     private var strength = 0f
     private val beat = Runnable { followBeat() }
-    private val beatOn get() = prefs.getBoolean("beat", true) && ValueAnimator.areAnimatorsEnabled()
+    private val beatOn get() = prefs.getBoolean("beat", !Phone.light) && ValueAnimator.areAnimatorsEnabled()
 
     private var beatBright = 0f
     private var beatFull = true
@@ -1993,10 +2061,10 @@ class MainActivity : AppCompatActivity() {
         val moves = player?.isPlaying == true && animated
         seek.wave.moving = moves
         miniBar.wave.moving = moves
-        // 20 steps a second: the wave and the bar move about a pixel in each.
-        if (free && animated && time - lastMoved >= 48) { lastMoved = time; placeBar(); if (playerOpen) seek.wave.move(time) else miniBar.wave.move(time) }
+        // At most 25 steps a second, together with the glow: the wave and the bar move about a pixel in each.
+        if (free && animated && time - lastMoved >= 38) { lastMoved = time; placeBar(); if (playerOpen) seek.wave.move(time) else miniBar.wave.move(time) }
         // In battery saver everything is slower.
-        if (playing || strength > 0) seek.postDelayed(beat, if (power.isPowerSaveMode) 100 else 32) else if (free && animated) seek.postDelayed(beat, if (power.isPowerSaveMode) 150 else 50)
+        if (playing || strength > 0) seek.postDelayed(beat, if (power.isPowerSaveMode) 100 else if (Phone.light) 60 else if (playerOpen) 40 else 50) else if (free && animated) seek.postDelayed(beat, if (power.isPowerSaveMode) 150 else if (Phone.light) 80 else 50)
     }
 
     private val ticker = Runnable { tick() }
@@ -2058,7 +2126,10 @@ class MainActivity : AppCompatActivity() {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
         options.inJustDecodeBounds = false
         options.inSampleSize = generateSequence(1) { it * 2 }.takeWhile { minOf(options.outWidth, options.outHeight) / it >= size }.lastOrNull() ?: 1
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.let(::square)
+        if (Phone.light) options.inPreferredConfig = Bitmap.Config.RGB_565
+        val picture = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.let(::square) ?: return null
+        // The larger ones are kept only where the screen is drawn from, and not a second time. The colours are read from the small ones, which stay readable.
+        return if (Build.VERSION.SDK_INT >= 28 && size > 160) picture.copy(Bitmap.Config.HARDWARE, false) ?: picture else picture
     }
 
     private fun loadPicture(url: String, size: Int): Bitmap? = runCatching {
@@ -2071,21 +2142,26 @@ class MainActivity : AppCompatActivity() {
         return Bitmap.createBitmap(it, (it.width - side) / 2, (it.height - side) / 2, side, side)
     }
 
+    private val bigCover get() = if (Phone.light) 600 else 1000
+    /** The large cover is in memory only while the full player can be seen. */
+    private fun drawArt(song: Song) = showCover(findViewById(R.id.fullArt), song, if (playerPart < 1f) bigCover else 160)
+
     fun showCover(view: ImageView, song: Song, size: Int) {
         val url = coverUrl(song, size)
         if (view.tag == url) return
         view.tag = url
         val ready = covers[url]
         if (ready != null) return view.setImageBitmap(ready)
-        view.setImageResource(R.drawable.cover_empty)
+        val small = if (size > 400) covers[coverUrl(song, 160)] else null // stands in until the large one is here
+        if (small != null) view.setImageBitmap(small) else view.setImageResource(R.drawable.cover_empty)
         pictures.execute {
             // The connection sometimes drops, so a failed picture is tried again.
             val picture = (if (Downloads.cover(song.id) != null) runCatching { decode(Downloads.cover(song.id)!!.readBytes(), size) }.getOrNull() else null) ?: loadPicture(url, size) ?: loadPicture(url, size) ?: if ("hq720" in url) loadPicture(uploadPicture(song.id, "hqdefault"), size) else null // some uploads have no large picture
             runOnUiThread {
                 if (picture != null) covers.put(url, picture)
                 if (view.tag == url) {
-                    if (picture != null) { view.setImageBitmap(picture); view.imageAlpha = 0; ValueAnimator.ofInt(0, 255).setDuration(250).apply { addUpdateListener { view.imageAlpha = it.animatedValue as Int } }.start() }
-                    else view.tag = null
+                    if (picture != null) { view.setImageBitmap(picture); if (small == null) ValueAnimator.ofInt(0, 255).setDuration(250).apply { addUpdateListener { view.imageAlpha = it.animatedValue as Int } }.start() }
+                    else if (small == null) view.tag = null
                 }
                 if (view.id == R.id.miniArt) player?.currentMediaItem?.let { showBackdrop(it.toSong()) }
             }
@@ -2106,6 +2182,8 @@ class MainActivity : AppCompatActivity() {
         val rest = "%02d".format(seconds % 60)
         return if (seconds >= 3600) "%d:%02d:%s".format(seconds / 3600, seconds / 60 % 60, rest) else "${seconds / 60}:$rest"
     }
+
+    val playingId get() = player?.currentMediaItem?.mediaId
 
     /** Fills a row with a song. [extra] replaces the line below its name. */
     fun fillSongRow(row: View, song: Song, extra: String?, onMore: () -> Unit) {

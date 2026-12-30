@@ -248,7 +248,7 @@ class ShineBar(context: Context, attributes: AttributeSet) : View(context, attri
         val end = width * played
         val middle = height - 4 * dp
         canvas.drawRect(end, middle - 1.25f * dp, width.toFloat(), middle + 1.25f * dp, paint)
-        wave.paint.color = mix(accent, shine * 0.6f)
+        wave.color = mix(accent, shine * 0.6f)
         wave.draw(canvas, 0f, end, middle)
     }
 

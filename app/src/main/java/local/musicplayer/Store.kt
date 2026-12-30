@@ -17,10 +17,13 @@ data class Choices(val languages: List<String> = emptyList(), val artists: List<
 object Store {
     private lateinit var prefs: SharedPreferences
     private val read = HashMap<String, Any>() // lists already read, so drawing the screen does not read them again
-    fun open(context: Context) { prefs = context.getSharedPreferences("playlist", Context.MODE_PRIVATE) }
+    fun open(context: Context) {
+        prefs = context.getSharedPreferences("playlist", Context.MODE_PRIVATE)
+        Thread { heardThen.run(); diaryThen.run() }.start() // the longest two are read while the screen is being made
+    }
 
-    private fun songs(name: String): List<Song> { @Suppress("UNCHECKED_CAST") return read.getOrPut(name) { readSongs(prefs.getString(name, null)) } as List<Song> }
-    private fun put(name: String, songs: List<Song>) = prefs.also { read[name] = songs }.edit().putString(name, JSONArray(songs.map { it.toJson() }).toString()).apply()
+    private fun songs(name: String): List<Song> { @Suppress("UNCHECKED_CAST") return read.getOrPut(name) { Lists.songs(name) } as List<Song> }
+    private fun put(name: String, songs: List<Song>) { read[name] = songs; Lists.put(name, songs) }
 
     var recent: List<Song> // the latest first
         get() = songs("recent")
@@ -58,10 +61,11 @@ object Store {
     // Playlists
 
     var playlists: List<Playlist>
-        get() { @Suppress("UNCHECKED_CAST") return read.getOrPut("playlists") { objects(prefs.getString("playlists", null)).map { Playlist(it.getString("id"), it.getString("name"), readSongs(it.getString("songs"))) } } as List<Playlist> }
-        private set(all) = prefs.also { read["playlists"] = all }.edit().putString("playlists", JSONArray(all.map {
-            JSONObject().put("id", it.id).put("name", it.name).put("songs", JSONArray(it.songs.map { song -> song.toJson() }).toString())
-        }).toString()).apply()
+        get() { @Suppress("UNCHECKED_CAST") return read.getOrPut("playlists") { Lists.read("playlists") { Playlist(it.words("id"), it.words("name"), readSongs(it.words("songs"))) } } as List<Playlist> }
+        private set(all) {
+            read["playlists"] = all
+            Lists.put("playlists") { out -> out.beginArray(); for (one in all) out.beginObject().name("id").value(one.id).name("name").value(one.name).name("songs").value(songsText(one.songs)).endObject(); out.endArray() }
+        }
 
     fun createPlaylist(name: String, songs: List<Song> = emptyList()): Playlist =
         Playlist(java.util.UUID.randomUUID().toString(), name, songs.map { it.copy(queued = false) }).also { playlists = playlists + it }
@@ -71,14 +75,14 @@ object Store {
 
     // What was heard
 
-    val heard: LinkedHashMap<String, Heard> by lazy {
+    private val same = HashMap<Song, Song>() // the diary names the same songs again and again, which are kept in memory once
+    private fun songIn(one: Map<*, *>) = (one["song"] as? Map<*, *>)?.let(::songOf)?.let { same.getOrPut(it) { it } }
+    private val heardThen = java.util.concurrent.FutureTask {
         LinkedHashMap<String, Heard>().apply {
-            for (one in objects(prefs.getString("heard", null))) {
-                val song = readSongs(JSONArray().put(one.getJSONObject("song")).toString())[0]
-                put(song.id, Heard(song, one.getInt("plays"), one.getInt("skips"), one.getLong("last"), one.optString("mood").ifEmpty { null }))
-            }
+            for (one in Lists.read("heard") { one -> songIn(one)?.let { Heard(it, one.number("plays").toInt(), one.number("skips").toInt(), one.number("last"), one.words("mood").ifEmpty { null }) } }) put(one.song.id, one)
         }
     }
+    val heard: LinkedHashMap<String, Heard> by lazy { heardThen.get() }
     val most get() = heard.values.filter { it.plays > 0 }.sortedWith(compareByDescending<Heard> { it.plays }.thenByDescending { it.last }).map { it.song }.take(100)
     fun plays(song: Song) = heard[song.id]?.plays ?: 0
 
@@ -92,32 +96,45 @@ object Store {
 
     private fun saveHeard() {
         while (heard.size > 1000) heard.values.minByOrNull { it.last }?.let { heard.remove(it.song.id) }
-        prefs.edit().putString("heard", JSONArray(heard.values.map {
-            JSONObject().put("song", it.song.toJson()).put("plays", it.plays).put("skips", it.skips).put("last", it.last).put("mood", it.mood)
-        }).toString()).apply()
+        Mood.heardMore()
+        val all = heard.values.map { Heard(it.song, it.plays, it.skips, it.last, it.mood) }
+        Lists.put("heard") { out ->
+            out.beginArray()
+            for (one in all) { out.beginObject().name("song").song(one.song).name("plays").value(one.plays).name("skips").value(one.skips).name("last").value(one.last); one.mood?.let { out.name("mood").value(it) }; out.endObject() }
+            out.endArray()
+        }
     }
 
     // When songs were listened to, for the mood page. Two months are kept.
 
-    val diary: MutableList<Listen> by lazy {
-        objects(prefs.getString("diary", null)).map { Listen(it.getLong("time"), readSongs(JSONArray().put(it.getJSONObject("song")).toString())[0], it.getInt("seconds"), Mood.entries.firstOrNull { mood -> mood.name == it.optString("mood") }) }.toMutableList()
+    private val diaryThen = java.util.concurrent.FutureTask {
+        Lists.read("diary") { one -> songIn(one)?.let { Listen(one.number("time"), it, one.number("seconds").toInt(), Mood.entries.firstOrNull { mood -> mood.name == one.words("mood") }) } }.toMutableList().also { same.clear() }
     }
+    val diary: MutableList<Listen> by lazy { diaryThen.get() }
 
     /** Called again while the same song goes on, with the time so far. [start] tells one listen from another. */
     fun listened(song: Song, start: Long, seconds: Int, feel: Mood?) {
         val last = diary.lastOrNull()
         if (last?.time == start) { last.seconds = seconds; last.feel = feel ?: last.feel } else diary += Listen(start, song.copy(queued = false), seconds, null).also { it.feel = feel }
+        diary.last().mood // worked out now, while it is known in which row the song was found
         diary.removeAll { it.time < System.currentTimeMillis() - 60L * 24 * 3600_000 }
         while (diary.size > 3000) diary.removeAt(0)
         saveDiary()
     }
 
-    private fun saveDiary() = prefs.edit().putString("diary", JSONArray(diary.map { JSONObject().put("time", it.time).put("seconds", it.seconds).put("song", it.song.toJson()).put("mood", it.mood?.name) }).toString()).apply()
+    private fun saveDiary() {
+        val all = diary.map { Listen(it.time, it.song, it.seconds, it.settled) }
+        Lists.put("diary") { out ->
+            out.beginArray()
+            for (one in all) { out.beginObject().name("time").value(one.time).name("seconds").value(one.seconds).name("song").song(one.song); one.known?.let { out.name("mood").value(it.name) }; out.endObject() }
+            out.endArray()
+        }
+    }
 
     // A backup file
 
     fun backup(): String = JSONObject().put("app", "Music Player").put("version", 1).apply {
-        for (name in listOf("liked", "recent", "playlists", "heard", "diary", "hidden")) put(name, JSONArray(prefs.getString(name, null) ?: "[]"))
+        for (name in listOf("liked", "recent", "playlists", "heard", "diary", "hidden")) put(name, JSONArray(Lists.text(name)))
         put("choices", JSONObject(prefs.getString("choices", null) ?: "{}"))
         put("toured", toured)
     }.toString()
@@ -173,7 +190,8 @@ class Taste private constructor(private val points: Map<String, Double>, val fav
         private val BETWEEN = Regex("\\s*(?:,|&|\\bfeat\\.?|\\bx\\b)\\s*", RegexOption.IGNORE_CASE)
         private const val MONTH = 30 * 24 * 3600 * 1000.0
 
-        fun singers(song: Song) = song.channel.split(BETWEEN).map { it.trim() }.filter { it.length > 2 && it != "Various Artists" }
+        private val singersIn = Memo(3000) { names -> names.split(BETWEEN).map { it.trim() }.filter { it.length > 2 && it != "Various Artists" } }
+        fun singers(song: Song) = singersIn[song.channel]
         private fun signs(song: Song) = singers(song).map { "by ${it.lowercase()}" } + listOfNotNull(Films.named(song.title)?.let { "film $it" })
 
         fun now(): Taste {

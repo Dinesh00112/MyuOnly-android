@@ -137,10 +137,12 @@ object Films {
         "hindi tamil telugu malayalam kannada punjabi english").split(" ").toSet()
 
     private fun plain(text: String) = WORD.findAll(text.lowercase()).joinToString(" ") { it.value }
-    fun withoutNotes(text: String) = plain(text.replace(NOTES, "")).ifEmpty { plain(text) }
+    private val clean = Memo(3000) { text -> plain(text.replace(NOTES, "")).ifEmpty { plain(text) } }
+    fun withoutNotes(text: String) = clean[text]
 
     /** The film a title names, or null. */
-    fun named(title: String) = FILM.find(title)?.let { plain(it.groupValues[1]) }?.ifEmpty { null }
+    private val films = Memo(3000) { title -> FILM.find(title)?.let { plain(it.groupValues[1]) }.orEmpty() }
+    fun named(title: String) = films[title].ifEmpty { null }
 
     private fun filmOf(found: Found): String {
         (FILM.find(found.song.title) ?: FILM.find(found.album))?.let { return it.groupValues[1].trim() }

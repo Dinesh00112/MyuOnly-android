@@ -65,6 +65,7 @@ class LibraryPage(private val main: MainActivity) {
             row.itemView.animate().translationZ(0f)
             row.itemView.background = null
             dragging = false
+            rowsDrawn = null
             val to = row.bindingAdapterPosition
             if (from >= 0 && to >= 0 && from != to) if (shown == QUEUE) main.moveInQueue(songs[to], from, to) else shown?.let { Store.setSongs(it, songs) }
             from = -1
@@ -391,8 +392,12 @@ class LibraryPage(private val main: MainActivity) {
                 else -> "This playlist is empty. Choose “Add to playlist” from a song’s three dots."
             }
         }
-        adapter.notifyDataSetChanged()
+        // The rows are made again only when something in them changed.
+        val now = listOf(key, songs, main.playingId, canOrder, System.identityHashCode(Downloads.songs), if (key == MOST) songs.map(Store::plays) else null)
+        if (key == DOWNLOADS || selecting || now != rowsDrawn) adapter.notifyDataSetChanged()
+        rowsDrawn = if (key == DOWNLOADS || selecting) null else now
     }
+    private var rowsDrawn: List<Any?>? = null
 
     /** The line above the songs: the name and buttons of the list, or what can be done with the chosen songs. */
     private fun drawHeader() {

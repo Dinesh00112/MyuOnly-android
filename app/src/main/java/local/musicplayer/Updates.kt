@@ -162,6 +162,7 @@ object Updates {
     fun tidy(context: Context) {
         val app = context.applicationContext
         Thread {
+            if (File(app.dataDir, "shared_prefs/calm.xml").exists()) app.deleteSharedPreferences("calm") // only versions 1.13 and 1.14 used it
             runCatching {
                 val (code, name) = installed(app)
                 val waiting = file(app)

@@ -13,6 +13,7 @@ class SidewaysScroll(context: Context) : HorizontalScrollView(context) {
     private var speed = 0f // pixels a second
     private var last = 0L
     private var flung = false
+    var near = true // whether it is close enough to the screen to have its pictures
 
     override fun fling(velocity: Int) { flung = true; super.fling(velocity) }
 
