@@ -26,7 +26,7 @@
                     <androidx.core.widget.NestedScrollView android:id="@+id/searchStart" android:layout_width="match_parent" android:layout_height="match_parent" android:scrollbars="none" android:clipToPadding="false">
                         <LinearLayout android:id="@+id/searchStartRows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="16dp" />
                     </androidx.core.widget.NestedScrollView>
-                    <ListView android:id="@+id/suggestions" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:background="@color/bg" />
+                    <ListView android:id="@+id/suggestions" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:background="@color/bg" />
                     <TextView android:id="@+id/note" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="20dp" android:textSize="15sp" android:textColor="@color/dim" />
                 </FrameLayout>
                 </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
@@ -69,8 +69,10 @@
                 <androidx.recyclerview.widget.RecyclerView android:id="@+id/songs" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="match_parent" />
             </LinearLayout>
         </FrameLayout>
+        <!-- The small player and the tabs float over the lists, which scroll under them -->
+        <LinearLayout android:id="@+id/dock" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical" android:clipChildren="false" android:clipToPadding="false">
         <com.google.android.material.card.MaterialCardView android:id="@+id/mini" style="@style/Widget.Material3.CardView.Filled" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_gravity="bottom" android:layout_marginHorizontal="8dp" android:layout_marginBottom="6dp" android:visibility="gone" app:cardBackgroundColor="@android:color/transparent" app:cardCornerRadius="34dp">
+            android:layout_marginHorizontal="8dp" android:layout_marginBottom="6dp" android:visibility="gone" app:cardBackgroundColor="@android:color/transparent" app:cardCornerRadius="34dp">
             <local.musicplayer.FrostedView android:id="@+id/frost" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
             <local.musicplayer.MiniGlow android:id="@+id/miniGlow" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0" android:importantForAccessibility="no" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
@@ -87,9 +89,10 @@
             </LinearLayout>
             <local.musicplayer.ShineBar android:id="@+id/miniProgress" android:layout_width="match_parent" android:layout_height="22dp" android:layout_gravity="bottom" android:importantForAccessibility="no" />
         </com.google.android.material.card.MaterialCardView>
+        <com.google.android.material.bottomnavigation.BottomNavigationView android:id="@+id/tabs" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="24dp" android:layout_marginBottom="8dp" android:background="@drawable/tab_pill" app:menu="@menu/tabs" app:itemIconTint="@color/tab_icon" app:itemTextColor="@color/tab_words" app:itemActiveIndicatorStyle="@style/TabMark" app:elevation="6dp" />
+        </LinearLayout>
         </FrameLayout>
         </LinearLayout>
-        <com.google.android.material.bottomnavigation.BottomNavigationView android:id="@+id/tabs" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="24dp" android:layout_marginBottom="8dp" android:background="@drawable/tab_pill" app:menu="@menu/tabs" app:itemIconTint="@color/tab_icon" app:itemTextColor="@color/tab_words" app:itemActiveIndicatorStyle="@style/TabMark" app:elevation="0dp" />
     </LinearLayout>
     <local.musicplayer.SwipeLayout android:id="@+id/full" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:background="@color/full_bg" android:clickable="true">
         <ImageView android:id="@+id/backdrop" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:scaleX="1.2" android:scaleY="1.2" android:importantForAccessibility="no" />

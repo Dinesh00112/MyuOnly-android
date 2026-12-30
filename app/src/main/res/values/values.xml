@@ -23,6 +23,7 @@
     <color name="on_accent_teal">#FFFFFF</color>
     <color name="tint_teal">#CDE8E4</color>
     <color name="bg">#FFFFFF</color>
+    <color name="bar">#F7F2F2F7</color>
     <color name="panel">#F2F2F7</color>
     <color name="line">#E5E5EA</color>
     <color name="text">#000000</color>

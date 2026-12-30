@@ -18,6 +18,7 @@
     <color name="on_accent_teal">#08211E</color>
     <color name="tint_teal">#1F4A45</color>
     <color name="bg">#000000</color>
+    <color name="bar">#F71C1C1E</color>
     <color name="panel">#1C1C1E</color>
     <color name="line">#38383A</color>
     <color name="text">#FFFFFF</color>

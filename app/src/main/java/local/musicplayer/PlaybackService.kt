@@ -75,8 +75,6 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .experimentalSetDynamicSchedulingEnabled(true) // wakes the phone only when there is sound to prepare
             .build()
-        // The start of the next song is loaded as soon as this one has enough, so going on or skipping is quick.
-        player.preloadConfiguration = ExoPlayer.PreloadConfiguration(10_000_000L)
         player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
             override fun onAudioInputFormatChanged(time: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, format: androidx.media3.common.Format, reuse: androidx.media3.exoplayer.DecoderReuseEvaluation?) {
                 Quality.now = (format.bitrate / 1000).coerceAtLeast(0)

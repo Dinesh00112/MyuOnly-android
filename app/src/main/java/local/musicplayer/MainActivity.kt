@@ -203,6 +203,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.root).addOnLayoutChangeListener { view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) view.post { fit(); if (page == Page.HOME && oldRight > 0) drawHome() }
         }
+        // The small player and the tabs float over the lists, so their ends can be scrolled clear of them.
+        findViewById<View>(R.id.dock).addOnLayoutChangeListener { view, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) view.post { roomBelow(view.height) }
+        }
         onBackPressedDispatcher.addCallback(this, back)
         for (id in listOf(R.id.miniArt, R.id.fullArt, R.id.calmArt)) findViewById<View>(id).clipToOutline = true
 
@@ -1926,6 +1930,12 @@ class MainActivity : AppCompatActivity() {
     fun sideways(row: View) = SidewaysScroll(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
     fun dp(size: Int) = (size * resources.displayMetrics.density).toInt()
 
+    private fun roomBelow(room: Int) {
+        findViewById<View>(R.id.home).updatePadding(bottom = dp(16) + room)
+        for (id in listOf(R.id.results, R.id.searchStart, R.id.suggestions)) findViewById<View>(id).updatePadding(bottom = room)
+        library.setRoom(room)
+    }
+
     // Drawing
 
     private fun draw() {
@@ -1946,11 +1956,6 @@ class MainActivity : AppCompatActivity() {
         val mini = findViewById<View>(R.id.mini)
         if ((song != null) != (mini.visibility == View.VISIBLE)) {
             mini.visibility = if (song == null) View.GONE else View.VISIBLE
-            // The mini player floats over the lists, so their ends can be scrolled clear of it.
-            val room = if (song == null) 0 else dp(80)
-            findViewById<View>(R.id.home).updatePadding(bottom = dp(16) + room)
-            for (id in listOf(R.id.results, R.id.searchStart)) findViewById<View>(id).updatePadding(bottom = room)
-            library.setRoom(room)
             mini.alpha = 0f
             mini.animate().alpha(1f).setDuration(300)
         }
