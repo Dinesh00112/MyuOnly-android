@@ -7,14 +7,17 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
@@ -24,6 +27,16 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+
+/** Whether a saved copy such as "MyuOnly-1.23.apk" is no newer than the [installed] version. */
+internal fun isOld(file: String, installed: String): Boolean {
+    val found = Regex("MyuOnly-([0-9.]+)( \\(\\d+\\))?\\.apk").matchEntire(file)?.groupValues?.get(1) ?: return false
+    fun parts(words: String) = words.split('.').map { it.toIntOrNull() ?: 0 }
+    val a = parts(found)
+    val b = parts(installed)
+    for (i in 0 until maxOf(a.size, b.size)) { val difference = a.getOrElse(i) { 0 } - b.getOrElse(i) { 0 }; if (difference != 0) return difference < 0 }
+    return true
+}
 
 /**
  * New versions of the app come from the "releases" branch of its GitHub repository, which publish.sh writes:
@@ -58,7 +71,7 @@ object Updates {
     fun words() = when {
         working && size > 0 -> "Downloading ${fetched * 100 / size}%"
         working -> "Checking for updates…"
-        ready != null -> "Restart to update to ${ready!!.name}"
+        ready != null -> "Install version ${ready!!.name}"
         else -> null
     }
 
@@ -68,7 +81,7 @@ object Updates {
     fun look(context: MainActivity) {
         val app = context.applicationContext
         if (tooOld(app)) return insist(context)
-        ready?.let { if (!offered) offerRestart(it); return }
+        ready?.let { if (!resume(context, it) && !offered) offerInstall(it); return }
         if (working || looked != 0L && SystemClock.elapsedRealtime() - looked < BETWEEN) return
         work {
             val release = newest()
@@ -76,7 +89,7 @@ object Updates {
             remember(app, release)
             if (tooOld(app)) return@work { screen?.let(::insist); Unit }
             if (release.code <= installed(app).first) { file(app).delete(); return@work {} }
-            if (isHere(app, release)) return@work { ready = release; offerRestart(release) }
+            if (isHere(app, release)) return@work { ready = release; screen?.let { if (!resume(it, release)) offerInstall(release) }; Unit }
             return@work { if (!offered) screen?.let { ask(it, release) } }
         }
     }
@@ -85,13 +98,13 @@ object Updates {
         val app = at.applicationContext
         offered = true
         MaterialAlertDialogBuilder(at).setTitle("Update μOnly?")
-            .setMessage("Version ${release.name} is available. You have ${installed(app).second}. It downloads while you keep listening." + if (release.notes.isEmpty()) "" else "\n\nWhat’s new:\n${release.notes}")
+            .setMessage("Version ${release.name} is available. You have ${installed(app).second}. It downloads while you keep listening, then μOnly closes once to install it." + if (release.notes.isEmpty()) "" else "\n\nWhat’s new:\n${release.notes}")
             .setPositiveButton("Update") { _, _ -> fetch(app, release) }.setNegativeButton("Not now", null).show()
     }
 
     /** The person touched "Check for updates": looks now and says either way. It downloads only if they want it. */
     fun tap(context: MainActivity) {
-        ready?.let { return offerRestart(it) }
+        ready?.let { return offerInstall(it) }
         if (working) return context.say("Already on it…")
         val app = context.applicationContext
         work({ screen?.say("Could not check. Is the internet on?") }) {
@@ -112,16 +125,65 @@ object Updates {
     private fun fetch(app: Context, release: Release) {
         work({ screen?.say("The download failed. Please try again.") }) {
             download(app, release)
-            return@work { ready = release; offerRestart(release) }
+            // They already said yes, so it is not asked again.
+            return@work { ready = release; screen?.let { start(it, release) }; Unit }
         }
     }
 
-    private fun offerRestart(release: Release) {
+    /** Installs, after sending the person to allow it where Android has not been told yet. */
+    private fun start(at: MainActivity, release: Release) {
+        offered = true
+        val app = at.applicationContext
+        if (at.packageManager.canRequestPackageInstalls()) return install(app)
+        MaterialAlertDialogBuilder(at).setTitle("Allow μOnly to install updates")
+            .setMessage("Android asks for this once. Switch it on for μOnly, then come back here and the update carries on.")
+            .setPositiveButton("Open settings") { _, _ ->
+                app.getSharedPreferences("updates", 0).edit().putLong("wanted", release.code).putLong("wantedAt", System.currentTimeMillis()).commit()
+                runCatching { at.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))) }.onFailure { install(app) }
+            }.setNegativeButton("Later", null).show()
+    }
+
+    /** Carries on an update that stopped for the settings above. Android may close the app there, so this is remembered. */
+    private fun resume(at: MainActivity, release: Release): Boolean {
+        val prefs = at.getSharedPreferences("updates", 0)
+        if (prefs.getLong("wanted", 0) != release.code) return false
+        val recent = System.currentTimeMillis() - prefs.getLong("wantedAt", 0) < 10 * 60_000L
+        prefs.edit().remove("wanted").remove("wantedAt").apply()
+        if (!recent || !at.packageManager.canRequestPackageInstalls()) return false
+        offered = true
+        install(at.applicationContext)
+        return true
+    }
+
+    /** Removes update files that have nothing left to do, so they take no room on the phone. Called as the app starts. */
+    fun tidy(context: Context) {
+        val app = context.applicationContext
+        Thread {
+            runCatching {
+                val (code, name) = installed(app)
+                val waiting = file(app)
+                if (waiting.exists()) {
+                    val info = app.packageManager.getPackageArchiveInfo(waiting.path, 0)
+                    @Suppress("DEPRECATION") val there = info?.let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong() }
+                    if (there == null || there <= code) waiting.delete()
+                }
+                // Copies left for installing by hand. Without a storage permission the app sees only the files it saved itself.
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val place = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                    app.contentResolver.query(place, arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME), "${MediaStore.Downloads.DISPLAY_NAME} LIKE ?", arrayOf("MyuOnly-%.apk"), null)?.use {
+                        while (it.moveToNext()) if (isOld(it.getString(1), name)) app.contentResolver.delete(ContentUris.withAppendedId(place, it.getLong(0)), null, null)
+                    }
+                } else app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.listFiles()?.forEach { if (isOld(it.name, name)) it.delete() }
+            }.onFailure { Log.w("MusicPlayer", "Update", it) }
+        }.start()
+    }
+
+    private fun offerInstall(release: Release) {
         val at = screen ?: return
         offered = true
-        MaterialAlertDialogBuilder(at).setTitle("Restart to apply version ${release.name}?")
-            .setMessage("The new version is downloaded. μOnly closes to install it, and music stops. You can also do it later from Profile, under About.")
-            .setPositiveButton("Restart now") { _, _ -> install(at.applicationContext) }.setNegativeButton("Later", null).show()
+        MaterialAlertDialogBuilder(at).setTitle("Install version ${release.name}?")
+            .setMessage("It is already downloaded. μOnly closes once to install it, and music stops. You can also do it later from Profile, under About.")
+            .setPositiveButton("Install") { _, _ -> start(at, release) }.setNegativeButton("Later", null).show()
     }
 
     /** Runs [job] away from the screen. What it returns is then run on the screen. */
@@ -207,6 +269,8 @@ object Updates {
     private fun install(app: Context) {
         runCatching {
             val installer = app.packageManager.packageInstaller
+            // An earlier try that never finished still holds its own copy of the app.
+            installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             params.setAppPackageName(app.packageName)
             // Android 12 and later let an app update itself without asking again, once the person has let it install apps.

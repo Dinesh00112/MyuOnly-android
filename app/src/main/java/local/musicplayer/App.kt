@@ -11,6 +11,7 @@ class App : Application() {
         Store.open(this)
         Links.open(filesDir)
         DriveBackup.open(this)
+        Updates.tidy(this)
         Downloads.open(this)
         Haptics.open(this)
         Quality.open(this)
