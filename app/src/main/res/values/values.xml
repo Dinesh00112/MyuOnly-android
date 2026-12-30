@@ -18,6 +18,8 @@
     <color name="shine_red_to">#B01E6A</color>
     <color name="shine_custom_from">#2F6BFF</color>
     <color name="shine_custom_to">#7A3CFF</color>
+    <color name="gloss">#CCFFFFFF</color>
+    <color name="rim">#14000000</color>
     <color name="quiet">#C9C9D6</color>
     <color name="accent_teal">#0B7F74</color>
     <color name="on_accent_teal">#FFFFFF</color>
