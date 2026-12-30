@@ -342,11 +342,12 @@ class Updated : BroadcastReceiver() {
         val notices = context.getSystemService(NotificationManager::class.java)
         notices.createNotificationChannel(NotificationChannel("updates", "Updates", NotificationManager.IMPORTANCE_HIGH))
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
-        // Android decides whether an app may open itself from here. Where it does not, the notification leads back.
-        runCatching { context.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        // The notification goes up first, so that the app takes it down again if it does open itself.
         runCatching {
             notices.notify(Updates.NOTICE, Notification.Builder(context, "updates").setSmallIcon(R.drawable.ic_logo).setContentTitle("μOnly was updated to ${Updates.installed(context).second}").setContentText("Touch to open it again")
                 .setContentIntent(PendingIntent.getActivity(context, Updates.NOTICE, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).setAutoCancel(true).build())
         }
+        // Android decides whether an app may open itself from here. Where it does not, the notification leads back.
+        runCatching { context.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }
