@@ -21,6 +21,7 @@ signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner "$ANDROID_HOME"/build-tools/
 
 code=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts)
 name=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+grep -q "Version($code, \"$name\"" app/src/main/java/local/musicplayer/News.kt || { echo "Say what is new in $name in News.kt first"; exit 1; }
 old=""
 if git fetch -q origin releases 2>/dev/null; then old=$(git show FETCH_HEAD:version.json); fi
 json=$(OLD="$old" NOTES="$notes" REQUIRED="$required" python3 -I - "$code" "$name" "$apk" <<'PY'

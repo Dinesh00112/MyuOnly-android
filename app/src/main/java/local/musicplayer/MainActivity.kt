@@ -314,8 +314,9 @@ class MainActivity : AppCompatActivity() {
             openSettings(false)
             show(Page.HOME)
             drawHome()
-            if (!prefs.getBoolean("notices asked", false)) { prefs.edit().putBoolean("notices asked", true).apply(); askForNotices() }
+            welcome()
         }
+        isNew = !Store.isSetUp
         signIn.start()
         if (!Store.isSetUp && !asking) { if (DriveBackup.isOn) setup.open() else signIn.open() } // the questions come after the login page, unless a backup answers them
         else if (!prefs.getBoolean("notices asked", false)) { prefs.edit().putBoolean("notices asked", true).apply(); askForNotices() }
@@ -351,7 +352,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         Updates.screen = this
         Updates.seen(this)
-        if (!asking) Updates.look(this)
+        if (!asking) { News.look(this); Updates.look(this) }
         val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         connecting = future
         future.addListener({
@@ -366,12 +367,23 @@ class MainActivity : AppCompatActivity() {
         DriveBackup.sync(this) { if (page == Page.HOME && !asking) drawHome(again = false) }
     }
 
+    private var isNew = false // the first questions were not answered yet when the app was opened
+
+    /** After the first questions: the tour, and then the one thing Android has to ask. */
+    private fun welcome() {
+        fun ask() { if (!prefs.getBoolean("notices asked", false)) { prefs.edit().putBoolean("notices asked", true).apply(); askForNotices() } }
+        if (!isNew) return ask()
+        isNew = false
+        Tour.open(this) { ask() }
+    }
+
     /** Signing in was skipped, or done, which may have brought back songs and answers. */
     fun signInDone(restored: Boolean = false) {
         if (!Store.isSetUp) return setup.open()
         if (restored) shelves.keys.removeAll { it.startsWith("@") }
         draw()
         if (page == Page.HOME) drawHome()
+        if (isNew) welcome()
     }
 
     override fun onStop() {
@@ -397,6 +409,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         // When the app is opened again from another icon, the new screen is there before the old one ends, and has to keep its updates.
         if (!isChangingConfigurations && Downloads.changed === downloadsChanged) { Downloads.changed = {}; Downloads.progress = {}; Party.changed = null; Party.problem = null }
+        News.leave(this)
         lookups.shutdownNow()
         pictures.shutdownNow()
         super.onDestroy()

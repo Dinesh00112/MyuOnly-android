@@ -1,0 +1,65 @@
+package local.musicplayer
+
+import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+
+/** What a version brought, in simple words. */
+internal class Version(val code: Long, val name: String, vararg val news: String)
+
+/** The versions to tell about: newer than the last one the person was told about, but not newer than the app. The newest comes first. */
+internal fun untold(all: List<Version>, told: Long, installed: Long) = all.filter { it.code in told + 1..installed }.sortedByDescending { it.code }
+
+/** Tells once, after an update, what is new. Every version that is published needs its lines here; publish.sh looks for them. */
+object News {
+    private val versions = listOf(
+        Version(25, "1.24",
+            "Five songs download at the same time, and the rest wait in a queue",
+            "See how far each download is, how fast it goes and how long it still takes",
+            "Pause, cancel or delete one song, or hold and drag to choose many",
+            "New Storage page in Profile: see what uses space and clear it",
+            "Updates ask you once, and install after they are downloaded"),
+        Version(26, "1.25",
+            "This box, which tells you what is new after an update",
+            "A short tour of everything μOnly can do. You find it in Profile, under About")
+    )
+    private const val BEFORE = 24L // the last version that did not tell what is new
+
+    private var box: AlertDialog? = null
+    private var on: MainActivity? = null // where the box is shown
+
+    private fun prefs(main: MainActivity) = main.getSharedPreferences("updates", 0)
+
+    /** Looks when the app is opened. Someone who has just installed the app has nothing new to read about. */
+    fun look(main: MainActivity) {
+        val info = main.packageManager.getPackageInfo(main.packageName, 0)
+        val now = Updates.installed(main).first
+        val told = prefs(main).getLong("told", if (info.firstInstallTime == info.lastUpdateTime) now else BEFORE)
+        val new = untold(versions, told, now)
+        // Told only once the box is closed: after an update some phones open the app twice, and the first screen is thrown away.
+        val done = { prefs(main).edit().putLong("told", now).apply() }
+        if (new.isEmpty()) done() else show(main, new, done)
+    }
+
+    /** The person asked for it, under About. */
+    fun open(main: MainActivity) = show(main, untold(versions, 0, Updates.installed(main).first).take(3)) {}
+
+    /** The screen goes away, and the box with it. It comes back on the next screen if nobody closed it. */
+    fun leave(main: MainActivity) {
+        if (on !== main) return
+        box?.setOnDismissListener(null)
+        box?.dismiss()
+        box = null
+        on = null
+    }
+
+    private fun show(main: MainActivity, new: List<Version>, closed: () -> Unit) {
+        if (new.isEmpty() || on === main) return
+        on?.let { leave(it) }
+        on = main
+        fun lines(one: Version) = one.news.joinToString("\n\n") { "•  $it" }
+        box = MaterialAlertDialogBuilder(main).setTitle("What’s new in ${new.first().name}")
+            .setMessage(lines(new.first()) + new.drop(1).joinToString("") { "\n\n\nIn ${it.name}\n\n${lines(it)}" })
+            .setPositiveButton("Got it", null).setNeutralButton("Take the tour") { _, _ -> Tour.open(main) }
+            .setOnDismissListener { box = null; on = null; closed() }.show()
+    }
+}

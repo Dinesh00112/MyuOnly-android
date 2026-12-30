@@ -39,6 +39,8 @@ object AboutPage {
         }
         val version = "You have version ${Updates.installed(main).second}"
         val update = row(R.drawable.ic_download, "Check for updates", version) { Updates.tap(main) }
+        row(R.drawable.ic_mood, "What’s new", "What the last versions brought") { News.open(main) }
+        row(R.drawable.ic_forward, "Take the tour", "Everything μOnly can do, in simple words") { Tour.open(main) }
         row(R.drawable.ic_code, "Take me to the app repo", "The code, on GitHub") {
             try { main.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CODE))) } catch (e: ActivityNotFoundException) { main.say("No browser to open it with") }
         }
