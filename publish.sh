@@ -29,7 +29,7 @@ name=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
 grep -q "Version($code, \"$name\"" app/src/main/java/local/musicplayer/News.kt || { echo "Say what is new in $name in News.kt first"; exit 1; }
 old=""
 if git fetch -q origin releases 2>/dev/null; then old=$(git show FETCH_HEAD:version.json); fi
-page=https://github.com/Dinesh00112/Oryth-android/releases
+page=https://github.com/Dinesh00112/MyuOnly-android/releases
 curl -sfIL -o /dev/null "$page" || { echo "$page does not open. Rename the repository to match it first, or this version could never find updates"; exit 1; }
 kept() { curl -sfIL -o /dev/null "$page/download/v$1/Oryth-$1.apk" || curl -sfIL -o /dev/null "$page/download/v$1/MyuOnly-$1.apk"; } # the name until 1.25
 # The branch is about to be replaced, so the version on it has to be on the releases page already.
