@@ -14,7 +14,6 @@ import androidx.core.view.children
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.google.android.material.progressindicator.LinearProgressIndicator
 
@@ -227,7 +226,7 @@ class LibraryPage(private val main: MainActivity) {
         val coming = gone.count { Downloads.isWaiting(it) }
         val ready = gone.size - coming
         if (gone.isEmpty()) return
-        MaterialAlertDialogBuilder(main).setTitle("${if (ready == 0) "Cancel" else "Delete"} ${if (gone.size == 1) "1 download" else "${gone.size} downloads"}?")
+        question(main).setTitle("${if (ready == 0) "Cancel" else "Delete"} ${if (gone.size == 1) "1 download" else "${gone.size} downloads"}?")
             .setMessage(listOfNotNull(
                 if (ready > 0) "${count(gone.filter { !Downloads.isWaiting(it) })} will be removed from this phone." else null,
                 if (coming > 0) "${if (coming == 1) "1 download" else "$coming downloads"} that did not finish will be cancelled." else null,
@@ -314,9 +313,9 @@ class LibraryPage(private val main: MainActivity) {
             if (shown == QUEUE) return@click main.clearQueue()
             if (shown == DOWNLOADS) return@click select(true)
             val now = playlist() ?: return@click
-            MaterialAlertDialogBuilder(main).setTitle(now.name).setItems(arrayOf("Rename", "Delete playlist")) { _, which ->
+            question(main).setTitle(now.name).setItems(arrayOf("Rename", "Delete playlist")) { _, which ->
                 if (which == 0) askName("Rename playlist", now.name) { Store.renamePlaylist(now.id, it); draw() }
-                else MaterialAlertDialogBuilder(main).setTitle("Delete “${now.name}”?").setMessage("The songs stay in your other playlists and downloads.")
+                else question(main).setTitle("Delete “${now.name}”?").setMessage("The songs stay in your other playlists and downloads.")
                     .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ -> Store.deletePlaylist(now.id); open(null) }.show()
             }.show()
         }
@@ -519,7 +518,7 @@ class LibraryPage(private val main: MainActivity) {
             if (!now.contentEquals(before.toBooleanArray())) main.say("Playlists saved")
             draw()
         }
-        MaterialAlertDialogBuilder(main).setTitle("Add to playlists").setMultiChoiceItems(lists.map { it.name }.toTypedArray(), now) { _, i, on -> Haptics.play(Haptics.Kind.TAP); now[i] = on }
+        question(main).setTitle("Add to playlists").setMultiChoiceItems(lists.map { it.name }.toTypedArray(), now) { _, i, on -> Haptics.play(Haptics.Kind.TAP); now[i] = on }
             .setNeutralButton("New playlist") { _, _ -> save(); create() }.setNegativeButton("Cancel", null).setPositiveButton("Done") { _, _ -> save() }.show()
     }
 
@@ -527,7 +526,7 @@ class LibraryPage(private val main: MainActivity) {
         val field = EditText(main).apply { setText(now); setSelection(now.length); hint = "Name"; isSingleLine = true; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
         val side = (24 * main.resources.displayMetrics.density).toInt()
         val box = FrameLayout(main).apply { setPadding(side, side / 3, side, 0); addView(field) }
-        val dialog = MaterialAlertDialogBuilder(main).setTitle(title).setView(box).setNegativeButton("Cancel", null)
+        val dialog = question(main).setTitle(title).setView(box).setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ -> field.text.toString().trim().let { if (it.isNotEmpty()) done(it) } }.create()
         dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         dialog.show()

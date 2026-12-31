@@ -1,7 +1,6 @@
 package local.musicplayer
 
 import androidx.appcompat.app.AlertDialog
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /** What a version brought, in simple words. */
 internal class Version(val code: Long, val name: String, vararg val news: String)
@@ -69,7 +68,7 @@ object News {
         on?.let { leave(it) }
         on = main
         fun lines(one: Version) = one.news.joinToString("\n\n") { "•  $it" }
-        box = MaterialAlertDialogBuilder(main).setTitle("What’s new in ${new.first().name}")
+        box = question(main).setTitle("What’s new in ${new.first().name}")
             .setMessage(lines(new.first()) + new.drop(1).joinToString("") { "\n\n\nIn ${it.name}\n\n${lines(it)}" })
             .setPositiveButton("Got it", null).apply { if (!Store.toured) setNeutralButton("Take the tour") { _, _ -> main.startTour() } }
             .setOnDismissListener { box = null; on = null; closed() }.show()

@@ -7,7 +7,6 @@ import android.widget.TextView
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /** Signing in with Google for the backup, which can always be skipped, and what the other screens say about it. */
 class SignInPage(private val main: MainActivity) {
@@ -41,7 +40,7 @@ class SignInPage(private val main: MainActivity) {
     /** On the first start this is "Continue as guest", and the person confirms that they know what they miss. */
     private fun skip() {
         if (Store.isSetUp) return leave()
-        MaterialAlertDialogBuilder(main).setTitle("Continue as guest?").setMessage("Your data won’t be synced, and your feed and recommendations may be less accurate. You can sign in later in Settings.")
+        question(main).setTitle("Continue as guest?").setMessage("Your data won’t be synced, and your feed and recommendations may be less accurate. You can sign in later in Settings.")
             .setNegativeButton("Go back", null).setPositiveButton("Continue") { _, _ -> leave() }.show()
     }
 
@@ -95,12 +94,12 @@ class SignInPage(private val main: MainActivity) {
     private fun manage() {
         if (DriveBackup.busy) return
         val again = DriveBackup.problem != null
-        MaterialAlertDialogBuilder(main).setTitle("Google Drive sync")
+        question(main).setTitle("Google Drive sync")
             .setItems(arrayOf(if (again) "Sign in again" else "Sync now", "Sign out and keep the backup", "Sign out and delete the backup")) { _, which ->
                 when (which) {
                     0 -> if (again) go() else DriveBackup.sync(main, now = true) { main.say(it ?: "Synced with your Google Drive") }
                     1 -> DriveBackup.signOut(main, delete = false) { main.say("Signed out. The backup is still in your Drive.") }
-                    else -> MaterialAlertDialogBuilder(main).setTitle("Delete the backup?").setMessage("The backup in your Google Drive is deleted for good. Your music on this phone stays.")
+                    else -> question(main).setTitle("Delete the backup?").setMessage("The backup in your Google Drive is deleted for good. Your music on this phone stays.")
                         .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ -> DriveBackup.signOut(main, delete = true) { main.say(it ?: "Signed out, and the backup is deleted") } }.show()
                 }
             }.show()

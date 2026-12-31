@@ -16,7 +16,6 @@ import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.OvershootInterpolator
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -52,7 +51,7 @@ object Glass {
 }
 
 /** A rounded piece of glass to lay behind buttons and boxes: a see-through fill and light on its edge. */
-class GlassDrawable(context: Context, private val corner: Float = Float.MAX_VALUE, private val tone: Int = R.color.glass) : Drawable() {
+class GlassDrawable(context: Context, private val corner: Float = Float.MAX_VALUE, private val tone: Int = R.color.glass, private val least: Int = 0) : Drawable() {
     private val density = context.resources.displayMetrics.density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val base = context.getColor(tone)
@@ -71,7 +70,7 @@ class GlassDrawable(context: Context, private val corner: Float = Float.MAX_VALU
 
     override fun draw(canvas: Canvas) {
         val round = minOf(corner, box.height() / 2, box.width() / 2) * Glass.round
-        fill.color = Glass.tint(base)
+        fill.color = Glass.tint(base).let { if ((it ushr 24) >= least) it else it and 0xFFFFFF or (least shl 24) }
         canvas.drawRoundRect(box, round, round, fill)
         if (Glass.shine > 0 && !Phone.light) canvas.drawRoundRect(box, round, round, Glass.sheen(box.height()).apply { isAntiAlias = true })
         rim.strokeWidth = density * Glass.rimWidth
@@ -137,16 +136,20 @@ class WavesView(context: Context, attributes: AttributeSet) : View(context, attr
     /** Takes the colours of the app again. */
     private var washes = emptyList<Pair<Shader, FloatArray>>()
 
+    /** The two colours of the cover of the song that is on, if there is one. */
+    var song: Pair<Int, Int>? = null
+        set(value) { field = value; colour() }
+
     fun colour() {
         softly = null
-        val ends = intArrayOf(context.themed(R.attr.shineFrom), context.themed(R.attr.shineTo))
+        val ends = intArrayOf(song?.first ?: context.themed(R.attr.shineFrom), song?.second ?: context.themed(R.attr.shineTo))
         washes = if (!context.getSharedPreferences("playlist", Context.MODE_PRIVATE).getBoolean("ambient", true) || width == 0) emptyList() else
             listOf(floatArrayOf(0.05f, 0.16f, 0.75f), floatArrayOf(1f, 0.38f, 0.65f), floatArrayOf(0f, 0.66f, 0.7f), floatArrayOf(0.95f, 0.9f, 0.75f)).mapIndexed { i, at ->
                 val tone = ends[i % 2] and 0xFFFFFF
                 val place = floatArrayOf(at[0] * width, at[1] * height, at[2] * width)
                 android.graphics.RadialGradient(place[0], place[1], place[2], tone or (0x38 shl 24), tone, Shader.TileMode.CLAMP) as Shader to place
             }
-        paint.shader = LinearGradient(0f, 0f, width.toFloat(), 0f, context.themed(R.attr.shineFrom), context.themed(R.attr.shineTo), Shader.TileMode.CLAMP)
+        paint.shader = LinearGradient(0f, 0f, width.toFloat(), 0f, ends[0], ends[1], Shader.TileMode.CLAMP)
         invalidate()
     }
 
@@ -197,23 +200,40 @@ fun pane(main: MainActivity, row: View): android.widget.FrameLayout = android.wi
     addView(row, android.widget.FrameLayout.LayoutParams(-1, -1))
 }
 
-/** A glass box in the middle of the screen, which wells up. What is behind it is blurred by the screen that shows it. */
+/** A glass box in the middle of the screen, which wells up out of the place that was pressed. It can be pulled down to close it. */
 fun popup(context: Context, content: View): Dialog {
     val density = context.resources.displayMetrics.density
+    val screen = context.resources.displayMetrics
     val dialog = Dialog(context)
     dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-    content.background = GlassDrawable(context, 34 * density, R.color.sheet)
+    // Without a blur behind it, the box has to hide what is there by itself.
+    content.background = GlassDrawable(context, 34 * density, R.color.sheet, if (Phone.light || android.os.Build.VERSION.SDK_INT < 31) 0xF4 else 0)
     content.clipToOutline = true
-    dialog.setContentView(content)
+    val box = SheetBox(context) { dialog.dismiss() }.apply { addView(content) }
+    dialog.setContentView(box)
     dialog.window?.apply {
         setBackgroundDrawable(ColorDrawable(0))
         setDimAmount(0.22f)
-        setLayout(minOf((360 * density).toInt(), context.resources.displayMetrics.widthPixels - (32 * density).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT)
+        setLayout(minOf((360 * density).toInt(), screen.widthPixels - (32 * density).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT)
         setWindowAnimations(0)
     }
-    content.scaleX = 0.8f; content.scaleY = 0.72f; content.alpha = 0f
-    content.animate().scaleX(1f).setInterpolator(OvershootInterpolator(1.8f)).setDuration(340).start()
-    content.animate().alpha(1f).setDuration(160).start()
-    android.animation.ObjectAnimator.ofFloat(content, "scaleY", 0.72f, 1f).apply { interpolator = OvershootInterpolator(2.6f); duration = 420 }.start()
+    if (Motion.on) {
+        box.alpha = 0f
+        box.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+                box.removeOnLayoutChangeListener(this)
+                // The box grows from the side of it that the finger is on.
+                box.pivotX = (Touch.lastDownX - (screen.widthPixels - box.width) / 2f).coerceIn(0f, box.width.toFloat())
+                box.pivotY = (Touch.lastDownY - (screen.heightPixels - box.height) / 2f).coerceIn(0f, box.height.toFloat())
+                box.scaleX = 0.6f; box.scaleY = 0.5f
+                Motion.scale(box, 1f, Motion.POP)
+                box.animate().alpha(1f).setDuration(140).start()
+            }
+        })
+    }
     return dialog
 }
+
+/** A question, on the same glass as the other popups. */
+fun question(context: Context) = com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+    .setBackground(GlassDrawable(context, 34 * context.resources.displayMetrics.density, R.color.sheet, 0xF6))

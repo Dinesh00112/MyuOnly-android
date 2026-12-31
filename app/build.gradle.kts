@@ -33,6 +33,7 @@ dependencies {
     implementation("com.google.android.material:material:1.14.0")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
+    implementation("androidx.dynamicanimation:dynamicanimation:1.1.0") // the springs
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.11.1") // changes the quality while a song plays
     implementation("androidx.media3:media3-session:1.11.1")

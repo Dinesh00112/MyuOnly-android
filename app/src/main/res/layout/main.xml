@@ -92,7 +92,7 @@
         </FrameLayout>
         </FrameLayout>
         <!-- The small player and the tabs float over the lists, which scroll under them -->
-        <LinearLayout android:id="@+id/dock" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical" android:clipChildren="false" android:clipToPadding="false">
+        <LinearLayout android:id="@+id/dock" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical" android:paddingTop="8dp" android:clipChildren="false" android:clipToPadding="false">
         <com.google.android.material.card.MaterialCardView android:id="@+id/mini" style="@style/Widget.Material3.CardView.Filled" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp" android:layout_marginBottom="6dp" android:visibility="gone" app:cardBackgroundColor="@android:color/transparent" app:cardCornerRadius="?attr/round34">
             <local.musicplayer.FrostedView android:id="@+id/frost" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
@@ -113,7 +113,7 @@
         </com.google.android.material.card.MaterialCardView>
         <local.musicplayer.JellyBar android:id="@+id/tabGlass" android:clipChildren="false" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="16dp" android:layout_marginBottom="8dp">
             <local.musicplayer.FrostedView android:id="@+id/tabFrost" android:layout_alignTop="@+id/tabs" android:layout_alignBottom="@+id/tabs" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
-        <com.google.android.material.bottomnavigation.BottomNavigationView android:id="@id/tabs" android:layout_width="match_parent" android:layout_height="64dp" android:minHeight="64dp" app:labelVisibilityMode="unlabeled" android:background="@android:color/transparent" app:backgroundTint="@android:color/transparent" app:menu="@menu/tabs" app:itemIconTint="@color/tab_icon" app:itemTextColor="@color/tab_words" app:itemActiveIndicatorStyle="@style/TabMark" app:elevation="0dp" />
+        <com.google.android.material.bottomnavigation.BottomNavigationView android:id="@id/tabs" android:layout_width="match_parent" android:layout_height="64dp" android:minHeight="64dp" app:itemPaddingTop="9dp" app:itemPaddingBottom="7dp" app:labelVisibilityMode="labeled" android:background="@android:color/transparent" app:backgroundTint="@android:color/transparent" app:menu="@menu/tabs" app:itemIconTint="@color/tab_icon" app:itemTextColor="@color/tab_words" app:itemActiveIndicatorStyle="@style/TabMark" app:elevation="0dp" />
         </local.musicplayer.JellyBar>
         </LinearLayout>
         </FrameLayout>

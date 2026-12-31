@@ -8,7 +8,6 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import com.google.android.material.chip.ChipGroup
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -62,7 +61,7 @@ object ReportPage {
                     ready()
                     if (!sent) return@post main.say("Could not send. Your words are kept, so try again.")
                     screen.dismiss()
-                    MaterialAlertDialogBuilder(main).setTitle("Thank you!").setMessage("Your message is on its way. It shows up on the app’s GitHub page within a few hours, and we read each one ourselves.").setPositiveButton("Done", null).show()
+                    question(main).setTitle("Thank you!").setMessage("Your message is on its way. It shows up on the app’s GitHub page within a few hours, and we read each one ourselves.").setPositiveButton("Done", null).show()
                 }
             }.start()
         }

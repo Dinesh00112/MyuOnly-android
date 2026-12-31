@@ -89,11 +89,75 @@ class WaveSeek(context: Context, attributes: AttributeSet) : SeekBar(context, at
         canvas.save()
         if (right) canvas.scale(-1f, 1f, width / 2f, middle)
         val at = start + (end - start) * part
-        paint.color = context.getColor(R.color.full_track)
-        if (end > at + 12 * dp) canvas.drawLine(at + 12 * dp, middle, end, middle, paint)
-        wave.draw(canvas, start, at, middle)
-        paint.color = wave.color
-        canvas.drawCircle(at, middle, (if (isPressed) 10 else 7) * dp, paint)
+        fun line() {
+            paint.color = context.getColor(R.color.full_track)
+            if (end > at + 12 * dp) canvas.drawLine(at + 12 * dp, middle, end, middle, paint)
+            wave.draw(canvas, start, at, middle)
+        }
+        line()
+        // The knob is a drop of glass. It swells under the finger and magnifies the bar beneath it.
+        val wide = (7 + 17 * grow) * dp
+        val tall = (7 + 8 * grow) * dp
+        if (grow < 0.05f) {
+            paint.color = wave.color
+            canvas.drawCircle(at, middle, 7 * dp, paint)
+        } else {
+            drop.rewind()
+            drop.addRoundRect(at - wide, middle - tall, at + wide, middle + tall, tall, tall, Path.Direction.CW)
+            canvas.save()
+            canvas.clipPath(drop)
+            canvas.scale(1 + 0.6f * grow, 1 + 0.9f * grow, at, middle)
+            line()
+            canvas.restore()
+            glass.style = Paint.Style.FILL
+            glass.color = 0x2EFFFFFF
+            canvas.drawPath(drop, glass)
+            glass.style = Paint.Style.STROKE
+            glass.strokeWidth = 1.5f * dp
+            glass.color = 0xB0FFFFFF.toInt()
+            canvas.drawPath(drop, glass)
+            bubble(canvas, at, middle - tall - 8 * dp)
+        }
         canvas.restore()
+    }
+
+    /** The time under the finger, in a small pane above the knob. */
+    private fun bubble(canvas: Canvas, at: Float, bottom: Float) {
+        val seconds = progress
+        val words = "%d:%02d".format(seconds / 60, seconds % 60)
+        val half = text.measureText(words) / 2 + 12 * dp
+        val x = at.coerceIn(half, width - half)
+        val rise = 30 * dp * grow.coerceAtMost(1f)
+        glass.style = Paint.Style.FILL
+        glass.color = ((200 * grow.coerceIn(0f, 1f)).toInt() shl 24) or 0x1C1C1E
+        canvas.drawRoundRect(x - half, bottom - rise, x + half, bottom, rise / 2, rise / 2, glass)
+        text.alpha = (255 * grow.coerceIn(0f, 1f)).toInt()
+        // In a mirrored layout the canvas is turned round, so the words are turned back.
+        canvas.save()
+        if (layoutDirection == LAYOUT_DIRECTION_RTL) canvas.scale(-1f, 1f, x, bottom)
+        canvas.drawText(words, x, bottom - rise / 2 + text.textSize * 0.36f, text)
+        canvas.restore()
+    }
+
+    private val drop = Path()
+    private val glass = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13 * dp; textAlign = Paint.Align.CENTER; color = -1; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+    private var grow = 0f // 0 at rest, 1 while the finger has the knob
+        set(value) { field = value; invalidate() }
+    private var growing: androidx.dynamicanimation.animation.SpringAnimation? = null
+
+    override fun setPressed(pressed: Boolean) {
+        val was = isPressed
+        super.setPressed(pressed)
+        @Suppress("SENSELESS_COMPARISON") // the bar is pressed once while it is still being made
+        if (was == pressed || text == null) return
+        growing?.cancel()
+        growing = Motion.glide(grow, if (pressed) 1f else 0f, 0f, Motion.POP, { grow = it }, {})
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // The time bubble stands above the bar.
+        (parent as? android.view.ViewGroup)?.clipChildren = false
     }
 }

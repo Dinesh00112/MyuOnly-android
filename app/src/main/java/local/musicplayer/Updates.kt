@@ -21,7 +21,6 @@ import android.provider.Settings
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -100,7 +99,7 @@ object Updates {
     private fun ask(at: MainActivity, release: Release) {
         val app = at.applicationContext
         offered = true
-        MaterialAlertDialogBuilder(at).setTitle("Update Oryth?")
+        question(at).setTitle("Update Oryth?")
             .setMessage("Version ${release.name} is available. You have ${installed(app).second}. It downloads while you keep listening, then Oryth closes once to install it." + if (release.notes.isEmpty()) "" else "\n\nWhat’s new:\n${release.notes}")
             .setPositiveButton("Update") { _, _ -> fetch(app, release) }.setNegativeButton("Not now", null).show()
     }
@@ -117,7 +116,7 @@ object Updates {
             return@work {
                 screen?.let { at ->
                     if (tooOld(app)) { return@let insist(at) }
-                    if (release.code <= now.first) MaterialAlertDialogBuilder(at).setMessage("Oryth is up to date.").setPositiveButton("Got it", null).show()
+                    if (release.code <= now.first) question(at).setMessage("Oryth is up to date.").setPositiveButton("Got it", null).show()
                     else ask(at, release)
                 }
                 Unit
@@ -138,7 +137,7 @@ object Updates {
         offered = true
         val app = at.applicationContext
         if (at.packageManager.canRequestPackageInstalls()) return install(app)
-        MaterialAlertDialogBuilder(at).setTitle("Allow Oryth to install updates")
+        question(at).setTitle("Allow Oryth to install updates")
             .setMessage("Android asks for this once. Switch it on for Oryth, then come back here and the update carries on.")
             .setPositiveButton("Open settings") { _, _ ->
                 app.getSharedPreferences("updates", 0).edit().putLong("wanted", release.code).putLong("wantedAt", System.currentTimeMillis()).commit()
@@ -185,7 +184,7 @@ object Updates {
     private fun offerInstall(release: Release) {
         val at = screen ?: return
         offered = true
-        MaterialAlertDialogBuilder(at).setTitle("Install version ${release.name}?")
+        question(at).setTitle("Install version ${release.name}?")
             .setMessage("It is already downloaded. Oryth closes once to install it, and music stops. You can also do it later from Library, under About.")
             .setPositiveButton("Install") { _, _ -> start(at, release) }.setNegativeButton("Later", null).show()
     }
@@ -227,7 +226,7 @@ object Updates {
     private fun insist(at: MainActivity) {
         if (gate?.isShowing == true && gate?.ownerActivity === at) return
         val app = at.applicationContext
-        val dialog = MaterialAlertDialogBuilder(at).setTitle("Update required")
+        val dialog = question(at).setTitle("Update required")
             .setMessage("This version of Oryth no longer works. Update to keep using it.")
             .setPositiveButton("Update now", null).setNegativeButton("Close") { _, _ -> at.finishAffinity() }.setCancelable(false).create()
         dialog.setOwnerActivity(at)
@@ -310,7 +309,7 @@ object Updates {
             }
         }.getOrNull() ?: return at.say("Installing failed, and the file could not be saved")
         val (uri, place) = saved
-        val dialog = MaterialAlertDialogBuilder(at).setTitle("Installing failed")
+        val dialog = question(at).setTitle("Installing failed")
             .setMessage("The new version is saved as $name in $place. Open it there and choose Install.")
             .setPositiveButton("Open Downloads") { _, _ -> runCatching { at.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) }.onFailure { at.say("Open your file manager, then Downloads") } }
             .setNegativeButton("Close", null)

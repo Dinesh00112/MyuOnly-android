@@ -37,7 +37,6 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -137,7 +136,8 @@ class MainActivity : AppCompatActivity() {
         }
         val area = if (wide) width - dp(80) else width // long lines are hard to read, so lists keep to the middle
         for (id in listOf(R.id.searchPage, R.id.playlistPage, R.id.collection)) findViewById<View>(id).sides(side(area, 840))
-        for (id in listOf(R.id.mini, R.id.tabGlass)) findViewById<View>(id).sides(maxOf(dp(16), side(area, 720))) // the two stand as one, the same width
+        findViewById<View>(R.id.mini).sides(maxOf(dp(16), side(area, 720)))
+        findViewById<View>(R.id.tabGlass).sides(maxOf(dp(16), side(area, 288))) // the tabs are a small dock of their own in the middle
         for (id in listOf(R.id.settingsBody, R.id.setupScroll, R.id.signInScroll, R.id.moodBody)) findViewById<View>(id).sides(side(width, 640))
 
         // The cover stands beside the buttons when there is more room at the sides than above.
@@ -261,14 +261,14 @@ class MainActivity : AppCompatActivity() {
         Downloads.changed = downloadsChanged
         Downloads.progress = { library.progress() }
         Party.changed = { draw(); party.draw() }
-        Party.problem = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
-        Downloads.problem = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+        Party.problem = { say(it, long = true) }
+        Downloads.problem = { say(it, long = true) }
         click(R.id.mini) { openPlayer(true) }
         for (id in listOf(R.id.miniLike, R.id.fullLike)) click(id) {
             val song = player?.currentMediaItem?.toSong() ?: return@click
             Store.like(song, !Store.isLiked(song))
             draw()
-            findViewById<View>(id).apply { scaleX = 0.7f; scaleY = 0.7f; animate().scaleX(1f).scaleY(1f).setDuration(350).setInterpolator(OvershootInterpolator(4f)) }
+            Motion.pop(findViewById(id), 0.6f)
         }
         click(R.id.close) { openPlayer(false) }
         val words = findViewById<View>(R.id.miniArt).parent as ViewGroup
@@ -472,7 +472,7 @@ class MainActivity : AppCompatActivity() {
         override fun onEvents(player: Player, events: Player.Events) = draw()
         override fun onPlayerError(error: PlaybackException) {
             val reason = generateSequence<Throwable>(error) { it.cause }.last().message ?: error.errorCodeName
-            Toast.makeText(this@MainActivity, "Could not play this song: $reason", Toast.LENGTH_LONG).show()
+            say("Could not play this song: $reason", long = true)
         }
     }
 
@@ -583,7 +583,7 @@ class MainActivity : AppCompatActivity() {
         val times = listOf(15, 30, 45, 60, 90, 120)
         fun name(minutes: Int) = if (minutes < 60) "$minutes minutes" else if (minutes % 60 == 0) "${minutes / 60} hour${if (minutes > 60) "s" else ""}" else "${minutes / 60} hour ${minutes % 60} minutes"
         val choices = times.map { name(it) to { SleepTimer.stopIn(it) } } + ("At the end of this song" to { SleepTimer.stopAtSongEnd() }) + ("Another time…" to { typeTimer() })
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle(if (SleepTimer.isOn) SleepTimer.words() else "Stop the music after")
+        question(this).setTitle(if (SleepTimer.isOn) SleepTimer.words() else "Stop the music after")
             .setItems(choices.map { it.first }.toTypedArray()) { _, i -> Haptics.play(Haptics.Kind.TAP); choices[i].second(); timerSet() }
             .apply { if (SleepTimer.isOn) setNeutralButton("Turn off timer") { _, _ -> SleepTimer.off(); timerSet() } }
             .setNegativeButton("Cancel", null).show()
@@ -592,7 +592,7 @@ class MainActivity : AppCompatActivity() {
     private fun typeTimer() {
         val field = EditText(this).apply { hint = "Minutes"; inputType = android.text.InputType.TYPE_CLASS_NUMBER; filters = arrayOf(android.text.InputFilter.LengthFilter(3)) }
         val box = android.widget.FrameLayout(this).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(field) }
-        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("Stop the music after").setView(box).setNegativeButton("Cancel", null)
+        val dialog = question(this).setTitle("Stop the music after").setView(box).setNegativeButton("Cancel", null)
             .setPositiveButton("Start") { _, _ -> field.text.toString().toIntOrNull()?.takeIf { it > 0 }?.let { SleepTimer.stopIn(it); timerSet() } }.create()
         dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         dialog.show()
@@ -664,6 +664,9 @@ class MainActivity : AppCompatActivity() {
         view.findViewById<View>(R.id.more).visibility = View.GONE
         view.findViewById<ImageView>(R.id.art).let { it.clipToOutline = true; showCover(it, song, 160) }
         val options = view.findViewById<LinearLayout>(R.id.options)
+        // A fine line between the choices.
+        options.dividerDrawable = getDrawable(R.drawable.hairline)
+        options.showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
         fun option(icon: Int, words: String, run: () -> Unit) = options.addView(
             (layoutInflater.inflate(R.layout.option, options, false) as TextView).apply {
                 text = words
@@ -774,7 +777,37 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
-    fun say(words: String) = Toast.makeText(this, words, Toast.LENGTH_SHORT).show()
+    private var notice: TextView? = null
+    private val hideNotice = Runnable {
+        val going = notice ?: return@Runnable
+        notice = null
+        going.animate().alpha(0f).translationY(-dp(24).toFloat()).setDuration(200).withEndAction { (going.parent as? ViewGroup)?.removeView(going) }
+    }
+
+    /** A short notice: a pill of glass that drops from the top and leaves by itself. */
+    fun say(words: String, long: Boolean = false) {
+        val root = findViewById<android.widget.FrameLayout>(R.id.root)
+        val box = notice ?: TextView(this).also {
+            notice = it
+            it.background = GlassDrawable(this, tone = R.color.sheet)
+            it.setTextColor(getColor(R.color.text))
+            it.textSize = 14f
+            it.gravity = android.view.Gravity.CENTER
+            it.setPadding(dp(20), dp(12), dp(20), dp(12))
+            it.elevation = dp(12).toFloat()
+            it.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            val top = ViewCompat.getRootWindowInsets(root)?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
+            root.addView(it, android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { setMargins(dp(24), top + dp(8), dp(24), 0) })
+            it.alpha = 0f
+            it.translationY = -dp(40).toFloat()
+        }
+        box.text = words
+        box.animate().alpha(1f).setDuration(150).withEndAction(null)
+        Motion.spring(box, androidx.dynamicanimation.animation.DynamicAnimation.TRANSLATION_Y, 0f, Motion.POP)
+        box.removeCallbacks(hideNotice)
+        box.postDelayed(hideNotice, if (long) 4000 else 2200)
+    }
+
 
     // Moving around
 
@@ -812,6 +845,11 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.searchPage).visibility = if (page == Page.SEARCH) View.VISIBLE else View.GONE
         findViewById<View>(R.id.playlistPage).visibility = if (page == Page.PLAYLIST) View.VISIBLE else View.GONE
         if (page != Page.SEARCH) hideKeyboard()
+        if (started && Motion.on) findViewById<View>(R.id.pages).apply {
+            alpha = 0.4f; animate().alpha(1f).setDuration(180)
+            translationY = dp(18).toFloat()
+            Motion.spring(this, androidx.dynamicanimation.animation.DynamicAnimation.TRANSLATION_Y, 0f, Motion.SCREEN)
+        }
         if (page == Page.HOME) drawHome(again = false)
         if (page == Page.SEARCH && lastSearch.isEmpty()) searchStart.draw()
         draw()
@@ -826,7 +864,12 @@ class MainActivity : AppCompatActivity() {
         var startY = 0f
         var sliding = false
         var busy = false
-        fun place(x: Float) = moving.forEach { it.translationX = x; it.alpha = (1 - abs(x) / area.width).coerceIn(0f, 1f) }
+        fun place(x: Float) = moving.forEach {
+            val part = x / area.width.coerceAtLeast(1)
+            it.translationX = x; it.alpha = (1 - abs(part)).coerceIn(0f, 1f)
+            // The big cover turns away in depth as it leaves.
+            if (area.id == R.id.fullArt && Motion.on) { it.cameraDistance = 12000 * resources.displayMetrics.density; it.rotationY = part * 28 }
+        }
         fun slide(from: Float, to: Float, time: Long, done: () -> Unit = {}) = ValueAnimator.ofFloat(from, to).setDuration(time).apply {
             interpolator = android.view.animation.DecelerateInterpolator()
             addUpdateListener { place(it.animatedValue as Float) }
@@ -870,8 +913,9 @@ class MainActivity : AppCompatActivity() {
                         lifting = false
                         val up = startY - event.rawY
                         val flicked = event.eventTime - event.downTime < 300 && up > dp(40)
-                        if (event.actionMasked == MotionEvent.ACTION_UP && (flicked || up > travel() * 0.25f)) openPlayer(true)
-                        else playerMove = glide(playerPart, 1f, 220, EASE, ::placePlayer) { full.visibility = View.GONE }
+                        val speed = -up / (event.eventTime - event.downTime).coerceAtLeast(1) * 1000 / travel().coerceAtLeast(1f)
+                        if (event.actionMasked == MotionEvent.ACTION_UP && (flicked || up > travel() * 0.25f)) openPlayer(true, speed)
+                        else movePlayer(1f, speed) { full.visibility = View.GONE }
                         return@setOnTouchListener true
                     }
                     if (!sliding) return@setOnTouchListener false
@@ -896,7 +940,7 @@ class MainActivity : AppCompatActivity() {
     // The full player. It follows the finger on its way to the mini player, and blurs between the cover and the lyrics.
 
     private var playerPart = 1f // 0 is open, 1 is closed
-    private var playerMove: ValueAnimator? = null
+    private var playerMove: androidx.dynamicanimation.animation.SpringAnimation? = null
     private var lyricsPart = 0f // 0 is the cover, 1 the lyrics
     private var lyricsMove: ValueAnimator? = null
 
@@ -987,17 +1031,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun openPlayer(open: Boolean) {
+    private fun movePlayer(to: Float, speed: Float = 0f, done: () -> Unit = {}) {
+        playerMove?.cancel()
+        // Part way is never past the ends: the screen behind must not be shown through the top of the player.
+        playerMove = Motion.glide(playerPart, to, speed, Motion.SCREEN, { placePlayer(it.coerceIn(0f, 1f)) }, done)
+    }
+
+    fun openPlayer(open: Boolean, speed: Float = 0f) {
         playerOpen = open
         hud.moved(open)
         tick()
         playerMove?.cancel()
         if (open) {
             if (full.visibility != View.VISIBLE) { placePlayer(1f); full.visibility = View.VISIBLE }
-            playerMove = glide(playerPart, 0f, 420, EASE, ::placePlayer)
+            movePlayer(0f, speed)
             drawLyrics(false)
             if (gestures && !prefs.getBoolean("gestures told", false)) { prefs.edit().putBoolean("gestures told", true).apply(); say("Swipe up for lyrics, down to close") }
-        } else playerMove = glide(playerPart, 1f, 280, if (playerPart > 0) EASE else EASE_OUT, ::placePlayer) { full.visibility = View.GONE }
+        } else movePlayer(1f, speed) { full.visibility = View.GONE }
         WindowCompat.getInsetsController(window, full).run { isAppearanceLightStatusBars = !isNight; isAppearanceLightNavigationBars = !isNight }
         updateBack()
         showHud()
@@ -1037,7 +1087,7 @@ class MainActivity : AppCompatActivity() {
             when (swipe) {
                 Swipe.LYRICS -> setLyrics(done)
                 Swipe.COVER -> setLyrics(!done)
-                Swipe.CLOSE -> if (done) openPlayer(false) else playerMove = glide(playerPart, 0f, 250, EASE, ::placePlayer)
+                Swipe.CLOSE -> (speed / travel().coerceAtLeast(1f)).let { flung -> if (done) openPlayer(false, flung) else movePlayer(0f, flung) }
             }
         }
     }
@@ -1116,7 +1166,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Android asks for a permission only twice. After that it can only be given in the phone's settings. */
     fun explainOff(title: String, words: String) {
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle(title).setMessage("$words You can turn it on in the settings of this app.").setNegativeButton("Not now", null)
+        question(this).setTitle(title).setMessage("$words You can turn it on in the settings of this app.").setNegativeButton("Not now", null)
             .setPositiveButton("Open settings") { _, _ -> runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null))) } }.show()
     }
 
@@ -1208,7 +1258,7 @@ class MainActivity : AppCompatActivity() {
         click(R.id.changeChoices) { setup.open() }
         click(R.id.addWidget) {
             val kinds = listOf("Player" to PlayerWidget::class.java, "Mood dashboard" to WeekWidget::class.java, "My mood" to MoodWidget::class.java, "Quick picks" to PicksWidget::class.java)
-            com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("Add a widget").setItems(kinds.map { it.first }.toTypedArray()) { _, i ->
+            question(this).setTitle("Add a widget").setItems(kinds.map { it.first }.toTypedArray()) { _, i ->
                 Widgets.add(this, kinds[i].second) { say("Hold an empty place on your home screen, then choose Widgets") }
             }.show()
         }
@@ -1320,7 +1370,7 @@ class MainActivity : AppCompatActivity() {
         val picker = ColourPicker(this, ownColour) { show(it) }
         show(ownColour)
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(preview); addView(picker) }
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("Your own colour").setView(body)
+        question(this).setTitle("Your own colour").setView(body)
             .setPositiveButton("Use this colour") { _, _ ->
                 prefs.edit().putInt("own colour", picker.colour).putInt("accent", Accent.Custom.ordinal).apply()
                 recreate()
@@ -1424,6 +1474,12 @@ class MainActivity : AppCompatActivity() {
         search(clean)
     }
 
+    private val touch by lazy { Touch(this) }
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        touch.on(window.decorView, event)
+        return super.dispatchTouchEvent(event)
+    }
+
     private fun openSettings(open: Boolean, animate: Boolean = true) {
         settingsOpen = open
         if (!open) { readBeat(); followBeat() }
@@ -1434,8 +1490,9 @@ class MainActivity : AppCompatActivity() {
             findViewById<MaterialSwitch>(R.id.lyricsSwitch).isChecked = lyricsOn
             settings.visibility = View.VISIBLE
             settings.translationX = if (animate) width else 0f
-            if (animate) settings.animate().translationX(0f).setDuration(350).setInterpolator(EASE).withEndAction(null)
-        } else settings.animate().translationX(width).setDuration(220).setInterpolator(EASE_OUT).withEndAction { settings.visibility = View.GONE }
+            settings.animate().cancel()
+            if (animate) Motion.spring(settings, androidx.dynamicanimation.animation.DynamicAnimation.TRANSLATION_X, 0f, Motion.SCREEN)
+        } else { Motion.spring(settings, androidx.dynamicanimation.animation.DynamicAnimation.TRANSLATION_X, settings.translationX, Motion.SCREEN); settings.animate().translationX(width).setDuration(220).setInterpolator(EASE_OUT).withEndAction { settings.visibility = View.GONE } }
         updateBack()
     }
 
@@ -1507,10 +1564,15 @@ class MainActivity : AppCompatActivity() {
         val index = lines.indexOfLast { it.at != null && it.at <= now + 150 }
         if (index == lineNow) return
         val box = findViewById<LinearLayout>(R.id.lines)
-        box.getChildAt(lineNow)?.animate()?.alpha(0.45f)?.setDuration(250)
+        box.getChildAt(lineNow)?.let { it.animate().alpha(0.45f).setDuration(250); Motion.scale(it, 1f, Motion.SCREEN) }
         lineNow = index
         val line = box.getChildAt(index) ?: return
         line.animate().alpha(1f).setDuration(250)
+        line.pivotX = 0f
+        line.pivotY = line.height / 2f
+        Motion.scale(line, 1.06f, Motion.POP)
+        // Lines further off are out of focus, where the phone can do that cheaply.
+        if (!Phone.spare) for (i in 0 until box.childCount) blur(box.getChildAt(i), if (index < 0) 0f else (abs(i - index) - 1).coerceIn(0, 3) * 1.2f * resources.displayMetrics.density)
         // Leave the page alone for a moment after the person scrolls it.
         if (System.currentTimeMillis() - lyricsTouched > 4000) findViewById<ScrollView>(R.id.lyrics).run {
             post { smoothScrollTo(0, line.top - (height - line.height) / 2) }
@@ -1678,7 +1740,7 @@ class MainActivity : AppCompatActivity() {
                 if (isDestroyed || mine != searchNumber) return@runOnUiThread
                 val songs = found.getOrDefault(emptyList())
                 if (songs.isEmpty() && albums.size == 1) return@runOnUiThread runSearch(reload = false) // the search says what is wrong, or finds it
-                if (songs.isEmpty()) return@runOnUiThread Toast.makeText(this, "Could not open this album. Tap it to try again.", Toast.LENGTH_SHORT).show()
+                if (songs.isEmpty()) return@runOnUiThread say("Could not open this album. Tap it to try again.")
                 val full = chosen.copy(songs = songs)
                 albums = albums.map { if (it.id == chosen.id) full else it }
                 if (album?.id == chosen.id) pick(full)
@@ -1831,7 +1893,7 @@ class MainActivity : AppCompatActivity() {
             if (failed) rowMissing = true
             if (failed && !shelvesFailed) {
                 shelvesFailed = true
-                Toast.makeText(this, "Could not load songs. Check your internet, then drag down to reload.", Toast.LENGTH_LONG).show()
+                say("Could not load songs. Check your internet, then drag down to reload.", long = true)
             }
         }
     }
@@ -1916,8 +1978,7 @@ class MainActivity : AppCompatActivity() {
     private fun reloaded(failed: Boolean) {
         val until = YouTube.songsPausedUntil
         if (failed) say("Could not reload. Check your internet and try again.")
-        else if (until > System.currentTimeMillis()) Toast.makeText(this,
-            "YouTube is limiting song searches. Album covers can come back after ${android.text.format.DateFormat.getTimeFormat(this).format(until)}.", Toast.LENGTH_LONG).show()
+        else if (until > System.currentTimeMillis()) say("YouTube is limiting song searches. Album covers can come back after ${android.text.format.DateFormat.getTimeFormat(this).format(until)}.", long = true)
     }
 
     private val languages get() = Store.choices.languages.ifEmpty { names.languages }
@@ -2103,12 +2164,12 @@ class MainActivity : AppCompatActivity() {
         drawArt(song)
         if (on != shownOn) {
             for (id in listOf(R.id.play, R.id.miniPlay)) findViewById<ImageButton>(id).apply {
-                setImageResource(if (on) R.drawable.ic_pause else R.drawable.ic_play)
+                showPlaying(on)
                 contentDescription = if (on) "Pause" else "Play"
-                if (shownOn != null) { scaleX = 0.8f; scaleY = 0.8f; animate().scaleX(1f).scaleY(1f).setDuration(350).setInterpolator(OvershootInterpolator(3f)) }
+                if (shownOn != null) Motion.pop(this, 0.84f)
             }
             val size = if (on) 1f else 0.88f
-            findViewById<View>(R.id.fullArt).animate().scaleX(size).scaleY(size).setDuration(400).setInterpolator(OvershootInterpolator(1.5f))
+            Motion.scale(findViewById(R.id.fullArt), size, Motion.SCREEN)
             shownOn = on
         }
         showBackdrop(song)
@@ -2155,6 +2216,33 @@ class MainActivity : AppCompatActivity() {
     private var lastTouch = 0f
     private var beatCurve = 1f // above 1 only hard hits light up, below 1 soft ones do too
     private var artColour: Int? = null
+    private var tones: Pair<Int, Int>? = null
+    private var toning: ValueAnimator? = null
+
+    /** Takes the screens over to the colours of a new cover, a step at a time. */
+    private fun tone(next: Pair<Int, Int>) {
+        val waves = findViewById<WavesView>(R.id.waves)
+        val from = tones ?: (themed(R.attr.shineFrom) to themed(R.attr.shineTo))
+        toning?.cancel()
+        fun paint(part: Float) {
+            val mix = android.animation.ArgbEvaluator()
+            val now = (mix.evaluate(part, from.first, next.first) as Int) to (mix.evaluate(part, from.second, next.second) as Int)
+            tones = now
+            waves.song = now
+            val line = readable(now.first, true) // the player is dark in both themes or light words are not used
+            seek.wave.color = if (isNight) line else readable(now.first, false)
+            miniBar.wave.color = seek.wave.color
+            findViewById<JellyBar>(R.id.tabGlass).tone(now.first)
+            seek.invalidate(); miniBar.invalidate()
+        }
+        if (!Motion.on || Phone.light) return paint(1f).also { Glass.renew(window.decorView) }
+        var step = 0
+        toning = ValueAnimator.ofFloat(0f, 1f).setDuration(600).apply {
+            // Six steps: the glass over the waves is drawn again for each.
+            addUpdateListener { val now = (it.animatedFraction * 6).toInt(); if (now != step) { step = now; paint(now / 6f); Glass.renew(window.decorView) } }
+            start()
+        }
+    }
 
     /** The beat lights take the colour of the song's picture, or the colour chosen for the app. */
     private fun paintGlow() {
@@ -2237,6 +2325,8 @@ class MainActivity : AppCompatActivity() {
         // An upload without an album cover has the same picture for every size, so this may be one that only the screen can read.
         val cover = if (Build.VERSION.SDK_INT >= 26 && kept.config == Bitmap.Config.HARDWARE) kept.copy(Bitmap.Config.ARGB_8888, false) ?: return else kept
         artColour = lively(Bitmap.createScaledBitmap(cover, 1, 1, true).getPixel(0, 0))
+        val four = Bitmap.createScaledBitmap(cover, 2, 2, true)
+        tone(lively(four.getPixel(0, 0)) to lively(four.getPixel(1, 1)))
         paintGlow()
         val view = findViewById<ImageView>(R.id.backdrop)
         val next = BitmapDrawable(resources, softened(cover))

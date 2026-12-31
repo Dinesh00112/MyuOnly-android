@@ -11,7 +11,6 @@ import android.widget.Button
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import java.io.File
 
@@ -106,7 +105,7 @@ object Storage {
             if (!window.isShowing) return
             fun again() = measure(main, now = true) { draw(it); main.redraw() }
             fun sure(title: String, words: String, button: String, run: () -> Unit) {
-                MaterialAlertDialogBuilder(main).setTitle(title).setMessage(words).setNegativeButton("Keep", null).setPositiveButton(button) { _, _ -> run() }.show()
+                question(main).setTitle(title).setMessage(words).setNegativeButton("Keep", null).setPositiveButton(button) { _, _ -> run() }.show()
             }
             fun clearCache() = clearCache(main) { main.say("Cleared ${bytes(main, use.unneeded)}"); again() }
 

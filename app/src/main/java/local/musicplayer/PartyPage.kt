@@ -17,7 +17,6 @@ import android.widget.TextView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -149,7 +148,7 @@ class PartyPage(private val main: MainActivity) {
     private fun type() {
         val field = EditText(main).apply { hint = "6 digits"; inputType = InputType.TYPE_CLASS_NUMBER; filters = arrayOf(InputFilter.LengthFilter(6)); textSize = 24f; gravity = Gravity.CENTER; letterSpacing = 0.2f }
         val box = FrameLayout(main).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(field) }
-        val dialog = MaterialAlertDialogBuilder(main).setTitle("The code on the main phone").setView(box).setNegativeButton("Cancel", null).setPositiveButton("Join", null).create()
+        val dialog = question(main).setTitle("The code on the main phone").setView(box).setNegativeButton("Cancel", null).setPositiveButton("Join", null).create()
         dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         dialog.show()
         dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(tap {
@@ -162,7 +161,7 @@ class PartyPage(private val main: MainActivity) {
     /** From a link, which any website could open, so the person is asked first. */
     fun invited(link: String?) {
         val invitation = Party.read(link) ?: return main.say("This is not a Oryth party code")
-        MaterialAlertDialogBuilder(main).setTitle("Join this party?").setMessage("The main phone will choose what plays here. Your own list comes back afterwards.")
+        question(main).setTitle("Join this party?").setMessage("The main phone will choose what plays here. Your own list comes back afterwards.")
             .setNegativeButton("Cancel", null).setPositiveButton("Join") { _, _ -> join(invitation.code, invitation) }.show()
     }
 }
