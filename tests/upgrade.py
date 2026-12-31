@@ -54,7 +54,7 @@ def flat(name, entries):
     """The same for every version: numbers that JSON writes in more than one way, and a mood worked out again later, do not count."""
     def one(e):
         e = dict(e)
-        if name == 'playlists': e['songs'] = [one(s) for s in json.loads(e['songs'])]
+        if 'songs' in e: e['songs'] = [one(s) for s in json.loads(e['songs'])]
         if 'song' in e: e['song'] = one(e['song'])
         e.pop('mood', None)
         if e.get('queued') is False: e.pop('queued')
