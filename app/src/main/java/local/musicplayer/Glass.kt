@@ -207,7 +207,7 @@ fun popup(context: Context, content: View): Dialog {
     val dialog = Dialog(context)
     dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
     // Without a blur behind it, the box has to hide what is there by itself.
-    content.background = GlassDrawable(context, 34 * density, R.color.sheet, if (Phone.light || android.os.Build.VERSION.SDK_INT < 31) 0xF4 else 0)
+    content.background = GlassDrawable(context, 34 * density, R.color.sheet, if (Phone.light || android.os.Build.VERSION.SDK_INT < 31) 0xFE else 0)
     content.clipToOutline = true
     val box = SheetBox(context) { dialog.dismiss() }.apply { addView(content) }
     dialog.setContentView(box)
@@ -236,4 +236,4 @@ fun popup(context: Context, content: View): Dialog {
 
 /** A question, on the same glass as the other popups. */
 fun question(context: Context) = com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
-    .setBackground(GlassDrawable(context, 34 * context.resources.displayMetrics.density, R.color.sheet, 0xF6))
+    .setBackground(GlassDrawable(context, 34 * context.resources.displayMetrics.density, R.color.sheet, 0xFE))
