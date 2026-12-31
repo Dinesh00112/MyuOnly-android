@@ -29,7 +29,7 @@ object Glass {
     val CORNERS = listOf("Square", "Soft", "Round")
     /** How much of a full rounding the person wants. */
     val round get() = floatArrayOf(0.25f, 0.6f, 1f)[Phone.corners]
-    val blur get() = floatArrayOf(24f, 6f, 2.5f)[Phone.glass]
+    val blur get() = floatArrayOf(24f, 7f, 5f)[Phone.glass]
     val bend get() = if (Phone.spare) 0f else floatArrayOf(16f, 34f, 48f)[Phone.glass]
     val rimWidth get() = floatArrayOf(1f, 1f, 1.8f)[Phone.glass]
     /** How strong the white of light across the upper half is. */
@@ -37,7 +37,7 @@ object Glass {
 
     /** A tint of the app, thinner or thicker as this glass is. */
     fun tint(color: Int): Int {
-        val alpha = ((color ushr 24) * floatArrayOf(1.25f, 0.8f, 0.55f)[Phone.glass]).toInt().coerceAtMost(245)
+        val alpha = ((color ushr 24) * floatArrayOf(1.25f, 0.95f, 0.85f)[Phone.glass]).toInt().coerceAtMost(245)
         return color and 0xFFFFFF or (alpha shl 24)
     }
 

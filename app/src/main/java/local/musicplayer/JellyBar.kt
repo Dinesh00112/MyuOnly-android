@@ -98,6 +98,11 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
         return true
     }
 
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        for (id in items()) tabs.findViewById<View>(id)?.let { androidx.appcompat.widget.TooltipCompat.setTooltipText(it, null) }
+    }
+
     override fun drawChild(canvas: Canvas, child: View, time: Long): Boolean {
         if (child.id == R.id.tabs) drawBubble(canvas, child)
         return super.drawChild(canvas, child, time)
