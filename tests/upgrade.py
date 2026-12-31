@@ -116,7 +116,9 @@ def compare(when):
     for name in LISTS:
         a, b = flat(name, before['lists'].get(name, [])), flat(name, after['lists'].get(name, []))
         say(a == b, f'{when}: {name}, {len(a)} before and {len(b)} after')
-    say(len(before['songs']) == 8 and before['songs'] == after['songs'], f'{when}: {len(after["songs"])} downloaded files, byte for byte')
+    # An unfinished download (.part) is started again by every version, so only finished files count.
+    had, has = ({f: h for f, h in kept['songs'].items() if not f.endswith('.part')} for kept in (before, after))
+    say(len(had) == 8 and had == has, f'{when}: {len(has)} downloaded files, byte for byte; unfinished before: {[f for f in before["songs"] if f.endswith(".part")]}')
     for file, all in before['prefs'].items():
         lost = {k: (v, after['prefs'].get(file, {}).get(k)) for k, v in all.items() if after['prefs'].get(file, {}).get(k) != v}
         say(not lost, f'{when}: {len(all)} settings in {file}' + (f', different: {lost}' if lost else ''))
