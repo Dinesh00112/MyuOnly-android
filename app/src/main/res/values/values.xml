@@ -264,6 +264,18 @@
         <item name="android:width">72dp</item>
         <item name="android:height">36dp</item>
     </style>
+    <style name="TabWords" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">10sp</item>
+        <item name="android:lineHeight">13sp</item>
+    </style>
+    <style name="TabWordsLow" parent="TabWords">
+        <item name="android:textSize">9sp</item>
+        <item name="android:lineHeight">12sp</item>
+    </style>
+    <style name="TabWordsTall" parent="TabWords">
+        <item name="android:textSize">11sp</item>
+        <item name="android:lineHeight">15sp</item>
+    </style>
     <style name="Divider">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">1dp</item>

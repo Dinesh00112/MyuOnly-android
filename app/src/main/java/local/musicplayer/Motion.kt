@@ -37,9 +37,13 @@ object Motion {
     /** Let go: one soft swing back. */
     val RELEASE = Kind(520f, 0.46f)
     /** Whole screens: the player, settings, sheets. */
-    val SCREEN = Kind(320f, 0.86f)
+    val SCREEN = Kind(320f, 0.66f)
+    /** The player, slow enough for its drop to be seen parting and running back. */
+    val PLAYER = Kind(90f, 0.82f)
     /** Small things that well up: popups, hearts, buttons. */
-    val POP = Kind(600f, 0.6f)
+    val POP = Kind(600f, 0.5f)
+    /** What is left in something that has just arrived: a wobble that dies away. */
+    val JELLY = Kind(420f, 0.34f)
 
     /** False when the person has turned animations off in the phone's settings. */
     val on get() = ValueAnimator.areAnimatorsEnabled()
@@ -59,6 +63,21 @@ object Motion {
     }
 
     fun scale(view: View, to: Float, kind: Kind) { spring(view, DynamicAnimation.SCALE_X, to, kind); spring(view, DynamicAnimation.SCALE_Y, to, kind) }
+
+    /**
+     * Squash and stretch for something that has just arrived: wider as it gets lower, then the other way, until it is
+     * still. [power] is from 0 for a slow arrival to 1 for a hard flick.
+     */
+    fun jelly(view: View, power: Float = 0.35f) {
+        if (!on || Phone.light) return
+        val density = view.resources.displayMetrics.density
+        // By points rather than by parts, so that a whole page moves no further than a button does.
+        val far = (2 + 9 * power.coerceIn(0f, 1f)) * density
+        val much = (far / maxOf(view.width, view.height, 1)).coerceIn(0.01f, 0.08f)
+        val push = much * kotlin.math.sqrt(JELLY.stiffness) * 1.7f
+        spring(view, DynamicAnimation.SCALE_X, 1f, JELLY, push)
+        spring(view, DynamicAnimation.SCALE_Y, 1f, JELLY, -push * 0.8f)
+    }
 
     /** A small swell from [from] back to full size. */
     fun pop(view: View, from: Float = 0.7f) {
@@ -221,7 +240,7 @@ class SheetBox(context: Context, private val dismiss: () -> Unit) : FrameLayout(
     fun grow(open: Boolean, x: Float = fromX, y: Float = fromY, done: () -> Unit = {}) {
         fromX = x; fromY = y
         growing?.cancel()
-        growing = Motion.glide(if (open && grown == 1f) 0f else grown, if (open) 1f else 0f, 0f, if (open) Motion.POP else Motion.SCREEN, { liquid(it); if (!open && it < 0.04f) done() }) { done() }
+        growing = Motion.glide(if (open && grown == 1f) 0f else grown, if (open) 1f else 0f, 0f, if (open) Motion.POP else Motion.SCREEN, { liquid(it); if (!open && it < 0.04f) done() }) { if (open) Motion.jelly(this, 0.5f); done() }
     }
 
     private fun liquid(t: Float) {

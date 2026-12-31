@@ -88,7 +88,7 @@ object Liquid {
                 view.alpha = 1f
                 view.clipToOutline = false
                 view.outlineProvider = ViewOutlineProvider.BACKGROUND
-                if (!cancelled) done()
+                if (!cancelled) { if (open) Motion.jelly(view, 0.4f); done() }
             }
         })
         view.setTag(R.id.liquid, run)

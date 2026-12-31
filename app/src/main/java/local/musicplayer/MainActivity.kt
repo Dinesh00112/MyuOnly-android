@@ -857,6 +857,7 @@ class MainActivity : AppCompatActivity() {
             alpha = 0.4f; animate().alpha(1f).setDuration(180)
             translationY = dp(18).toFloat()
             Motion.spring(this, androidx.dynamicanimation.animation.DynamicAnimation.TRANSLATION_Y, 0f, Motion.SCREEN)
+            Motion.jelly(this, 0.3f)
         }
         if (page == Page.HOME) drawHome(again = false)
         if (page == Page.SEARCH && lastSearch.isEmpty()) searchStart.draw()
@@ -923,7 +924,7 @@ class MainActivity : AppCompatActivity() {
                         val flicked = event.eventTime - event.downTime < 300 && up > dp(40)
                         val speed = -up / (event.eventTime - event.downTime).coerceAtLeast(1) * 1000 / travel().coerceAtLeast(1f)
                         if (event.actionMasked == MotionEvent.ACTION_UP && (flicked || up > travel() * 0.25f)) openPlayer(true, speed)
-                        else movePlayer(1f, speed) { full.visibility = View.GONE }
+                        else movePlayer(1f, speed) { full.visibility = View.GONE; Motion.jelly(findViewById(R.id.mini)) }
                         return@setOnTouchListener true
                     }
                     if (!sliding) return@setOnTouchListener false
@@ -1003,15 +1004,17 @@ class MainActivity : AppCompatActivity() {
         blur(findViewById(R.id.waves), soft)
 
         val small = if (mini.height > 0) spot(mini, root) else 0f to down
+        // Where the small player lies, as the card sees it: a drop is left there, tied to the card until it is far off.
+        full.drop(small.first - full.left, down * (1 - part), mini.width.toFloat(), mini.height.toFloat())
         // Between the small player and the card it flows like a drop: necked at the sides, with a bead pulling ahead of it.
         val left = (small.first - full.left) * part
         val right = full.width + (small.first + mini.width - full.right) * if (mini.width > 0) part else 0f
         val tall = full.height + ((if (mini.height > 0) mini.height else full.height) - full.height) * part
         full.flow(part, left, right, tall)
         // The buttons run together into one drop on the way down and part again on the way up.
-        findViewById<GooRow>(R.id.goo).spread = (1 - part * 1.8f).coerceIn(0f, 1f)
+        for (row in goo) row.follow((1 - part * 2.2f).coerceIn(0f, 1f))
 
-        val rest = (1 - part * 2.2f).coerceIn(0f, 1f)
+        val rest = (1 - part * 1.6f).coerceIn(0f, 1f)
         val inner = findViewById<android.view.ViewGroup>(R.id.fullInner)
         inner.getChildAt(0).alpha = rest
         findViewById<View>(R.id.fullWords).alpha = rest
@@ -1037,10 +1040,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val goo by lazy { listOf(R.id.goo, R.id.tools, R.id.wordsGoo).map { findViewById<GooRow>(it) } }
+
     private fun movePlayer(to: Float, speed: Float = 0f, done: () -> Unit = {}) {
         playerMove?.cancel()
         // Part way is never past the ends: the screen behind must not be shown through the top of the player.
-        playerMove = Motion.glide(playerPart, to, speed, Motion.SCREEN, { placePlayer(it.coerceIn(0f, 1f)) }, done)
+        playerMove = Motion.glide(playerPart, to, speed, Motion.PLAYER, { placePlayer(it.coerceIn(0f, 1f)) }, done)
     }
 
     fun openPlayer(open: Boolean, speed: Float = 0f) {
@@ -1048,13 +1053,18 @@ class MainActivity : AppCompatActivity() {
         hud.moved(open)
         tick()
         playerMove?.cancel()
+        val force = 0.35f + kotlin.math.abs(speed) / 5
         if (open) {
             if (full.visibility != View.VISIBLE) { placePlayer(1f); full.visibility = View.VISIBLE }
-            movePlayer(0f, speed)
+            movePlayer(0f, speed) { Motion.jelly(full, force) }
+            full.post { for (row in goo) row.part() }
             full.post { Liquid.ripple(findViewById(R.id.fullInner)) }
             drawLyrics(false)
             if (gestures && !prefs.getBoolean("gestures told", false)) { prefs.edit().putBoolean("gestures told", true).apply(); say("Swipe up for lyrics, down to close") }
-        } else movePlayer(1f, speed) { full.visibility = View.GONE }
+        } else {
+            for (row in goo) row.hold()
+            movePlayer(1f, speed) { full.visibility = View.GONE; Motion.jelly(findViewById(R.id.mini), force) }
+        }
         WindowCompat.getInsetsController(window, full).run { isAppearanceLightStatusBars = !isNight && !open; isAppearanceLightNavigationBars = !isNight && !open }
         updateBack()
         showHud()
@@ -1219,9 +1229,12 @@ class MainActivity : AppCompatActivity() {
         val tall = intArrayOf(50, 56, 64)[how]
         tabs.minimumHeight = dp(tall)
         tabs.size(height = tall)
-        tabs.itemPaddingTop = dp(intArrayOf(4, 6, 9)[how])
-        tabs.itemPaddingBottom = dp(intArrayOf(3, 5, 7)[how])
-        tabs.itemIconSize = dp(intArrayOf(20, 22, 24)[how])
+        tabs.itemPaddingTop = dp(intArrayOf(5, 7, 10)[how])
+        tabs.itemPaddingBottom = dp(intArrayOf(4, 6, 8)[how])
+        tabs.itemIconSize = dp(intArrayOf(17, 19, 21)[how])
+        val words = intArrayOf(R.style.TabWordsLow, R.style.TabWords, R.style.TabWordsTall)[how]
+        tabs.itemTextAppearanceInactive = words
+        tabs.itemTextAppearanceActive = words
     }
 
     private var settingsFilled = false
@@ -1539,7 +1552,7 @@ class MainActivity : AppCompatActivity() {
         if (folds == on) return
         folds = on
         folding?.cancel()
-        folding = Motion.glide(folded, if (on) 1f else 0f, 0f, Motion.SCREEN, ::placeFold) {}
+        folding = Motion.glide(folded, if (on) 1f else 0f, 0f, Motion.SCREEN, ::placeFold) { Motion.jelly(findViewById(R.id.mini), 0.4f) }
     }
 
     /** A small capsule keeps the cover and play or pause, with the light of the beat behind them; the rest makes room. */
