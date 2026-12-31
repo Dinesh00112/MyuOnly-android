@@ -9,7 +9,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import com.google.android.material.card.MaterialCardView
 import android.widget.TextView
 import androidx.core.view.children
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -468,13 +467,15 @@ class LibraryPage(private val main: MainActivity) {
             return into
         }
 
-        /** Rows that belong together stand on one rounded panel. */
+        /** Every row stands in its own box of glass. */
         fun panel(rows: List<Triple<String, String, String>>) {
-            val card = MaterialCardView(main).apply { radius = dp(28).toFloat(); cardElevation = 0f; strokeWidth = 0; setCardBackgroundColor(0) }
-            val inside = LinearLayout(main).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
-            for (entry in rows) inside.addView(fill(main.layoutInflater.inflate(R.layout.entry, inside, false), entry))
-            card.addView(inside)
-            place.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(5), dp(8), dp(5), 0) })
+            for (entry in rows) {
+                val row = fill(main.layoutInflater.inflate(R.layout.entry, place, false), entry)
+                row.foreground = row.background // the ripple of a touch, over the glass
+                row.background = GlassDrawable(main, dp(22).toFloat(), R.color.pane)
+                row.clipToOutline = true
+                place.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(72)).apply { setMargins(dp(5), dp(4), dp(5), dp(4)) })
+            }
         }
         /** The heading of a section, with a button at its right when it has one. */
         fun heading(words: String, button: View? = null) {
@@ -487,9 +488,11 @@ class LibraryPage(private val main: MainActivity) {
             place.addView(line)
         }
 
+        heading("Account")
         panel(listOf(byKey.getValue(ACCOUNT)))
         heading("Your music")
         panel(listOf(LIKED, DOWNLOADS, RECENT, MOST).map { byKey.getValue(it) })
+        heading("Listening")
         panel(listOf(PARTY, MOOD, QUEUE).map { byKey.getValue(it) })
         heading("Playlists", com.google.android.material.button.MaterialButton(main, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             text = "New playlist"; setIconResource(R.drawable.ic_add); iconTint = textColors
@@ -497,6 +500,7 @@ class LibraryPage(private val main: MainActivity) {
         })
         if (lists.isEmpty()) place.addView(TextView(main).apply { text = "No playlists yet. Touch “New playlist” to make one."; textSize = 14f; setTextColor(main.getColor(R.color.dim)); setPadding(dp(10), dp(4), dp(10), 0) })
         else panel(lists.map { byKey.getValue(it.id) })
+        heading("App")
         panel(listOf(STORAGE, HELP, ABOUT).map { byKey.getValue(it) })
         place.setPadding(dp(9), 0, dp(9), dp(16))
     }

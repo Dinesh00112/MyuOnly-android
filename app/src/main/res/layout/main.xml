@@ -4,10 +4,10 @@
     <LinearLayout android:id="@+id/content" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
         <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <!-- On wide screens the tabs stand at the side -->
-        <com.google.android.material.navigationrail.NavigationRailView android:id="@+id/rail" android:layout_width="wrap_content" android:layout_height="match_parent" app:menu="@menu/tabs" app:menuGravity="center" app:labelVisibilityMode="labeled" app:itemIconTint="@color/tab_icon" app:itemTextColor="@color/tab_words" app:itemActiveIndicatorStyle="@style/TabMark" android:background="@color/bg" app:elevation="0dp" android:visibility="gone" />
+        <com.google.android.material.navigationrail.NavigationRailView android:id="@+id/rail" android:layout_width="wrap_content" android:layout_height="match_parent" app:menu="@menu/tabs" app:menuGravity="center" app:labelVisibilityMode="unlabeled" app:itemIconTint="@color/tab_icon" app:itemTextColor="@color/tab_words" app:itemActiveIndicatorStyle="@style/TabMark" android:background="@color/bg" app:elevation="0dp" android:visibility="gone" />
         <FrameLayout android:id="@+id/area" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
         <FrameLayout android:id="@+id/under" android:layout_width="match_parent" android:layout_height="match_parent">
-        <FrameLayout android:id="@+id/pages" android:layout_width="match_parent" android:layout_height="match_parent">
+        <local.musicplayer.SwipePages android:id="@+id/pages" android:layout_width="match_parent" android:layout_height="match_parent">
             <androidx.swiperefreshlayout.widget.SwipeRefreshLayout android:id="@+id/homePage" android:layout_width="match_parent" android:layout_height="match_parent">
             <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:scrollbars="none">
                 <LinearLayout android:id="@+id/home" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="16dp" />
@@ -82,7 +82,7 @@
                     </LinearLayout>
                 </RelativeLayout>
             </FrameLayout>
-        </FrameLayout>
+        </local.musicplayer.SwipePages>
         </FrameLayout>
         <!-- The small player and the tabs float over the lists, which scroll under them -->
         <LinearLayout android:id="@+id/dock" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical" android:clipChildren="false" android:clipToPadding="false">
@@ -106,7 +106,7 @@
         </com.google.android.material.card.MaterialCardView>
         <RelativeLayout android:id="@+id/tabGlass" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="24dp" android:layout_marginBottom="8dp">
             <local.musicplayer.FrostedView android:id="@+id/tabFrost" android:layout_alignTop="@+id/tabs" android:layout_alignBottom="@+id/tabs" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
-        <com.google.android.material.bottomnavigation.BottomNavigationView android:id="@id/tabs" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@android:color/transparent" app:backgroundTint="@android:color/transparent" app:menu="@menu/tabs" app:itemIconTint="@color/tab_icon" app:itemTextColor="@color/tab_words" app:itemActiveIndicatorStyle="@style/TabMark" app:elevation="0dp" />
+        <com.google.android.material.bottomnavigation.BottomNavigationView android:id="@id/tabs" android:layout_width="match_parent" android:layout_height="64dp" android:minHeight="64dp" app:labelVisibilityMode="unlabeled" android:background="@android:color/transparent" app:backgroundTint="@android:color/transparent" app:menu="@menu/tabs" app:itemIconTint="@color/tab_icon" app:itemTextColor="@color/tab_words" app:itemActiveIndicatorStyle="@style/TabMark" app:elevation="0dp" />
         </RelativeLayout>
         </LinearLayout>
         </FrameLayout>
@@ -120,7 +120,7 @@
         <ImageButton android:id="@+id/close" style="@style/IconLight" app:tint="@null" android:layout_width="match_parent" android:layout_height="36dp" android:src="@drawable/grabber" android:contentDescription="Close player" />
         <TextView android:id="@+id/partyNote" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="32dp" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:textColor="@color/full_text" android:visibility="gone" />
         <LinearLayout android:id="@+id/fullBody" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:clipChildren="false" android:gravity="center_vertical" android:orientation="vertical">
-        <FrameLayout android:id="@+id/fullPicture" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:clipChildren="false">
+        <FrameLayout android:id="@+id/fullPicture" android:paddingHorizontal="14dp" android:paddingBottom="14dp" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:clipChildren="false">
             <local.musicplayer.SquareImage android:id="@+id/fullArt" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_gravity="center" android:background="@drawable/cover_big" android:scaleType="centerCrop" android:importantForAccessibility="no" />
             <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
             <ScrollView android:id="@+id/lyrics" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:scrollbars="none" android:requiresFadingEdge="vertical" android:fadingEdgeLength="64dp">
@@ -128,8 +128,8 @@
             </ScrollView>
             </FrameLayout>
         </FrameLayout>
-        <LinearLayout android:id="@+id/fullWords" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:gravity="center_vertical">
+        <LinearLayout android:id="@+id/fullWords" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingBottom="12dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center_vertical">
         <TextView android:id="@+id/fullTitle" style="@style/Heading" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textSize="28sp" android:textColor="@color/full_text" />
             <ImageButton android:id="@+id/fullLike" style="@style/IconLight" android:layout_width="48dp" android:layout_height="48dp"  android:scaleType="center" android:src="@drawable/ic_heart_line" />
             <ImageButton android:id="@+id/fullMore" style="@style/IconLight" android:layout_width="44dp" android:layout_height="48dp" android:src="@drawable/ic_more" android:contentDescription="More options" />

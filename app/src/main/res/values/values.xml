@@ -44,8 +44,8 @@
     <color name="full_track">#4012121A</color>
     <color name="full_pill">#2212121A</color>
     <color name="full_on_button">#FFFFFF</color>
-    <color name="full_top">#CCFFFFFF</color>
-    <color name="full_bottom">#EBFFFFFF</color>
+    <color name="full_top">#73FFFFFF</color>
+    <color name="full_bottom">#B3FFFFFF</color>
     <style name="App" parent="Base" />
     <style name="Base" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>

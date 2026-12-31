@@ -148,7 +148,7 @@ class MainActivity : AppCompatActivity() {
         body.orientation = if (beside) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         picture.layoutParams = if (beside) LinearLayout.LayoutParams(0, all, 1f) else LinearLayout.LayoutParams(all, 0, 1f)
         words.layoutParams = if (beside) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(40) } else LinearLayout.LayoutParams(all, ViewGroup.LayoutParams.WRAP_CONTENT)
-        val edge = sideBars / 2 + maxOf(dp(28), side(width, if (beside) 1100 else 560))
+        val edge = sideBars / 2 + maxOf(dp(14), side(width, if (beside) 1100 else 560))
         findViewById<View>(R.id.fullInner).updatePadding(left = edge, right = edge)
         showHud()
     }
@@ -228,6 +228,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.query).background = GlassDrawable(this, tone = R.color.field)
         for (id in listOf(R.id.downloadsNow, R.id.storagePanel, R.id.storageList)) findViewById<View>(id)?.background = GlassDrawable(this, 24 * resources.displayMetrics.density, R.color.field)
         findViewById<View>(R.id.tools).background = GlassDrawable(this)
+        // The player too: its words and buttons lie on a pane of glass over the blurred cover, and the cover has the same shine.
+        val dot = resources.displayMetrics.density
+        findViewById<View>(R.id.fullWords).background = GlassDrawable(this, 34 * dot)
+        findViewById<View>(R.id.fullArt).foreground = GlassDrawable(this, 16 * dot, android.R.color.transparent)
         for (id in listOf(R.id.play, R.id.prev, R.id.next)) findViewById<View>(id).apply {
             val ripple = background
             background = android.graphics.drawable.LayerDrawable(listOfNotNull(GlassDrawable(this@MainActivity), ripple).toTypedArray())
@@ -244,6 +248,12 @@ class MainActivity : AppCompatActivity() {
         rail.setOnItemSelectedListener { item -> if (tabs.selectedItemId != item.itemId) tabs.selectedItemId = item.itemId; true }
         rail.setOnItemReselectedListener { if (page == Page.SEARCH) typeSearch() else library.open(null) }
         library = LibraryPage(this)
+        // Sliding sideways goes between the tabs, in the order they stand.
+        val order = listOf(Page.HOME, Page.PLAYLIST, Page.SEARCH)
+        findViewById<SwipePages>(R.id.pages).apply {
+            has = { step -> order.indexOf(page) + step in order.indices }
+            go = { step -> order.getOrNull(order.indexOf(page) + step)?.let(::show) }
+        }
         click(R.id.openSettings) { openSettings(true) }
         click(R.id.listen) { if (query.text.isEmpty()) listen() else clearSearch() }
         click(R.id.openQueue) { openQueue() }

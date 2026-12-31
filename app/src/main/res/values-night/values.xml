@@ -38,8 +38,8 @@
     <color name="full_track">#66FFFFFF</color>
     <color name="full_pill">#4DFFFFFF</color>
     <color name="full_on_button">#0B0B10</color>
-    <color name="full_top">#80000000</color>
-    <color name="full_bottom">#D9000000</color>
+    <color name="full_top">#4D000000</color>
+    <color name="full_bottom">#A6000000</color>
     <color name="accent_blue">#7FB8FF</color>
     <color name="on_accent_blue">#061A33</color>
     <color name="tint_blue">#1F3A5C</color>
