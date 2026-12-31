@@ -124,11 +124,11 @@ private fun islandCard(title: String, words: String, round: Icon, large: Icon, b
     putInt("$card.operation", 0) // show or change
     putInt("$card.template", 8) // a cover, two lines and up to three buttons
     putString("$card.scene", "TIMER") // vivo has no name for music here. This one was seen to be open to every app
-    putBoolean("$card.showNotify", true)
+    putBoolean("$card.showNotify", false) // the song notification is already in the panel
     putBoolean("$card.sound", false)
     putBoolean("$card.dismissWhenKill", true)
     putBoolean("$card.disableInvertColor", true)
-    putInt("$card.displays", 1 or 256) // notices and the island. The lock screen already has the player
+    putInt("$card.displays", 256) // the island only, so the panel keeps one player
     putParcelable("$card.clickResp", open)
     putBundle("$card.baseInfos", Bundle().apply {
         putParcelable("$card.baseInfos.icon", large)

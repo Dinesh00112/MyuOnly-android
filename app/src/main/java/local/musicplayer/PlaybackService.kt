@@ -50,6 +50,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        setMediaNotificationProvider(SongNotice(this))
         val retries = object : DefaultLoadErrorHandlingPolicy(6) {
             override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo) =
                 if (info.exception.isUnavailable() || info.exception.isOnlyWhole()) C.TIME_UNSET else super.getRetryDelayMsFor(info)
@@ -285,6 +286,11 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == SongNotice.BACK) triggerNotificationUpdate()
+        return super.onStartCommand(intent, flags, startId)
+    }
 
     /** Swiping the app away from the recent apps stops the music. */
     override fun onTaskRemoved(rootIntent: Intent?) = pauseAllPlayersAndStopSelf()
