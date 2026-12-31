@@ -258,7 +258,7 @@ class MainActivity : AppCompatActivity() {
             it.waves = findViewById(R.id.waves)
             it.lifted = { full.translationY } // taken as for the open card, so that moving it costs no new blur
             it.once = true
-            it.softest = 18f
+            it.softest = 9f
         }
         findViewById<View>(R.id.play).background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0), null,
             android.graphics.drawable.GradientDrawable().apply { setColor(-1); cornerRadius = 44 * dot * Glass.round })
@@ -1016,7 +1016,7 @@ class MainActivity : AppCompatActivity() {
         val moving = part > 0f && part < 1f
         // The screen behind goes soft and dim as the player rises, and stays so round the card.
         // In a few steps: a new blur of a whole page for every frame is what made this stutter.
-        val soft = kotlin.math.round(5 * minOf(1f, (1 - part) * 2.2f)) * 9f
+        val soft = kotlin.math.round(5 * minOf(1f, (1 - part) * 2.2f)) * 4f
         if (soft != behind) {
             behind = soft
             blur(findViewById(R.id.content), soft)
