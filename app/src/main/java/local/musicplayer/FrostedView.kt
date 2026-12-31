@@ -29,8 +29,12 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
 
     /** Set for panes with nothing but the still waves behind: they are cheap enough to have many of and to scroll. */
     var still: WavesView? = null
-    private var gloss: Paint? = null
     private val filtered = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var drop: RuntimeShader? = null // the liquid over a still background, drawn straight, with no layer of its own
+    private val liquid = Paint()
+    private var under: android.graphics.BitmapShader? = null
+    private var underOf: android.graphics.Bitmap? = null
+    private val moved = android.graphics.Matrix()
 
     private val node = if (Build.VERSION.SDK_INT >= 31) RenderNode("frosted") else null
     private var copied = IntArray(4) // where the last copy was taken
@@ -53,14 +57,13 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
         val round = minOf(corner, height / 2f, width / 2f) * Glass.round
         shape.reset()
         shape.addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), round, round, Path.Direction.CW)
-        gloss = Glass.gloss(context, android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat()))
         // Bright where the light falls, at the top left, and faintly again at the opposite corner.
         val white = 0xFFFFFF
         rim.shader = LinearGradient(0f, 0f, width * 0.35f, height * 1.4f,
             intArrayOf(white or (0xD0 shl 24), white or (0x18 shl 24), white or (0x08 shl 24), white or (0x70 shl 24)),
             floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP)
-        // What stands still is soft already. Rows of it scroll, so they are spared the work on every frame.
-        if (Build.VERSION.SDK_INT >= 31) node!!.setRenderEffect(if (still != null) null else glass(width.toFloat(), height.toFloat(), round))
+        if (Build.VERSION.SDK_INT >= 31 && still == null) node!!.setRenderEffect(glass(width.toFloat(), height.toFloat(), round))
+        drop = if (Build.VERSION.SDK_INT >= 33 && still != null && Glass.bend > 0f) lens(width.toFloat(), height.toFloat(), round) else null
     }
 
     /** Takes the chosen strength of glass. */
@@ -73,17 +76,21 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
     @RequiresApi(31)
     private fun glass(width: Float, height: Float, round: Float): RenderEffect {
         val soft = Glass.blur * density
-        var effect = RenderEffect.createBlurEffect(soft, soft, Shader.TileMode.CLAMP)
-        effect = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.8f) }), effect)
+        val richer = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.8f) })
+        var effect = RenderEffect.createColorFilterEffect(richer, RenderEffect.createBlurEffect(soft, soft, Shader.TileMode.CLAMP))
         if (Build.VERSION.SDK_INT >= 33 && Glass.bend > 0f) {
-            val lens = RuntimeShader(LENS)
-            lens.setFloatUniform("size", width, height)
-            lens.setFloatUniform("corner", round)
-            lens.setFloatUniform("edge", 22 * density)
-            lens.setFloatUniform("bend", Glass.bend * density)
+            val lens = lens(width, height, round)
             effect = RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(lens, "content"), effect)
         }
         return effect
+    }
+
+    @RequiresApi(33)
+    private fun lens(width: Float, height: Float, round: Float) = RuntimeShader(LENS).apply {
+        setFloatUniform("size", width, height)
+        setFloatUniform("corner", round)
+        setFloatUniform("edge", minOf(24 * density, height * 0.42f))
+        setFloatUniform("bend", Glass.bend * density)
     }
 
     override fun onAttachedToWindow() {
@@ -101,21 +108,9 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
 
     /** Only renews the copy, in the frame that is being drawn anyway, so it asks for no extra frames. */
     override fun onPreDraw(): Boolean {
-        still?.let { far ->
-            if (Build.VERSION.SDK_INT < 31 || !isShown || width == 0 || Phone.light) return true
+        if (still != null) {
             getLocationInWindow(mine)
-            if (mine[0] == copied[0] && mine[1] == copied[1] && node!!.hasDisplayList()) return true
-            val picture = far.soft() ?: return true
-            far.getLocationInWindow(theirs)
-            copied = intArrayOf(mine[0], mine[1], width, height)
-            node!!.setPosition(0, 0, width, height)
-            val canvas = node.beginRecording()
-            val x = (theirs[0] - mine[0]).toFloat()
-            val y = (theirs[1] - mine[1]).toFloat()
-            canvas.drawColor(context.getColor(R.color.bg))
-            canvas.drawBitmap(picture, null, android.graphics.RectF(x, y, x + far.width, y + far.height), filtered)
-            node.endRecording()
-            invalidate()
+            if (mine[0] != copied[0] || mine[1] != copied[1]) { copied = intArrayOf(mine[0], mine[1], width, height); invalidate() }
             return true
         }
         val view = behind
@@ -146,7 +141,35 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
         return true
     }
 
+    /** The still background as it lies under this pane now, bent by the liquid. */
+    private fun drawStill(canvas: Canvas, far: WavesView) {
+        canvas.drawColor(context.getColor(R.color.bg))
+        val picture = far.soft() ?: return
+        getLocationInWindow(mine)
+        far.getLocationInWindow(theirs)
+        if (underOf !== picture) { underOf = picture; under = android.graphics.BitmapShader(picture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+        val source = under ?: return
+        moved.setScale(far.width / picture.width.toFloat(), far.height / picture.height.toFloat())
+        moved.postTranslate((theirs[0] - mine[0]).toFloat(), (theirs[1] - mine[1]).toFloat())
+        source.setLocalMatrix(moved)
+        val bent = drop
+        if (Build.VERSION.SDK_INT >= 33 && bent != null && canvas.isHardwareAccelerated) {
+            bent.setInputShader("content", source)
+            liquid.shader = bent
+        } else liquid.shader = source
+        canvas.drawPaint(liquid)
+    }
+
     override fun onDraw(canvas: Canvas) {
+        val far = still
+        if (far != null && !Phone.light) {
+            canvas.save()
+            canvas.clipPath(shape)
+            drawStill(canvas, far)
+            canvas.drawColor(Glass.tint(context.getColor(R.color.glass)))
+            finish(canvas)
+            return
+        }
         val glass = Build.VERSION.SDK_INT >= 31 && !Phone.light && canvas.isHardwareAccelerated && node!!.hasDisplayList()
         canvas.save()
         canvas.clipPath(shape)
@@ -158,7 +181,6 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
     /** The light on the pane, and its edge. Ends what was clipped to the pane's shape. */
     private fun finish(canvas: Canvas) {
         if (Glass.shine > 0) canvas.drawPaint(Glass.sheen(height.toFloat()))
-        if (!Phone.light) gloss?.let(canvas::drawPaint)
         rim.strokeWidth = 2 * density * Glass.rimWidth
         canvas.restore()
         canvas.drawPath(shape, edge)
@@ -166,7 +188,10 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
     }
 
     private companion object {
-        /** Near the rim the picture is drawn from further inside, the more so the closer to the edge, as a thick pane does. */
+        /**
+         * A drop of liquid: the middle swells what is under it a little, so that it seems to move beneath the surface;
+         * near the rim it is bent hard; and the rim mirrors back what lies further in.
+         */
         const val LENS = """
             uniform shader content;
             uniform float2 size;
@@ -177,11 +202,22 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
                 float2 q = abs(p - size * 0.5) - (size * 0.5 - corner);
                 return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
             }
+            float2 inside(float2 p) { return clamp(p, float2(0.5), size - 0.5); }
             half4 main(float2 p) {
                 float near = clamp(1.0 + outside(p) / edge, 0.0, 1.0);
-                float2 out1 = float2(outside(p + float2(1.0, 0.0)) - outside(p - float2(1.0, 0.0)),
-                                     outside(p + float2(0.0, 1.0)) - outside(p - float2(0.0, 1.0)));
-                return content.eval(p - out1 / max(length(out1), 0.001) * bend * near * near);
+                float2 way = float2(outside(p + float2(1.0, 0.0)) - outside(p - float2(1.0, 0.0)),
+                                    outside(p + float2(0.0, 1.0)) - outside(p - float2(0.0, 1.0)));
+                way /= max(length(way), 0.001);
+                float2 swell = size * 0.5 + (p - size * 0.5) * float2(0.97, 0.9);
+                float2 at = mix(swell, p, near) - way * bend * near * near;
+                half4 seen = content.eval(inside(at));
+                float band = smoothstep(0.55, 1.0, near);
+                // Only the rim has a second picture to fetch, the rest of the pane just one.
+                if (band > 0.0) seen.rgb = mix(seen.rgb, content.eval(inside(p - way * edge * 2.2 * near)).rgb, 0.45 * band);
+                // Light skims the surface where it curves away, more at the top than at the bottom.
+                float lit = band * band * (0.10 + 0.22 * max(-way.y, 0.0) + 0.10 * max(way.y, 0.0));
+                seen.rgb += lit * (1.0 - seen.rgb);
+                return seen;
             }
         """
     }

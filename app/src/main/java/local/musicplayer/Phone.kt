@@ -13,11 +13,18 @@ object Phone {
     private const val LITTLE = 3_300_000_000L // bytes of memory. A phone sold with 3 GB says a bit less than that
     private lateinit var prefs: SharedPreferences
     private var weak = false
+    private var modest = false
+    private var power: android.os.PowerManager? = null
+    /** Keep the glass but leave out the liquid, which is the costliest part of it: on phones with less than 6 GB, and while the battery is being saved. */
+    val spare get() = modest || power?.isPowerSaveMode == true
 
     fun open(context: Context) {
         prefs = context.getSharedPreferences("playlist", Context.MODE_PRIVATE)
         val manager = context.getSystemService(ActivityManager::class.java)
-        weak = manager.isLowRamDevice || ActivityManager.MemoryInfo().also(manager::getMemoryInfo).totalMem < LITTLE
+        val memory = ActivityManager.MemoryInfo().also(manager::getMemoryInfo).totalMem
+        weak = manager.isLowRamDevice || memory < LITTLE
+        modest = memory < 5_000_000_000L // a phone sold with 6 GB says about 5.5
+        power = context.getSystemService(android.os.PowerManager::class.java)
     }
 
     /** Without blurs and lights, and with smaller pictures. Phones with little memory start this way. */

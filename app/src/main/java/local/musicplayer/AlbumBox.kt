@@ -42,7 +42,8 @@ class AlbumBox(context: Context, attributes: AttributeSet) : LinearLayout(contex
         }
         canvas.save()
         canvas.clipPath(round)
-        colours.alpha = 150
+        val dark = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        colours.alpha = if (dark) 150 else 70 // names are read over it
         blurred?.let { canvas.drawBitmap(it, null, box, colours) }
         if (isSelected) canvas.drawPath(round, chosen)
         canvas.restore()

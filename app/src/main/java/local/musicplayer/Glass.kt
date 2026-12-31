@@ -29,29 +29,19 @@ object Glass {
     val CORNERS = listOf("Square", "Soft", "Round")
     /** How much of a full rounding the person wants. */
     val round get() = floatArrayOf(0.25f, 0.6f, 1f)[Phone.corners]
-    val blur get() = floatArrayOf(26f, 12f, 6f)[Phone.glass]
-    val bend get() = floatArrayOf(0f, 26f, 42f)[Phone.glass]
+    val blur get() = floatArrayOf(24f, 6f, 2.5f)[Phone.glass]
+    val bend get() = if (Phone.spare) 0f else floatArrayOf(16f, 34f, 48f)[Phone.glass]
     val rimWidth get() = floatArrayOf(1f, 1f, 1.8f)[Phone.glass]
     /** How strong the white of light across the upper half is. */
     val shine get() = intArrayOf(0, 0, 0x55)[Phone.glass]
 
     /** A tint of the app, thinner or thicker as this glass is. */
     fun tint(color: Int): Int {
-        val alpha = ((color ushr 24) * floatArrayOf(1.2f, 1f, 0.82f)[Phone.glass]).toInt().coerceAtMost(245)
+        val alpha = ((color ushr 24) * floatArrayOf(1.25f, 0.8f, 0.55f)[Phone.glass]).toInt().coerceAtMost(245)
         return color and 0xFFFFFF or (alpha shl 24)
     }
 
     fun sheen(height: Float) = Paint().apply { shader = LinearGradient(0f, 0f, 0f, height * 0.55f, shine shl 24 or 0xFFFFFF, 0xFFFFFF, Shader.TileMode.CLAMP) }
-
-    /** The reflection on a pane: a soft slanting streak of light, and a little coming back from below. */
-    fun gloss(context: Context, box: RectF) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        val dark = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        fun white(alpha: Int) = ((if (dark) alpha / 3 else alpha) shl 24) or 0xFFFFFF
-        val lean = minOf(box.width(), box.height() * 2.5f)
-        shader = LinearGradient(box.left, box.top, box.left + lean * 0.8f, box.top + lean * 0.55f,
-            intArrayOf(white(0x66), white(0x14), white(0), white(0x8C), white(0x10), white(0), white(0x38)),
-            floatArrayOf(0f, 0.22f, 0.42f, 0.54f, 0.66f, 0.82f, 1f), Shader.TileMode.CLAMP)
-    }
 
     /** Draws every pane again after the strength was changed. */
     fun renew(view: View) {
@@ -69,13 +59,10 @@ class GlassDrawable(context: Context, private val corner: Float = Float.MAX_VALU
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = density; color = 0x22000000 }
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = density }
     private val box = RectF()
-    private var gloss: Paint? = null
-    private val context = context
 
     override fun onBoundsChange(bounds: android.graphics.Rect) {
         box.set(bounds)
         box.inset(density / 2, density / 2)
-        gloss = Glass.gloss(context, box)
         val white = 0xFFFFFF
         rim.shader = LinearGradient(box.left, box.top, box.left + box.width() * 0.35f, box.top + box.height() * 1.4f,
             intArrayOf(white or (0xD0 shl 24), white or (0x18 shl 24), white or (0x08 shl 24), white or (0x70 shl 24)),
@@ -87,7 +74,6 @@ class GlassDrawable(context: Context, private val corner: Float = Float.MAX_VALU
         fill.color = Glass.tint(base)
         canvas.drawRoundRect(box, round, round, fill)
         if (Glass.shine > 0 && !Phone.light) canvas.drawRoundRect(box, round, round, Glass.sheen(box.height()).apply { isAntiAlias = true })
-        if (!Phone.light) gloss?.let { canvas.drawRoundRect(box, round, round, it) }
         rim.strokeWidth = density * Glass.rimWidth
         canvas.drawRoundRect(box, round, round, edge)
         canvas.drawRoundRect(box, round, round, rim)
@@ -198,7 +184,7 @@ class WavesView(context: Context, attributes: AttributeSet) : View(context, attr
         }
     }
 
-    companion object { const val SHRINK = 8 }
+    companion object { const val SHRINK = 3 }
 }
 
 /** A row on its own pane of the small player's glass, over the still waves. */

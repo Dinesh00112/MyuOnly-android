@@ -30,6 +30,9 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
     private var stretching = 0f
     private var held = 0f // 0 at rest, 1 while the finger has it
     private var finger: Float? = null
+    private var pressing = false // a finger is down on the bubble
+    private var squeeze = 0f // 1 is fully pressed flat; it springs back past 0 when let go
+    private var squeezing = 0f
     private var downX = 0f
     private var downY = 0f
     private var at = 0L
@@ -49,6 +52,15 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
 
     /** The chosen tab changed: the bubble goes there. */
     fun sync() { at = 0L; invalidate() }
+
+    /** The bubble gives under a finger, wherever the touch ends up going. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> if (!x.isNaN() && abs(event.x - x) < 44 * density) { pressing = true; sync() }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (pressing) { pressing = false; sync() }
+        }
+        return super.dispatchTouchEvent(event)
+    }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -96,7 +108,7 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
         val rest = middle(tabs.selectedItemId) ?: return
         val target = finger?.coerceIn(half, width - half) ?: rest
         val lively = !Phone.light && ValueAnimator.areAnimatorsEnabled()
-        if (x.isNaN() || !lively) { x = target; goes = 0f; stretch = 0f; stretching = 0f }
+        if (x.isNaN() || !lively) { x = target; goes = 0f; stretch = 0f; stretching = 0f; squeeze = if (pressing) 1f else 0f; squeezing = 0f }
         val now = SystemClock.uptimeMillis()
         var left = if (at == 0L) 0.016f else ((now - at) / 1000f).coerceAtMost(0.05f)
         at = now
@@ -113,16 +125,19 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
             val wanted = (abs(goes) / density / 1800f).coerceAtMost(0.55f)
             stretching += ((wanted - stretch) * 420f - stretching * 11f) * step
             stretch += stretching * step
+            squeezing += (((if (pressing) 1f else 0f) - squeeze) * 600f - squeezing * 14f) * step
+            squeeze += squeezing * step
         }
-        val wide = (1 + stretch).coerceIn(0.65f, 1.7f) * (1 + 0.12f * held)
-        val tall = (1 + stretch).coerceIn(0.65f, 1.7f).pow(-0.7f) * (1 + 0.16f * held)
+        val wide = (1 + stretch).coerceIn(0.65f, 1.7f) * (1 + 0.12f * held) * (1 + 0.16f * squeeze)
+        val tall = (1 + stretch).coerceIn(0.65f, 1.7f).pow(-0.7f) * (1 + 0.16f * held) * (1 - 0.34f * squeeze)
         val cy = (bar.top + bar.bottom) / 2f
         canvas.save()
         canvas.scale(wide, tall, x, cy)
         bubble.setBounds((x - half).toInt(), (cy - 22 * density).toInt(), (x + half).toInt(), (cy + 22 * density).toInt())
         bubble.draw(canvas)
         canvas.restore()
-        val moving = finger != null || abs(target - x) > 0.5f || abs(goes) > 4f || abs(stretch) > 0.004f || abs(stretching) > 0.02f || abs(grip - held) > 0.01f
+        val moving = finger != null || abs(target - x) > 0.5f || abs(goes) > 4f || abs(stretch) > 0.004f || abs(stretching) > 0.02f || abs(grip - held) > 0.01f ||
+            abs(squeezing) > 0.02f || abs((if (pressing) 1f else 0f) - squeeze) > 0.01f
         if (lively && moving) postInvalidateOnAnimation() else { at = 0L; if (!moving) { x = target; goes = 0f } }
     }
 }

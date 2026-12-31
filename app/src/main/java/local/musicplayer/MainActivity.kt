@@ -230,6 +230,7 @@ class MainActivity : AppCompatActivity() {
             findViewById<View>(R.id.empty).updatePadding(top = room + dp(20))
         }
         findViewById<View>(R.id.query).background = GlassDrawable(this, tone = R.color.field)
+        glassSettings()
         for (id in listOf(R.id.downloadsNow, R.id.storagePanel, R.id.storageList)) findViewById<View>(id)?.background = GlassDrawable(this, 24 * resources.displayMetrics.density, R.color.field)
         findViewById<View>(R.id.tools).background = GlassDrawable(this)
         // The player too: its words and buttons lie on a pane of glass over the blurred cover, and the cover has the same shine.
@@ -1274,6 +1275,38 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** The soft colours of the cover behind the full player. */
+    private fun glassSettings() {
+        val body = findViewById<LinearLayout>(R.id.settingsBody)
+        val waves = findViewById<WavesView>(R.id.waves)
+        findViewById<View>(R.id.settings).background = object : android.graphics.drawable.ColorDrawable(getColor(R.color.bg)) {
+            override fun draw(canvas: android.graphics.Canvas) { super.draw(canvas); waves.paintWaves(canvas) }
+        }
+        fun glass(card: View) {
+            card.background = GlassDrawable(this, 28 * resources.displayMetrics.density, R.color.field)
+            card.clipToOutline = true
+            card.setPadding(0, 0, 0, dp(10))
+        }
+        fun place() = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(6), 0, dp(6)) }
+        fun isLine(view: View) = view.javaClass == View::class.java
+        val all = (0 until body.childCount).map(body::getChildAt)
+        body.removeAllViews()
+        var card: LinearLayout? = null
+        for (view in all) {
+            if (isLine(view)) { card = null; continue }
+            if (view.id == R.id.hapticsSection) { // a section of its own, which hides as a whole
+                val own = view as LinearLayout
+                for (i in own.childCount - 1 downTo 0) if (isLine(own.getChildAt(i))) own.removeViewAt(i)
+                glass(own)
+                body.addView(own, place())
+                card = null
+                continue
+            }
+            val into = card ?: LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; glass(this); body.addView(this, place()) }.also { card = it }
+            into.addView(view)
+        }
+        body.setPadding(dp(10), body.paddingTop, dp(10), body.paddingBottom)
+    }
+
     private fun showAmbient() {
         findViewById<View>(R.id.backdrop).visibility = if (prefs.getBoolean("ambient", true)) View.VISIBLE else View.INVISIBLE
     }
