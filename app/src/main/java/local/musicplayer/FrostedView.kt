@@ -18,8 +18,8 @@ import android.view.ViewTreeObserver
 import androidx.annotation.RequiresApi
 
 /**
- * A pane of glass over what lies behind it: blurred, richer in colour, bent along the rim (Android 13)
- * and with light on its edge. Before Android 12, and with fewer effects, it is a plain color.
+ * A pane of glass over what lies behind it: blurred, richer in colour, bent along the rim (Android 13).
+ * Before Android 12, and with fewer effects, it is a plain color.
  */
 class FrostedView(context: Context, attributes: AttributeSet? = null) : View(context, attributes), ViewTreeObserver.OnPreDrawListener {
     /** The view to blur. It must not contain this one. */
@@ -43,8 +43,6 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
     private val density = resources.displayMetrics.density
     private val corner = 36 * density
     private val shape = Path()
-    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * density }
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * density; color = 0x26000000 } // so that the pane also shows over white
 
     /** Takes the size its parent gets from the other views, and never makes the parent larger. */
     override fun onMeasure(width: Int, height: Int) {
@@ -57,11 +55,6 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
         val round = minOf(corner, height / 2f, width / 2f) * Glass.round
         shape.reset()
         shape.addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), round, round, Path.Direction.CW)
-        // Bright where the light falls, at the top left, and faintly again at the opposite corner.
-        val white = 0xFFFFFF
-        rim.shader = LinearGradient(0f, 0f, width * 0.35f, height * 1.4f,
-            intArrayOf(white or (0xD0 shl 24), white or (0x18 shl 24), white or (0x08 shl 24), white or (0x70 shl 24)),
-            floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP)
         if (Build.VERSION.SDK_INT >= 31 && still == null) node!!.setRenderEffect(glass(width.toFloat(), height.toFloat(), round))
         drop = if (Build.VERSION.SDK_INT >= 33 && still != null && Glass.bend > 0f) lens(width.toFloat(), height.toFloat(), round) else null
     }
@@ -178,19 +171,15 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
         finish(canvas)
     }
 
-    /** The light on the pane, and its edge. Ends what was clipped to the pane's shape. */
+    /** Ends what was clipped to the pane's shape. */
     private fun finish(canvas: Canvas) {
-        if (Glass.shine > 0) canvas.drawPaint(Glass.sheen(height.toFloat()))
-        rim.strokeWidth = 2 * density * Glass.rimWidth
         canvas.restore()
-        canvas.drawPath(shape, edge)
-        canvas.drawPath(shape, rim) // half of the line falls outside and is cut off by whoever clips the pane
     }
 
     private companion object {
         /**
          * A drop of liquid: the middle swells what is under it a little, so that it seems to move beneath the surface;
-         * near the rim it is bent hard; and the rim mirrors back what lies further in.
+         * near the rim it is bent hard, and no bright or mirrored line is drawn round it.
          */
         const val LENS = """
             uniform shader content;
@@ -211,12 +200,6 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
                 float2 swell = size * 0.5 + (p - size * 0.5) * float2(0.97, 0.9);
                 float2 at = mix(swell, p, near) - way * bend * near * near;
                 half4 seen = content.eval(inside(at));
-                float band = smoothstep(0.55, 1.0, near);
-                // Only the rim has a second picture to fetch, the rest of the pane just one.
-                if (band > 0.0) seen.rgb = mix(seen.rgb, content.eval(inside(p - way * edge * 2.2 * near)).rgb, 0.45 * band);
-                // Light skims the surface where it curves away, more at the top than at the bottom.
-                float lit = band * band * (0.10 + 0.22 * max(-way.y, 0.0) + 0.10 * max(way.y, 0.0));
-                seen.rgb += lit * (1.0 - seen.rgb);
                 return seen;
             }
         """

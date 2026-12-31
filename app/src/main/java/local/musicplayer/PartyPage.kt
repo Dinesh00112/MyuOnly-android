@@ -87,7 +87,7 @@ class PartyPage(private val main: MainActivity) {
                 words("Does this phone sound late or early? Bluetooth speakers often are late.")
                 all.addView(LinearLayout(main).apply {
                     gravity = Gravity.CENTER_VERTICAL
-                    fun move(name: String, by: Int) = addView(MaterialButton(main, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply { text = name; setOnClickListener(tap { PartySync.early += by; draw() }) }, LinearLayout.LayoutParams(0, -2, 1f))
+                    fun move(name: String, by: Int) = addView(MaterialButton(main, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply { text = name; setOnClickListener(tap { PartySync.early += by; draw() }) }, LinearLayout.LayoutParams(0, -2, 1f))
                     move("It is early", -20)
                     addView(TextView(main).apply { text = "${PartySync.early} ms"; gravity = Gravity.CENTER; setTextColor(main.getColor(R.color.text)) }, LinearLayout.LayoutParams(dp(76), -2))
                     move("It is late", 20)
@@ -101,7 +101,7 @@ class PartyPage(private val main: MainActivity) {
     private fun title(text: String) = body!!.addView(TextView(main).apply { this.text = text; textSize = 22f; setTypeface(null, Typeface.BOLD); setTextColor(main.getColor(R.color.text)) })
     private fun words(text: String) = body!!.addView(TextView(main).apply { this.text = text; textSize = 15f; setTextColor(main.getColor(R.color.dim)) }, space(10))
     private fun button(name: String, strong: Boolean = false, run: () -> Unit) = body!!.addView(
-        MaterialButton(main, null, if (strong) com.google.android.material.R.attr.materialButtonStyle else com.google.android.material.R.attr.materialButtonOutlinedStyle).apply { text = name; minHeight = dp(52); setOnClickListener(tap(run)) }, space(if (strong) 20 else 8))
+        MaterialButton(main, null, if (strong) com.google.android.material.R.attr.materialButtonStyle else com.google.android.material.R.attr.materialButtonTonalStyle).apply { text = name; minHeight = dp(52); setOnClickListener(tap(run)) }, space(if (strong) 20 else 8))
     private fun people(heading: String) {
         body!!.addView(TextView(main).apply { text = heading; textSize = 16f; setTypeface(null, Typeface.BOLD); setTextColor(main.getColor(R.color.text)) }, space(20))
         for (name in Party.people) body!!.addView(TextView(main).apply {

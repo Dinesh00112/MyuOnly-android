@@ -112,10 +112,6 @@ class WaveSeek(context: Context, attributes: AttributeSet) : SeekBar(context, at
             glass.style = Paint.Style.FILL
             glass.color = 0x2EFFFFFF
             canvas.drawPath(drop, glass)
-            glass.style = Paint.Style.STROKE
-            glass.strokeWidth = 1.5f * dp
-            glass.color = 0xB0FFFFFF.toInt()
-            canvas.drawPath(drop, glass)
             bubble(canvas, at, middle - tall - 8 * dp)
         }
         canvas.restore()

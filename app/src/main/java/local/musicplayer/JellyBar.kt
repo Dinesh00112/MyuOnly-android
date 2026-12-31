@@ -192,27 +192,6 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
         super.drawChild(canvas, bar, time)
         canvas.restore()
         canvas.restore()
-        rim(canvas, round)
         return drawn
-    }
-
-    /** A thin bright edge, split into a little colour where the glass is thickest, as light is by a real lens. */
-    private fun rim(canvas: Canvas, round: Float) {
-        val strength = (255 * lift).toInt()
-        film.style = android.graphics.Paint.Style.STROKE
-        film.strokeWidth = 1.5f * density
-        for ((shift, color) in listOf(-density to 0x4FA8FF, density to 0xFF9A3D)) {
-            film.shader = android.graphics.LinearGradient(box.left, 0f, box.right, 0f, intArrayOf(color, color or (strength * 2 / 3 shl 24), color), null, android.graphics.Shader.TileMode.CLAMP)
-            film.alpha = 255
-            box.offset(0f, shift)
-            canvas.drawRoundRect(box, round, round, film)
-            box.offset(0f, -shift)
-        }
-        film.shader = null
-        film.color = 0xFFFFFF or (strength * 3 / 4 shl 24)
-        canvas.drawRoundRect(box, round, round, film)
-        film.color = strength / 8 shl 24
-        film.strokeWidth = density
-        canvas.drawRoundRect(box, round, round, film)
     }
 }

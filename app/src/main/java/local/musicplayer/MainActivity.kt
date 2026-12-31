@@ -664,9 +664,6 @@ class MainActivity : AppCompatActivity() {
         view.findViewById<View>(R.id.more).visibility = View.GONE
         view.findViewById<ImageView>(R.id.art).let { it.clipToOutline = true; showCover(it, song, 160) }
         val options = view.findViewById<LinearLayout>(R.id.options)
-        // A fine line between the choices.
-        options.dividerDrawable = getDrawable(R.drawable.hairline)
-        options.showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
         fun option(icon: Int, words: String, run: () -> Unit) = options.addView(
             (layoutInflater.inflate(R.layout.option, options, false) as TextView).apply {
                 text = words

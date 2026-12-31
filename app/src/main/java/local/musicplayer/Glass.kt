@@ -30,17 +30,12 @@ object Glass {
     val round get() = floatArrayOf(0.25f, 0.6f, 1f)[Phone.corners]
     val blur get() = floatArrayOf(24f, 7f, 5f)[Phone.glass]
     val bend get() = if (Phone.spare) 0f else floatArrayOf(16f, 34f, 48f)[Phone.glass]
-    val rimWidth get() = floatArrayOf(1f, 1f, 1.8f)[Phone.glass]
-    /** How strong the white of light across the upper half is. */
-    val shine get() = intArrayOf(0, 0, 0x55)[Phone.glass]
 
     /** A tint of the app, thinner or thicker as this glass is. */
     fun tint(color: Int): Int {
         val alpha = ((color ushr 24) * floatArrayOf(1.25f, 0.95f, 0.85f)[Phone.glass]).toInt().coerceAtMost(245)
         return color and 0xFFFFFF or (alpha shl 24)
     }
-
-    fun sheen(height: Float) = Paint().apply { shader = LinearGradient(0f, 0f, 0f, height * 0.55f, shine shl 24 or 0xFFFFFF, 0xFFFFFF, Shader.TileMode.CLAMP) }
 
     /** Draws every pane again after the strength was changed. */
     fun renew(view: View) {
@@ -50,32 +45,21 @@ object Glass {
     }
 }
 
-/** A rounded piece of glass to lay behind buttons and boxes: a see-through fill and light on its edge. */
+/** A rounded piece of glass to lay behind buttons and boxes: a see-through fill with no line round it. */
 class GlassDrawable(context: Context, private val corner: Float = Float.MAX_VALUE, private val tone: Int = R.color.glass, private val least: Int = 0) : Drawable() {
     private val density = context.resources.displayMetrics.density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val base = context.getColor(tone)
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = density; color = 0x22000000 }
-    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = density }
     private val box = RectF()
 
     override fun onBoundsChange(bounds: android.graphics.Rect) {
         box.set(bounds)
-        box.inset(density / 2, density / 2)
-        val white = 0xFFFFFF
-        rim.shader = LinearGradient(box.left, box.top, box.left + box.width() * 0.35f, box.top + box.height() * 1.4f,
-            intArrayOf(white or (0xD0 shl 24), white or (0x18 shl 24), white or (0x08 shl 24), white or (0x70 shl 24)),
-            floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP)
     }
 
     override fun draw(canvas: Canvas) {
         val round = minOf(corner, box.height() / 2, box.width() / 2) * Glass.round
         fill.color = Glass.tint(base).let { if ((it ushr 24) >= least) it else it and 0xFFFFFF or (least shl 24) }
         canvas.drawRoundRect(box, round, round, fill)
-        if (Glass.shine > 0 && !Phone.light) canvas.drawRoundRect(box, round, round, Glass.sheen(box.height()).apply { isAntiAlias = true })
-        rim.strokeWidth = density * Glass.rimWidth
-        canvas.drawRoundRect(box, round, round, edge)
-        canvas.drawRoundRect(box, round, round, rim)
     }
 
     override fun getOutline(outline: android.graphics.Outline) = outline.setRoundRect(bounds, minOf(corner, bounds.height() / 2f, bounds.width() / 2f) * Glass.round)

@@ -32,7 +32,7 @@
     <color name="tint_teal">#CDE8E4</color>
     <color name="bg">#FFFFFF</color>
     <color name="bar">#F7F2F2F7</color>
-    <color name="glass">#94FFFFFF</color>
+    <color name="glass">#A6EDEDF2</color>
     <color name="sheet">#D9F2F2F7</color>
     <color name="field">#A6E9E9F0</color>
     <color name="pane">#12787880</color>
@@ -86,6 +86,7 @@
         <item name="colorOnSurfaceVariant">@color/dim</item>
         <item name="colorOutlineVariant">@color/line</item>
         <item name="chipStyle">@style/Pill</item>
+        <item name="materialSwitchStyle">@style/PlainSwitch</item>
         <item name="materialAlertDialogTheme">@style/GlassDialogs</item>
         <item name="bottomSheetDialogTheme">@style/GlassSheets</item>
         <item name="android:textColorPrimary">@color/text</item>
@@ -103,8 +104,11 @@
     </style>
     <style name="Pill" parent="Widget.Material3.Chip.Filter">
         <item name="shapeAppearance">@style/PillShape</item>
-        <item name="chipStrokeColor">@color/line</item>
+        <item name="chipStrokeWidth">0dp</item>
         <item name="chipBackgroundColor">@color/chip_glass</item>
+    </style>
+    <style name="PlainSwitch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="trackDecorationTint">@android:color/transparent</item>
     </style>
     <style name="PillShape" parent="">
         <item name="cornerFamily">rounded</item>
