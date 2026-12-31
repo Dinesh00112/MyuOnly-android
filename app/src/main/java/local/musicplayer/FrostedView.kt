@@ -30,6 +30,10 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
     var once = false
     /** The least blur, in dp. A large pane with words on it needs more than a small one to stay easy to read. */
     var softest = 0f
+    /** No veil of glass colour over what is seen through: a large pane looks foggy with one. */
+    var clear = false
+    /** How far, in dp, the colours come apart where the rim bends the light, as through a prism. */
+    var prism = 0f
     /** What lies further back still. It moves on its own and is taken as it is whenever the copy is renewed. */
     var waves: WavesView? = null
 
@@ -91,6 +95,7 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
         setFloatUniform("corner", round)
         setFloatUniform("edge", minOf(24 * density, height * 0.42f))
         setFloatUniform("bend", Glass.bend * density)
+        setFloatUniform("split", prism * density)
     }
 
     override fun onAttachedToWindow() {
@@ -178,7 +183,7 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
         canvas.save()
         canvas.clipPath(shape)
         if (glass && Build.VERSION.SDK_INT >= 31) canvas.drawRenderNode(node!!)
-        canvas.drawColor(if (glass) Glass.tint(context.getColor(R.color.glass)) else context.getColor(R.color.bar))
+        canvas.drawColor(if (!glass) context.getColor(R.color.bar) else if (clear) context.getColor(R.color.shade) else Glass.tint(context.getColor(R.color.glass)))
         finish(canvas)
     }
 
@@ -199,6 +204,7 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
             uniform float corner;
             uniform float edge;
             uniform float bend;
+            uniform float split;
             float outside(float2 p) {
                 float2 q = abs(p - size * 0.5) - (size * 0.5 - corner);
                 return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
@@ -212,6 +218,11 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
                 float2 swell = size * 0.5 + (p - size * 0.5) * float2(0.97, 0.9);
                 float2 at = mix(swell, p, near) - way * bend * near * near;
                 half4 seen = content.eval(inside(at));
+                float2 apart = way * split * near * near;
+                if (split > 0.0 && near > 0.0) {
+                    seen.r = content.eval(inside(at - apart)).r;
+                    seen.b = content.eval(inside(at + apart)).b;
+                }
                 return seen;
             }
         """

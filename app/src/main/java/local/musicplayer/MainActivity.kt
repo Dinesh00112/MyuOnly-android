@@ -259,6 +259,8 @@ class MainActivity : AppCompatActivity() {
             it.lifted = { full.translationY } // taken as for the open card, so that moving it costs no new blur
             it.once = true
             it.softest = 9f
+            it.clear = true
+            it.prism = 14f
         }
         findViewById<View>(R.id.play).background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0), null,
             android.graphics.drawable.GradientDrawable().apply { setColor(-1); cornerRadius = 44 * dot * Glass.round })

@@ -60,6 +60,13 @@ class SwipeLayout(context: Context, attributes: AttributeSet?) : FrameLayout(con
     private val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.STROKE; strokeWidth = 1.2f * resources.displayMetrics.density; color = context.getColor(R.color.edge)
     }
+    /** The colours of a prism round the rim: a wide faint fringe, and a finer one on the very edge. */
+    private val fringes = listOf(12f to 0x12, 5f to 0x26, 1.8f to 0x80).map { (wide, strength) ->
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = wide * resources.displayMetrics.density } to strength
+    }
+    private val spectrum = android.graphics.SweepGradient(0f, 0f, intArrayOf(0xFFFF5C7A.toInt(), 0xFFFFC14D.toInt(), 0xFF5CFF9D.toInt(), 0xFF4DD2FF.toInt(), 0xFF9B6BFF.toInt(),
+        0xFFFF5C7A.toInt(), 0xFFFFC14D.toInt(), 0xFF5CFF9D.toInt(), 0xFF4DD2FF.toInt(), 0xFF9B6BFF.toInt(), 0xFFFF5C7A.toInt()), null)
+    private val turned = android.graphics.Matrix()
     private var part = 0f
     private val box = android.graphics.RectF()
 
@@ -86,8 +93,20 @@ class SwipeLayout(context: Context, attributes: AttributeSet?) : FrameLayout(con
         canvas.save()
         canvas.clipPath(shape)
         super.draw(canvas)
+        if (!Phone.light) prism(canvas) // inside the clip, so only the inner half of each line shows
         canvas.restore()
         canvas.drawPath(shape, line)
+    }
+
+    private fun prism(canvas: android.graphics.Canvas) {
+        turned.setRotate(-60f)
+        turned.postTranslate(box.centerX(), box.centerY())
+        spectrum.setLocalMatrix(turned)
+        for ((paint, strength) in fringes) {
+            paint.shader = spectrum
+            paint.alpha = strength
+            canvas.drawPath(shape, paint)
+        }
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent) = look(event)
