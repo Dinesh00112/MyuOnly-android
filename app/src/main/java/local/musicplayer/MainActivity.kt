@@ -203,6 +203,7 @@ class MainActivity : AppCompatActivity() {
         Phone.renew(window)
         setContentView(R.layout.main)
         sizeBars()
+        tabs.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> centreTabs() }
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
@@ -1238,6 +1239,19 @@ class MainActivity : AppCompatActivity() {
         for (kind in Haptics.Kind.entries) kinds.addView(chip(kind.words, Haptics.uses(kind)).apply { setOnClickListener { Haptics.use(kind, isChecked); if (isChecked) Haptics.feel() } })
     }
 
+    /** The icon and its word stand in the middle of the bar, at any height and with any size of letters. */
+    private fun centreTabs() {
+        fun each(view: View) {
+            if (view.id == com.google.android.material.R.id.navigation_bar_item_content_container) {
+                var top = view.top
+                var parent = view.parent as View
+                while (parent !== tabs) { top += parent.top; parent = parent.parent as View }
+                view.translationY = (tabs.height - view.height) / 2f - top
+            } else if (view is ViewGroup) for (at in 0 until view.childCount) each(view.getChildAt(at))
+        }
+        each(tabs)
+    }
+
     /** The small player and the tabs, as tall as was chosen. */
     private fun sizeBars() {
         val how = Phone.bars
@@ -1248,8 +1262,8 @@ class MainActivity : AppCompatActivity() {
         val tall = intArrayOf(50, 56, 64)[how]
         tabs.minimumHeight = dp(tall)
         tabs.size(height = tall)
-        tabs.itemPaddingTop = dp(intArrayOf(11, 15, 19)[how])
-        tabs.itemPaddingBottom = dp(intArrayOf(0, 0, 0)[how])
+        tabs.itemPaddingTop = 0
+        tabs.itemPaddingBottom = 0
         tabs.itemIconSize = dp(intArrayOf(17, 19, 21)[how])
         val words = intArrayOf(R.style.TabWordsLow, R.style.TabWords, R.style.TabWordsTall)[how]
         tabs.itemTextAppearanceInactive = words
