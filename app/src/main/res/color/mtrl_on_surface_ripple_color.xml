@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No splash under a finger: what is pressed only gives a little. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android"><item android:color="@android:color/transparent" /></selector>

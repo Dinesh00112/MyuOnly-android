@@ -1,4 +1,4 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_selected="true"><shape><solid android:color="@color/full_pill" /><corners android:radius="?attr/round24" /></shape></item>
-    <item><ripple android:color="@color/full_pill" android:radius="?attr/round24" /></item>
+    <item><ripple android:color="@android:color/transparent" android:radius="?attr/round24" /></item>
 </selector>

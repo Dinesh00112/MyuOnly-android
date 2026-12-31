@@ -4,14 +4,7 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.ColorFilter
-import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PixelFormat
-import android.graphics.RadialGradient
-import android.graphics.RectF
-import android.graphics.Shader
-import android.graphics.drawable.Drawable
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -104,23 +97,19 @@ object Motion {
 }
 
 /**
- * How every button, row and card answers a finger: it gives a little, a light shows under the finger and follows it,
- * and it springs back. It is set up once for a whole window, so no screen has to do anything for it.
+ * How every button, row and card answers a finger: it gives a little and springs back, with no splash of light. It is set up once for a whole window, so no screen has to do anything for it.
  */
 class Touch(private val context: Context) {
     private val density = context.resources.displayMetrics.density
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var target: View? = null
-    private var light: Light? = null
+    private var pressed: View? = null
     private var downX = 0f
     private var downY = 0f
     private val at = IntArray(2)
-    private var lastX = 0f
-    private var lastY = 0f
     private val begin = Runnable { press() }
 
     fun on(root: View, event: MotionEvent) {
-        lastX = event.rawX; lastY = event.rawY
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 release()
@@ -131,9 +120,8 @@ class Touch(private val context: Context) {
             }
             MotionEvent.ACTION_MOVE -> {
                 if (abs(event.rawX - downX) > slop || abs(event.rawY - downY) > slop) { root.removeCallbacks(begin); release() }
-                else follow()
             }
-            MotionEvent.ACTION_UP -> { root.removeCallbacks(begin); if (light == null) press(); release() } // a quick tap answers too
+            MotionEvent.ACTION_UP -> { root.removeCallbacks(begin); press(); release() } // a quick tap answers too
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> { root.removeCallbacks(begin); release() }
         }
     }
@@ -156,62 +144,18 @@ class Touch(private val context: Context) {
 
     private fun press() {
         val view = target ?: return
-        if (light != null) return
-        light = Light(view).also { view.overlay.add(it) }
-        follow()
+        if (pressed === view) return
+        pressed = view
         // Wide rows give less than round buttons, so both move by about the same few points.
         Motion.scale(view, 1f - (5 * density / maxOf(view.width, view.height, 1)).coerceIn(0.012f, 0.1f), Motion.PRESS)
-    }
-
-    private fun follow() {
-        val view = target ?: return
-        view.getLocationOnScreen(at)
-        light?.move(lastX - at[0], lastY - at[1])
     }
 
     private fun release() {
         val view = target ?: return
         target = null
-        val glow = light ?: return
-        light = null
+        if (pressed !== view) return
+        pressed = null
         Motion.scale(view, 1f, Motion.RELEASE)
-        ValueAnimator.ofFloat(1f, 0f).setDuration(320).apply {
-            addUpdateListener { glow.strength = it.animatedValue as Float; if (glow.strength == 0f) view.overlay.remove(glow) }
-            start()
-        }
-    }
-
-    /** The light under the finger, inside the rounded shape of what is pressed. */
-    private class Light(private val view: View) : Drawable() {
-        private val density = view.resources.displayMetrics.density
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val shape = Path()
-        private var x = 0f
-        private var y = 0f
-        var strength = 1f
-            set(value) { field = value; view.invalidate() }
-
-        fun move(toX: Float, toY: Float) {
-            x = toX; y = toY
-            val reach = maxOf(48 * density, minOf(view.width, view.height).toFloat())
-            paint.shader = RadialGradient(x, y, reach, intArrayOf(0x55FFFFFF, 0x18FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-            val round = minOf(view.width, view.height) / 2f * Glass.round
-            shape.rewind()
-            shape.addRoundRect(RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()), round, round, Path.Direction.CW)
-            view.invalidate()
-        }
-
-        override fun draw(canvas: Canvas) {
-            paint.alpha = (255 * strength).toInt()
-            canvas.save()
-            canvas.translate(view.scrollX.toFloat(), view.scrollY.toFloat())
-            canvas.drawPath(shape, paint)
-            canvas.restore()
-        }
-
-        override fun setAlpha(alpha: Int) {}
-        override fun setColorFilter(filter: ColorFilter?) {}
-        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
     companion object {

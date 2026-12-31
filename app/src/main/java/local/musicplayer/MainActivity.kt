@@ -139,7 +139,7 @@ class MainActivity : AppCompatActivity() {
         val area = if (wide) width - dp(80) else width // long lines are hard to read, so lists keep to the middle
         for (id in listOf(R.id.searchPage, R.id.playlistPage, R.id.collection)) findViewById<View>(id).sides(side(area, 840))
         findViewById<View>(R.id.mini).sides(maxOf(dp(16), side(area, 720)))
-        findViewById<View>(R.id.tabGlass).sides(maxOf(dp(16), side(area, 288))) // the tabs are a small dock of their own in the middle
+        findViewById<View>(R.id.tabGlass).sides(maxOf(dp(16), side(area, 232))) // the tabs are a small dock of their own in the middle
         for (id in listOf(R.id.settingsBody, R.id.setupScroll, R.id.signInScroll, R.id.moodBody)) findViewById<View>(id).sides(side(width, 640))
 
         // The cover stands beside the buttons when there is more room at the sides than above.
@@ -245,7 +245,7 @@ class MainActivity : AppCompatActivity() {
         val dot = resources.displayMetrics.density
         // One pane of glass for the whole card; nothing inside it gets a box of its own.
         full.background = GlassDrawable(this, 34 * dot, R.color.sheet, if (Phone.light || Build.VERSION.SDK_INT < 31) 0xF5 else 0)
-        findViewById<View>(R.id.play).background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40808080), null,
+        findViewById<View>(R.id.play).background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0), null,
             android.graphics.drawable.GradientDrawable().apply { setColor(-1); cornerRadius = 44 * dot * Glass.round })
         findViewById<View>(R.id.fullDim).setOnClickListener { openPlayer(false) }
         findViewById<View>(R.id.fullArt).foreground = GlassDrawable(this, 16 * dot, android.R.color.transparent)
@@ -1228,8 +1228,8 @@ class MainActivity : AppCompatActivity() {
         val tall = intArrayOf(50, 56, 64)[how]
         tabs.minimumHeight = dp(tall)
         tabs.size(height = tall)
-        tabs.itemPaddingTop = dp(intArrayOf(5, 7, 10)[how])
-        tabs.itemPaddingBottom = dp(intArrayOf(4, 6, 8)[how])
+        tabs.itemPaddingTop = dp(intArrayOf(11, 15, 19)[how])
+        tabs.itemPaddingBottom = dp(intArrayOf(0, 0, 0)[how])
         tabs.itemIconSize = dp(intArrayOf(17, 19, 21)[how])
         val words = intArrayOf(R.style.TabWordsLow, R.style.TabWords, R.style.TabWordsTall)[how]
         tabs.itemTextAppearanceInactive = words

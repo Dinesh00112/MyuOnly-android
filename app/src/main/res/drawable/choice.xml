@@ -1,4 +1,4 @@
-<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/line">
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@android:color/transparent">
     <item><selector>
         <item android:state_selected="true"><shape><solid android:color="?attr/colorSecondaryContainer" /><corners android:radius="?attr/round20" /></shape></item>
         <item><shape><solid android:color="#00000000" /><corners android:radius="?attr/round20" /></shape></item>

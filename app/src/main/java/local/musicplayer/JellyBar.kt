@@ -136,9 +136,9 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
         while (lively && left > 0f) { // small steps, so that the springs stay steady
             val step = minOf(left, 0.008f)
             left -= step
-            leading += ((target - lead) * (if (finger != null) 1100f else 520f) - leading * (if (finger != null) 58f else 36f)) * step
+            leading += ((target - lead) * (if (finger != null) 1800f else 1100f) - leading * (if (finger != null) 76f else 52f)) * step
             lead += leading * step
-            trailing += ((target - trail) * (if (finger != null) 420f else 170f) - trailing * (if (finger != null) 34f else 22f)) * step
+            trailing += ((target - trail) * (if (finger != null) 800f else 450f) - trailing * (if (finger != null) 48f else 34f)) * step
             trail += trailing * step
             squeezing += (((if (pressing) 1f else 0f) - squeeze) * 600f - squeezing * 16f) * step
             squeeze += squeezing * step
@@ -155,7 +155,7 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
         val one = bar.width / tabs.menu.size().toFloat()
         val cy = (bar.top + bar.bottom) / 2f
         val tall = (1 - stretch * 0.22f) * (1 - 0.1f * squeeze)
-        val half = one * ((0.54f + 0.1f * lift) * (1 - 0.06f * squeeze) + stretch / 2)
+        val half = one * ((0.45f + 0.19f * lift) * (1 - 0.06f * squeeze) + stretch / 2)
         val high = (bar.height / 2f + density * (-4 + 11 * lift)) * tall
         // At rest it stays within the bar; lifted, it may stand a little past the ends.
         val inset = 4 * density * (1 - lift) - 6 * density * lift
