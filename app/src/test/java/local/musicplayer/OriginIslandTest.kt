@@ -9,4 +9,6 @@ class OriginIslandTest {
     @Test fun longTitlesEndAtAWord() = assertEquals("Butta", shortTitle("Butta Bommalaata"))
     @Test fun oneLongWordIsCut() = assertEquals("Samajavarag…", shortTitle("Samajavaragamana"))
     @Test fun aTitleOfNotesOnlyIsKept() = assertEquals("(Intro)", shortTitle("(Intro)"))
+    @Test fun aDarkCoverGivesALightWave() = assertEquals(Triple(210f, 0.8f, 0.85f), waveColour(210f, 1f, 0.1f))
+    @Test fun aGreyCoverGivesAGreyWave() = assertEquals(Triple(0f, 0.05f, 0.9f), waveColour(0f, 0.05f, 0.9f))
 }
