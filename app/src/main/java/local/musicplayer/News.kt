@@ -31,7 +31,9 @@ object News {
             "A cleaner look with large titles. Choose another colour in Settings, and the logo, buttons and opening all follow it",
             "A new opening. Touch the screen to skip it",
             "Teal is still there, under Colour in Settings",
-            "On vivo and iQOO phones with Android 16, the playing song can show in Origin Island, if the phone allows Live Updates from Oryth")
+            "On vivo and iQOO phones with Android 16, the playing song can show in Origin Island, if the phone allows Live Updates from Oryth",
+            "A small floating bar at the bottom. Drag along it and a clear lens follows your finger",
+            "Buttons, menus and the player move on springs, and the player takes its colours from the cover")
     )
     private const val BEFORE = 24L // the last version that did not tell what is new
 
