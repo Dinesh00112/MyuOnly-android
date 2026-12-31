@@ -17,9 +17,8 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * The liquid way things open and close: a drop wells up where the finger was, stretches, necks in at the middle of its
- * sides while it is on the way, and settles into its shape, while a ring of bent glass runs out across the page.
- * Closing runs back into the drop.
+ * The liquid way things open and close: a capsule of glass wells up where the finger was, stretches and settles into
+ * its shape, while a ring of bent glass runs out across the page. Closing runs back into the capsule.
  */
 object Liquid {
     /** The shape, [t] of the way (0 is the drop, 1 the whole box), of a box [width] by [height] grown from ([x], [y]). */
@@ -32,20 +31,8 @@ object Liquid {
         val top = between(y - drop, 0f, tall)
         val bottom = between(y + drop, height, tall)
         val round = minOf(between(drop, corner, part), (right - left) / 2, (bottom - top) / 2).coerceAtLeast(0f)
-        val waist = sin(PI.toFloat() * part) * minOf(right - left, bottom - top) * 0.09f
-        val cx = (left + right) / 2
-        val cy = (top + bottom) / 2
         path.rewind()
-        path.moveTo(left + round, top)
-        path.quadTo(cx, top + waist * 2, right - round, top)
-        path.quadTo(right, top, right, top + round)
-        path.quadTo(right - waist * 2, cy, right, bottom - round)
-        path.quadTo(right, bottom, right - round, bottom)
-        path.quadTo(cx, bottom - waist * 2, left + round, bottom)
-        path.quadTo(left, bottom, left, bottom - round)
-        path.quadTo(left + waist * 2, cy, left, top + round)
-        path.quadTo(left, top, left + round, top)
-        path.close()
+        path.addRoundRect(left, top, right, bottom, round, round, Path.Direction.CW)
     }
 
     /** Where the last touch was, inside [view]. */
@@ -84,8 +71,8 @@ object Liquid {
         view.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(of: View, outline: Outline) {
                 fun between(from: Float, to: Float) = (from + (to - from) * t).toInt()
-                val pinch = (sin(PI.toFloat() * t.coerceIn(0f, 1f)) * drop).toInt()
-                outline.setRoundRect(between(x - drop, 0f) + pinch / 2, between(y - drop, 0f), between(x + drop, of.width.toFloat()) - pinch / 2, between(y + drop, of.height.toFloat()), (drop * (1 - t).coerceAtLeast(0f) + pinch) * Glass.round)
+                val swell = sin(PI.toFloat() * t.coerceIn(0f, 1f)) * drop
+                outline.setRoundRect(between(x - drop, 0f), between(y - drop, 0f), between(x + drop, of.width.toFloat()), between(y + drop, of.height.toFloat()), (drop * (1 - t).coerceAtLeast(0f) + swell) * Glass.round)
             }
         }
         view.clipToOutline = true

@@ -58,6 +58,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import okhttp3.Request
 import java.util.concurrent.Executors
 
+private data class Sizes(val group: Int, val names: List<String>, val now: Int, val keep: (Int) -> Unit)
+
 class MainActivity : AppCompatActivity() {
     enum class Page { HOME, SEARCH, PLAYLIST }
 
@@ -149,7 +151,7 @@ class MainActivity : AppCompatActivity() {
         body.orientation = if (beside) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         picture.layoutParams = if (beside) LinearLayout.LayoutParams(0, all, 1f) else LinearLayout.LayoutParams(all, 0, 1f)
         words.layoutParams = if (beside) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(40) } else LinearLayout.LayoutParams(all, ViewGroup.LayoutParams.WRAP_CONTENT)
-        val edge = sideBars / 2 + maxOf(dp(14), side(width, if (beside) 1100 else 560))
+        val edge = maxOf(dp(8), side(width, if (beside) 1100 else 560))
         findViewById<View>(R.id.fullInner).updatePadding(left = edge, right = edge)
         showHud()
     }
@@ -178,6 +180,8 @@ class MainActivity : AppCompatActivity() {
     private val seek by lazy { findViewById<WaveSeek>(R.id.seek) }
     private val full by lazy { findViewById<SwipeLayout>(R.id.full) }
 
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(Phone.sized(base))
+
     override fun onCreate(state: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(state)
@@ -190,6 +194,7 @@ class MainActivity : AppCompatActivity() {
         listOf(R.style.Corners_Square, R.style.Corners_Soft).getOrNull(Phone.corners)?.let { theme.applyStyle(it, true) }
         Phone.renew(window)
         setContentView(R.layout.main)
+        sizeBars()
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
@@ -197,7 +202,10 @@ class MainActivity : AppCompatActivity() {
             for (id in listOf(R.id.settings, R.id.mood)) findViewById<View>(id).setPadding(bars.left, bars.top, bars.right, bars.bottom)
             findViewById<View>(R.id.signIn).setPadding(bars.left, bars.top, bars.right, bars.bottom)
             findViewById<View>(R.id.setup).setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
-            findViewById<View>(R.id.fullInner).updatePadding(top = bars.top, bottom = bars.bottom + dp(16))
+            // The player is a card that floats clear of every edge.
+            (full.layoutParams as ViewGroup.MarginLayoutParams).setMargins(bars.left + dp(16), bars.top + dp(28), bars.right + dp(16), bars.bottom + dp(12))
+            full.requestLayout()
+            findViewById<View>(R.id.fullInner).updatePadding(top = 0, bottom = dp(8))
             sideBars = bars.left + bars.right
             typing = insets.isVisible(WindowInsetsCompat.Type.ime())
             fit()
@@ -209,7 +217,8 @@ class MainActivity : AppCompatActivity() {
         }
         // The small player and the tabs float over the lists, so their ends can be scrolled clear of them.
         findViewById<View>(R.id.dock).addOnLayoutChangeListener { view, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (bottom - top != oldBottom - oldTop) view.post { roomBelow(view.height) }
+            // Not while the small player is folding away: the lists would move under the finger.
+            if (bottom - top != oldBottom - oldTop && !folds && folded < 0.01f) view.post { roomBelow(view.height) }
         }
         onBackPressedDispatcher.addCallback(this, back)
         // The tops of Search and of a list of songs are glass too: what scrolls begins below them and runs under them.
@@ -232,15 +241,14 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.query).background = GlassDrawable(this, tone = R.color.field)
         glassSettings()
         for (id in listOf(R.id.downloadsNow, R.id.storagePanel, R.id.storageList)) findViewById<View>(id)?.background = GlassDrawable(this, 24 * resources.displayMetrics.density, R.color.field)
-        findViewById<View>(R.id.tools).background = GlassDrawable(this)
         // The player too: its words and buttons lie on a pane of glass over the blurred cover, and the cover has the same shine.
         val dot = resources.displayMetrics.density
-        findViewById<View>(R.id.fullWords).background = GlassDrawable(this, 34 * dot)
+        // One pane of glass for the whole card; nothing inside it gets a box of its own.
+        full.background = GlassDrawable(this, 34 * dot, R.color.sheet, if (Phone.light || Build.VERSION.SDK_INT < 31) 0xF5 else 0)
+        findViewById<View>(R.id.play).background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40808080), null,
+            android.graphics.drawable.GradientDrawable().apply { setColor(-1); cornerRadius = 44 * dot * Glass.round })
+        findViewById<View>(R.id.fullDim).setOnClickListener { openPlayer(false) }
         findViewById<View>(R.id.fullArt).foreground = GlassDrawable(this, 16 * dot, android.R.color.transparent)
-        for (id in listOf(R.id.play, R.id.prev, R.id.next)) findViewById<View>(id).apply {
-            val ripple = background
-            background = android.graphics.drawable.LayerDrawable(listOfNotNull(GlassDrawable(this@MainActivity), ripple).toTypedArray())
-        }
         for (id in listOf(R.id.miniArt, R.id.fullArt, R.id.calmArt)) findViewById<View>(id).clipToOutline = true
 
         tabs.isItemActiveIndicatorEnabled = false // the bubble of jelly marks the tab instead
@@ -974,7 +982,7 @@ class MainActivity : AppCompatActivity() {
     private fun travel(): Float {
         val root = findViewById<View>(R.id.root)
         val mini = findViewById<View>(R.id.mini)
-        return if (mini.height > 0) spot(mini, root).second else root.height.toFloat()
+        return if (mini.height > 0) spot(mini, root).second - full.top else root.height.toFloat()
     }
 
     // The player shrinks into the mini player, its cover flying to the small one, while the page behind comes into focus.
@@ -987,26 +995,19 @@ class MainActivity : AppCompatActivity() {
         val down = travel()
         full.translationY = down * part
         full.alpha = ((1 - part) / 0.25f).coerceIn(0f, 1f)
+        findViewById<View>(R.id.fullDim).run { alpha = 1 - part; visibility = if (part < 1f) View.VISIBLE else View.GONE }
         val moving = part > 0f && part < 1f
-        findViewById<View>(R.id.content).visibility = if (part == 0f) View.INVISIBLE else View.VISIBLE // nothing of it can be seen, so it costs nothing
-        // The screen behind goes soft as the player rises, fully so by the time it is some way up.
-        val soft = if (moving) 45 * minOf(1f, (1 - part) * 2.2f) else 0f
+        // The screen behind goes soft and dim as the player rises, and stays so round the card.
+        val soft = 45 * minOf(1f, (1 - part) * 2.2f)
         blur(findViewById(R.id.content), soft)
         blur(findViewById(R.id.waves), soft)
 
         val small = if (mini.height > 0) spot(mini, root) else 0f to down
-        full.clipToOutline = part > 0f
-        full.outlineProvider = object : android.view.ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: android.graphics.Outline) {
-                val tall = view.height + ((if (mini.height > 0) mini.height else view.height) - view.height) * part
-                val right = view.width + (small.first + mini.width - view.width) * if (mini.width > 0) part else 0f
-                // On the way it necks in like a drop, and is rounder than at either end.
-                val waist = kotlin.math.sin(Math.PI.toFloat() * part)
-                val pinch = dp(12) * waist
-                outline.setRoundRect((small.first * part + pinch).toInt(), 0, (right - pinch).toInt(), tall.toInt(), (dp(16) * minOf(1f, part * 4) + dp(56) * waist) * Glass.round)
-            }
-        }
-        full.invalidateOutline()
+        // Between the small player and the card it flows like a drop: necked at the sides, with a bead pulling ahead of it.
+        val left = (small.first - full.left) * part
+        val right = full.width + (small.first + mini.width - full.right) * if (mini.width > 0) part else 0f
+        val tall = full.height + ((if (mini.height > 0) mini.height else full.height) - full.height) * part
+        full.flow(part, left, right, tall)
         // The buttons run together into one drop on the way down and part again on the way up.
         findViewById<GooRow>(R.id.goo).spread = (1 - part * 1.8f).coerceIn(0f, 1f)
 
@@ -1026,7 +1027,7 @@ class MainActivity : AppCompatActivity() {
         picture.scaleY = size
         if (flies) {
             val from = spot(art, full)
-            val to = spot(thumb, root)
+            val to = spot(thumb, root).let { it.first - full.left to it.second - full.top }
             val frame = spot(picture, full)
             picture.translationX = from.first + (to.first - from.first) * part - frame.first - (from.first - frame.first) * size
             picture.translationY = from.second + (to.second - from.second) * part - down * part - frame.second - (from.second - frame.second) * size
@@ -1054,7 +1055,7 @@ class MainActivity : AppCompatActivity() {
             drawLyrics(false)
             if (gestures && !prefs.getBoolean("gestures told", false)) { prefs.edit().putBoolean("gestures told", true).apply(); say("Swipe up for lyrics, down to close") }
         } else movePlayer(1f, speed) { full.visibility = View.GONE }
-        WindowCompat.getInsetsController(window, full).run { isAppearanceLightStatusBars = !isNight; isAppearanceLightNavigationBars = !isNight }
+        WindowCompat.getInsetsController(window, full).run { isAppearanceLightStatusBars = !isNight && !open; isAppearanceLightNavigationBars = !isNight && !open }
         updateBack()
         showHud()
     }
@@ -1208,6 +1209,21 @@ class MainActivity : AppCompatActivity() {
         for (kind in Haptics.Kind.entries) kinds.addView(chip(kind.words, Haptics.uses(kind)).apply { setOnClickListener { Haptics.use(kind, isChecked); if (isChecked) Haptics.feel() } })
     }
 
+    /** The small player and the tabs, as tall as was chosen. */
+    private fun sizeBars() {
+        val how = Phone.bars
+        fun View.size(width: Int? = null, height: Int) { layoutParams = layoutParams.also { if (width != null) it.width = dp(width); it.height = dp(height) } }
+        findViewById<View>(R.id.miniRow).size(height = intArrayOf(52, 60, 72)[how])
+        val art = intArrayOf(36, 42, 50)[how]
+        findViewById<View>(R.id.miniArt).size(art, art)
+        val tall = intArrayOf(50, 56, 64)[how]
+        tabs.minimumHeight = dp(tall)
+        tabs.size(height = tall)
+        tabs.itemPaddingTop = dp(intArrayOf(4, 6, 9)[how])
+        tabs.itemPaddingBottom = dp(intArrayOf(3, 5, 7)[how])
+        tabs.itemIconSize = dp(intArrayOf(20, 22, 24)[how])
+    }
+
     private var settingsFilled = false
     /** Filled when they are opened for the first time, so that the app starts faster. */
     private fun setUpSettings() {
@@ -1229,6 +1245,15 @@ class MainActivity : AppCompatActivity() {
             id = View.generateViewId(); text = words; isCheckable = true; isChecked = Phone.corners == i
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (Phone.corners != i) { Phone.corners = i; recreate() } }
         }) }
+        for ((group, names, now, keep) in listOf(
+            Sizes(R.id.barChips, listOf("Low", "Medium", "Tall"), Phone.bars) { Phone.bars = it },
+            Sizes(R.id.sizeChips, listOf("Smaller", "Normal", "Larger"), Phone.size) { Phone.size = it })) {
+            val chips = findViewById<com.google.android.material.chip.ChipGroup>(group).apply { isSingleSelection = true; isSelectionRequired = true }
+            names.forEachIndexed { i, words -> chips.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
+                id = View.generateViewId(); text = words; isCheckable = true; isChecked = now == i
+                setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (now != i) { keep(i); recreate() } }
+            }) }
+        }
         Glass.NAMES.forEachIndexed { i, words -> glasses.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
             id = View.generateViewId(); text = words; isCheckable = true; isChecked = Phone.glass == i
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); Phone.glass = i; Glass.renew(window.decorView) }
@@ -1517,7 +1542,7 @@ class MainActivity : AppCompatActivity() {
         folding = Motion.glide(folded, if (on) 1f else 0f, 0f, Motion.SCREEN, ::placeFold) {}
     }
 
-    /** The cover and play or pause stay, with the light of the beat behind them; the rest makes room. */
+    /** A small capsule keeps the cover and play or pause, with the light of the beat behind them; the rest makes room. */
     private fun placeFold(part: Float) {
         folded = part
         val mini = findViewById<View>(R.id.mini)
@@ -1525,10 +1550,21 @@ class MainActivity : AppCompatActivity() {
         val place = mini.layoutParams as android.widget.LinearLayout.LayoutParams
         val t = part.coerceIn(0f, 1f)
         val whole = dock.width - place.leftMargin - place.rightMargin
-        val small = dp(140)
+        val small = dp(94)
         place.gravity = android.view.Gravity.CENTER_HORIZONTAL
-        place.width = if (part <= 0.001f || whole <= small) ViewGroup.LayoutParams.MATCH_PARENT else (whole + (small - whole) * part.coerceIn(0f, 1.06f)).toInt()
+        place.width = if (part <= 0.001f || whole <= small) ViewGroup.LayoutParams.MATCH_PARENT else (whole + (small - whole) * part.coerceIn(0f, 1.04f)).toInt()
         mini.layoutParams = place
+        // The whole capsule is lower too, with a smaller cover and button.
+        fun between(from: Int, to: Int) = (dp(from) + (dp(to) - dp(from)) * t).toInt()
+        fun View.size(width: Int?, height: Int) { layoutParams = layoutParams.also { if (width != null) it.width = width; it.height = height } }
+        val row = findViewById<View>(R.id.miniRow)
+        row.size(null, between(intArrayOf(52, 60, 72)[Phone.bars], 38))
+        row.setPaddingRelative(between(12, 6), 0, between(8, 4), 0)
+        val art = between(intArrayOf(36, 42, 50)[Phone.bars], 28)
+        findViewById<View>(R.id.miniArt).size(art, art)
+        findViewById<View>(R.id.miniPlay).run { size(between(44, 32), between(44, 32)); val pad = between(10, 7); setPadding(pad, pad, pad, pad) }
+        val words = findViewById<View>(R.id.miniTitle).parent as View
+        words.setPadding(between(12, 0), 0, between(12, 0), 0)
         val gone = (1 - t * 2).coerceAtLeast(0f)
         for (id in listOf(R.id.miniTitle, R.id.miniBy, R.id.miniProgress)) findViewById<View>(id).alpha = gone
         for (id in listOf(R.id.miniLike, R.id.miniNext)) findViewById<View>(id).run { alpha = gone; visibility = if (t > 0.5f) View.GONE else View.VISIBLE }

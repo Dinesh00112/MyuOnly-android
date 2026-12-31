@@ -43,7 +43,9 @@ object Edges {
 
         override fun onPreDraw(): Boolean {
             if (!view.isShown || view.width == 0 || view.height == 0) return true
-            val wantTop = if (view.canScrollVertically(-1)) 1f else 0f
+            // It comes in with the first stretch of scrolling, so that a heading barely moved is still sharp.
+            val gone = when (view) { is RecyclerView -> view.computeVerticalScrollOffset(); is AbsListView -> Int.MAX_VALUE; else -> view.scrollY }
+            val wantTop = if (view.canScrollVertically(-1)) (gone / (96 * density)).coerceAtMost(1f) else 0f
             val wantBottom = if (view.canScrollVertically(1)) 1f else 0f
             top = step(top, wantTop)
             bottom = step(bottom, wantBottom)

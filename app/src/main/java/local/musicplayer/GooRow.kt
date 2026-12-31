@@ -33,6 +33,9 @@ class GooRow(context: Context, attributes: AttributeSet) : LinearLayout(context,
 
     init { setWillNotDraw(false) }
 
+    /** As round as the person likes their corners: a circle at the most. */
+    private fun drop(path: Path, x: Float, y: Float, half: Float) = path.addRoundRect(x - half, y - half, x + half, y + half, half * Glass.round, half * Glass.round, Path.Direction.CW)
+
     override fun onDraw(canvas: Canvas) {
         if (childCount < 5) return
         val middle = getChildAt(2)
@@ -40,12 +43,12 @@ class GooRow(context: Context, attributes: AttributeSet) : LinearLayout(context,
         val cy = (middle.top + middle.bottom) / 2f
         val big = middle.width / 2f * middle.scaleX
         whole.rewind()
-        whole.addCircle(cx, cy, big, Path.Direction.CW)
+        drop(whole, cx, cy, big)
         for (side in listOf(getChildAt(0), getChildAt(4))) {
             val x = (side.left + side.right) / 2f + side.translationX
             val small = side.width / 2f * 0.86f * side.scaleX
             piece.rewind()
-            piece.addCircle(x, cy, small, Path.Direction.CW)
+            drop(piece, x, cy, small)
             whole.op(piece, Path.Op.UNION)
             // The neck thins as they part, and breaks.
             val apart = kotlin.math.abs(cx - x) - big - small

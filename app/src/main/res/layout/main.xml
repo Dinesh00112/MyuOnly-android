@@ -98,7 +98,7 @@
             <local.musicplayer.FrostedView android:id="@+id/frost" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
             <local.musicplayer.MiniGlow android:id="@+id/miniGlow" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0" android:importantForAccessibility="no" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="72dp" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="8dp">
+            <LinearLayout android:id="@+id/miniRow" android:layout_width="match_parent" android:layout_height="60dp" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="8dp">
                 <ImageView android:id="@+id/miniArt" android:layout_width="50dp" android:layout_height="50dp" android:background="@drawable/cover" android:scaleType="centerCrop" android:importantForAccessibility="no" />
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingHorizontal="12dp">
                     <TextView android:id="@+id/miniTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textSize="15sp" android:fontFamily="sans-serif-medium" android:textStyle="bold" android:textColor="@color/text" />
@@ -119,9 +119,9 @@
         </FrameLayout>
         </LinearLayout>
     </LinearLayout>
-    <local.musicplayer.SwipeLayout android:id="@+id/full" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:background="@color/full_bg" android:clickable="true">
-        <ImageView android:id="@+id/backdrop" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:scaleX="1.2" android:scaleY="1.2" android:importantForAccessibility="no" />
-        <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/scrim" />
+    <View android:id="@+id/fullDim" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#66000000" android:visibility="gone" android:importantForAccessibility="no" />
+    <local.musicplayer.SwipeLayout android:id="@+id/full" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:clickable="true">
+        <ImageView android:id="@+id/backdrop" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:scaleX="1.2" android:scaleY="1.2" android:alpha="0.4" android:importantForAccessibility="no" />
         <local.musicplayer.GlowView android:id="@+id/glow" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0" android:importantForAccessibility="no" />
         <LinearLayout android:id="@+id/fullInner" android:clipChildren="false" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:clipToPadding="false" android:paddingHorizontal="28dp">
         <ImageButton android:id="@+id/close" style="@style/IconLight" app:tint="@null" android:layout_width="match_parent" android:layout_height="36dp" android:src="@drawable/grabber" android:contentDescription="Close player" />
@@ -137,7 +137,7 @@
         </FrameLayout>
         <LinearLayout android:id="@+id/fullWords" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingBottom="12dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center_vertical">
-        <TextView android:id="@+id/fullTitle" style="@style/Heading" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textSize="28sp" android:textColor="@color/full_text" />
+        <TextView android:id="@+id/fullTitle" style="@style/Heading" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textSize="24sp" android:textColor="@color/full_text" />
             <ImageButton android:id="@+id/fullLike" style="@style/IconLight" android:layout_width="48dp" android:layout_height="48dp"  android:scaleType="center" android:src="@drawable/ic_heart_line" />
             <ImageButton android:id="@+id/fullMore" style="@style/IconLight" android:layout_width="44dp" android:layout_height="48dp" android:src="@drawable/ic_more" android:contentDescription="More options" />
         </LinearLayout>
@@ -184,6 +184,10 @@
         <com.google.android.material.chip.ChipGroup android:id="@+id/themes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:paddingHorizontal="24dp" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="24dp" android:paddingTop="8dp" android:text="Corners" android:textSize="16sp" android:textColor="@color/text" />
         <com.google.android.material.chip.ChipGroup android:id="@+id/cornerChips" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="24dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="24dp" android:paddingTop="8dp" android:text="Mini player and tab bar height" android:textSize="16sp" android:textColor="@color/text" />
+        <com.google.android.material.chip.ChipGroup android:id="@+id/barChips" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:paddingHorizontal="24dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="24dp" android:paddingTop="8dp" android:text="Size of everything" android:textSize="16sp" android:textColor="@color/text" />
+        <com.google.android.material.chip.ChipGroup android:id="@+id/sizeChips" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:paddingHorizontal="24dp" />
         <LinearLayout android:id="@+id/glassChoice" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="24dp">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="8dp" android:text="Glass" android:textSize="16sp" android:textColor="@color/text" />
             <com.google.android.material.chip.ChipGroup android:id="@+id/glassChips" android:layout_width="match_parent" android:layout_height="wrap_content" />

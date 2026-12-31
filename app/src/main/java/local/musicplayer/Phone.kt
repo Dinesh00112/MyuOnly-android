@@ -42,6 +42,25 @@ object Phone {
         get() = prefs.getInt("corners", 2).coerceIn(0, 2)
         set(how) = prefs.edit().putInt("corners", how).apply()
 
+    /** How tall the small player and the tabs are: 0 low, 1 medium, 2 tall. */
+    var bars: Int
+        get() = prefs.getInt("bar size", 1).coerceIn(0, 2)
+        set(how) = prefs.edit().putInt("bar size", how).apply()
+
+    /** How large everything is drawn: 0 smaller, 1 as the phone has it, 2 larger. */
+    var size: Int
+        get() = prefs.getInt("ui size", 1).coerceIn(0, 2)
+        set(how) = prefs.edit().putInt("ui size", how).apply()
+
+    /** The same context, drawn at the chosen size. It reads the choice itself, as it is asked before [open]. */
+    fun sized(context: Context): Context {
+        val chosen = context.getSharedPreferences("playlist", Context.MODE_PRIVATE).getInt("ui size", 1).coerceIn(0, 2)
+        if (chosen == 1) return context
+        val config = android.content.res.Configuration(context.resources.configuration)
+        config.densityDpi = (config.densityDpi * floatArrayOf(0.9f, 1f, 1.1f)[chosen]).roundToInt()
+        return context.createConfigurationContext(config)
+    }
+
     /** Times a second the screen is renewed, as the person chose. 0 follows the phone. */
     var rate: Int
         get() = prefs.getInt("screen rate", 0)

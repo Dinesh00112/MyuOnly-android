@@ -54,6 +54,40 @@ class SwipeLayout(context: Context, attributes: AttributeSet?) : FrameLayout(con
         return swiping
     }
 
+    private val shape = android.graphics.Path()
+    private val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE; strokeWidth = 1.2f * resources.displayMetrics.density; color = context.getColor(R.color.edge)
+    }
+    private var part = 0f
+    private val box = android.graphics.RectF()
+
+    /** Shapes the card [part] of the way from open (0) to the small player (1), within [left], [right] and [tall]. */
+    fun flow(part: Float, left: Float, right: Float, tall: Float) {
+        this.part = part
+        box.set(left, 0f, right, tall)
+        invalidate()
+    }
+
+    /** One capsule of glass all the way: it is the small player at one end and the card at the other. */
+    private fun liquid() {
+        val density = resources.displayMetrics.density
+        if (part <= 0f || box.isEmpty) box.set(0f, 0f, width.toFloat(), height.toFloat())
+        val swell = kotlin.math.sin(Math.PI.toFloat() * part.coerceIn(0f, 1f)) // rounder on the way than at either end
+        val round = minOf((34 + 38 * swell) * density * Glass.round, box.width() / 2, box.height() / 2)
+        shape.rewind()
+        shape.addRoundRect(box, round, round, android.graphics.Path.Direction.CW)
+    }
+
+    // The background and all that is inside are cut to the shape.
+    override fun draw(canvas: android.graphics.Canvas) {
+        liquid()
+        canvas.save()
+        canvas.clipPath(shape)
+        super.draw(canvas)
+        canvas.restore()
+        canvas.drawPath(shape, line)
+    }
+
     override fun onInterceptTouchEvent(event: MotionEvent) = look(event)
 
     @android.annotation.SuppressLint("ClickableViewAccessibility") // it has no click of its own
