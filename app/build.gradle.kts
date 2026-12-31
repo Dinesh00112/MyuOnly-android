@@ -6,7 +6,7 @@ android {
     namespace = "local.musicplayer"
     compileSdk = 36
     defaultConfig {
-        applicationId = "local.musicplayer"
+        applicationId = "local.musicplayer.tryout2"
         minSdk = 26
         targetSdk = 36
         versionCode = 27
