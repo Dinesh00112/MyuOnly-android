@@ -21,10 +21,8 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
     private val density = resources.displayMetrics.density
     private val bubble = GlassDrawable(context, tone = R.color.mark)
     private val colour = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    private var tint = 0
-
-    /** The bubble takes some of the colour of the song. */
-    fun tone(color: Int) { tint = color and 0xFFFFFF or (0x26 shl 24); invalidate() }
+    /** The bubble is in the colour the person chose for the app. */
+    private val tint = context.accent() and 0xFFFFFF or (0x3D shl 24)
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val tabs get() = findViewById<BottomNavigationView>(R.id.tabs)
 
@@ -167,7 +165,8 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
             bubble.alpha = 255
             bubble.setBounds(box.left.toInt(), box.top.toInt(), box.right.toInt(), box.bottom.toInt())
             bubble.draw(canvas)
-            if (tint != 0) { colour.color = tint; canvas.drawRoundRect(box, round, round, colour) }
+            colour.color = tint
+            canvas.drawRoundRect(box, round, round, colour)
         }
         if (lift < 0.01f) return super.drawChild(canvas, bar, time)
 
@@ -180,7 +179,7 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
         // Inside the lens the bar is seen larger, and in the colour of the chosen tab.
         film.style = android.graphics.Paint.Style.FILL
         film.shader = null
-        film.color = 0xFFFFFF or ((0x22 * lift).toInt() shl 24)
+        film.color = tint and 0xFFFFFF or ((0x33 * lift).toInt() shl 24)
         canvas.drawPath(lens, film)
         canvas.save()
         canvas.clipPath(lens)

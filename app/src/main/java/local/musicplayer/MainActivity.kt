@@ -2331,7 +2331,6 @@ class MainActivity : AppCompatActivity() {
             val line = readable(now.first, true) // the player is dark in both themes or light words are not used
             seek.wave.color = if (isNight) line else readable(now.first, false)
             miniBar.wave.color = seek.wave.color
-            findViewById<JellyBar>(R.id.tabGlass).tone(now.first)
             seek.invalidate(); miniBar.invalidate()
         }
         if (!Motion.on || Phone.light) return paint(1f).also { Glass.renew(window.decorView) }
