@@ -12,6 +12,14 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Typeface
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -22,10 +30,12 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.time.LocalDate
 
 /** Whether a saved copy such as "Oryth-2.0.apk", or "MyuOnly-1.23.apk" from before the app was renamed, is no newer than the [installed] version. */
 internal fun isOld(file: String, installed: String): Boolean {
@@ -40,8 +50,10 @@ internal fun isOld(file: String, installed: String): Boolean {
 /**
  * New versions of the app come from the "releases" branch of its GitHub repository, which publish.sh writes:
  * version.json beside the app it names.
- * {"versionCode": 22, "versionName": "1.21", "minVersionCode": 0, "size": 0, "sha256": "", "notes": ""}
+ * {"versionCode": 22, "versionName": "1.21", "minVersionCode": 0, "size": 0, "sha256": "", "notes": "",
+ *  "changes": {"new": [], "changed": [], "fixed": []}, "shots": [{"file": "shot-1.21-1.jpg", "words": ""}]}
  * A version older than minVersionCode has to be updated before the app can be used.
+ * A newer version is offered on Home once a day, with what it brings; "Later" is always there unless the version is required.
  * Android itself only accepts an update signed with the same key as the installed app.
  */
 object Updates {
@@ -49,7 +61,10 @@ object Updates {
     private const val BETWEEN = 30 * 60_000L
     const val NOTICE = 8 // Downloads uses 7
 
-    class Release(val code: Long, val name: String, val size: Long, val sha256: String, val notes: String, val minimum: Long)
+    class Release(val code: Long, val name: String, val size: Long, val sha256: String, val notes: String, val minimum: Long,
+                  val changes: List<Pair<String, List<String>>>, val shots: List<Pair<String, String>>) {
+        var pictures: List<Pair<Bitmap, String>> = emptyList() // the example screens, once fetched
+    }
 
     var screen: MainActivity? = null // set while the app is in sight
     var working = false
@@ -57,7 +72,7 @@ object Updates {
     private var ready: Release? = null // downloaded and checked
     private var fetched = 0L // bytes of the download so far
     private var size = 0L // bytes it will be, or 0 while nothing is being fetched
-    private var offered = false // "Later" holds until the app is opened afresh
+    private var card: AlertDialog? = null // the offer on screen
     private var looked = 0L // kept only while the app runs, so every fresh start looks
     private val main = Handler(Looper.getMainLooper())
 
@@ -83,7 +98,7 @@ object Updates {
     fun look(context: MainActivity) {
         val app = context.applicationContext
         if (tooOld(app)) return insist(context)
-        ready?.let { if (!resume(context, it) && !offered) offerInstall(it); return }
+        ready?.let { if (!resume(context, it) && dueToday(app)) offerInstall(it); return }
         if (working || looked != 0L && SystemClock.elapsedRealtime() - looked < BETWEEN) return
         work {
             val release = newest()
@@ -91,17 +106,72 @@ object Updates {
             remember(app, release)
             if (tooOld(app)) return@work { screen?.let(::insist); Unit }
             if (release.code <= installed(app).first) { file(app).delete(); return@work {} }
-            if (isHere(app, release)) return@work { ready = release; screen?.let { if (!resume(it, release)) offerInstall(release) }; Unit }
-            return@work { if (!offered) screen?.let { ask(it, release) } }
+            val here = isHere(app, release)
+            if (dueToday(app)) fetchPictures(release)
+            if (here) return@work { ready = release; screen?.let { if (!resume(it, release) && dueToday(app)) offerInstall(release) }; Unit }
+            return@work { if (dueToday(app)) screen?.let { ask(it, release) } }
         }
     }
 
+    private fun today() = LocalDate.now().toEpochDay()
+
+    /** Whether the offer has not been shown yet today. */
+    private fun dueToday(app: Context) = app.getSharedPreferences("updates", 0).getLong("offeredDay", -1) != today()
+
     private fun ask(at: MainActivity, release: Release) {
         val app = at.applicationContext
-        offered = true
-        question(at).setTitle("Update Oryth?")
-            .setMessage("Version ${release.name} is available. You have ${installed(app).second}. It downloads while you keep listening, then Oryth closes once to install it." + if (release.notes.isEmpty()) "" else "\n\nWhat’s new:\n${release.notes}")
-            .setPositiveButton("Update") { _, _ -> fetch(app, release) }.setNegativeButton("Not now", null).show()
+        offer(at, release, "You have ${installed(app).second}. The update downloads while you keep listening, then Oryth closes once to install it.", "Update") { fetch(app, release) }
+    }
+
+    /** What the new version brings, with example screens, and the choice to take it or leave it. */
+    private fun offer(at: MainActivity, release: Release, words: String, yes: String, run: () -> Unit) {
+        if (card?.isShowing == true && card?.ownerActivity === at) return
+        at.getSharedPreferences("updates", 0).edit().putLong("offeredDay", today()).apply()
+        val dp = at.resources.displayMetrics.density
+        fun px(value: Int) = (value * dp).toInt()
+        val page = LinearLayout(at).apply { orientation = LinearLayout.VERTICAL; setPadding(px(24), px(8), px(24), 0) }
+        fun line(text: String, size: Float, colour: Int, above: Int, bold: Boolean = false) = TextView(at).apply {
+            this.text = text; textSize = size; setTextColor(at.getColor(colour)); setPadding(0, px(above), 0, 0)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+        }
+        page.addView(line(words, 14f, R.color.dim, 0))
+        val changes = release.changes.ifEmpty { if (release.notes.isEmpty()) emptyList() else listOf("What’s new" to listOf(release.notes)) }
+        for ((heading, lines) in changes) {
+            page.addView(line(heading, 16f, R.color.text, 16, true))
+            for (one in lines) page.addView(line("•  $one", 14f, R.color.text, 6))
+        }
+        if (release.pictures.isNotEmpty()) {
+            val row = LinearLayout(at)
+            for ((picture, about) in release.pictures) row.addView(LinearLayout(at).apply {
+                orientation = LinearLayout.VERTICAL
+                val wide = px(300) * picture.width / picture.height
+                addView(ImageView(at).apply {
+                    setImageBitmap(picture); contentDescription = about.ifEmpty { "Example screen" }
+                    background = at.getDrawable(R.drawable.cover); clipToOutline = true; scaleType = ImageView.ScaleType.CENTER_CROP
+                }, LinearLayout.LayoutParams(wide, px(300)))
+                if (about.isNotEmpty()) addView(line(about, 12f, R.color.dim, 6), LinearLayout.LayoutParams(wide, -2))
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = px(12) })
+            page.addView(HorizontalScrollView(at).apply { isHorizontalScrollBarEnabled = false; setPadding(0, px(16), 0, 0); addView(row) })
+        }
+        card = question(at).setTitle("Oryth ${release.name} is here").setView(ScrollView(at).apply { addView(page) })
+            .setPositiveButton(yes) { _, _ -> run() }.setNegativeButton("Later", null).create()
+            .apply { setOwnerActivity(at); show() }
+    }
+
+    /** The example screens of a version. The offer is made without any that do not arrive. */
+    private fun fetchPictures(release: Release) {
+        if (release.pictures.isNotEmpty()) return
+        release.pictures = release.shots.mapNotNull { (file, about) ->
+            runCatching {
+                val bytes = open("$SOURCE/$file").inputStream.use { from ->
+                    val all = ByteArrayOutputStream()
+                    val part = ByteArray(16384)
+                    while (true) { val n = from.read(part); if (n < 0) break; all.write(part, 0, n); require(all.size() <= 600_000) { "Too large" } }
+                    all.toByteArray()
+                }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { it to about }
+            }.getOrNull()
+        }
     }
 
     /** The person touched "Check for updates": looks now and says either way. It downloads only if they want it. */
@@ -113,6 +183,7 @@ object Updates {
             val release = newest()
             remember(app, release)
             val now = installed(app)
+            if (release.code > now.first) fetchPictures(release)
             return@work {
                 screen?.let { at ->
                     if (tooOld(app)) { return@let insist(at) }
@@ -134,7 +205,6 @@ object Updates {
 
     /** Installs, after sending the person to allow it where Android has not been told yet. */
     private fun start(at: MainActivity, release: Release) {
-        offered = true
         val app = at.applicationContext
         if (at.packageManager.canRequestPackageInstalls()) return install(app)
         question(at).setTitle("Allow Oryth to install updates")
@@ -152,7 +222,6 @@ object Updates {
         val recent = System.currentTimeMillis() - prefs.getLong("wantedAt", 0) < 10 * 60_000L
         prefs.edit().remove("wanted").remove("wantedAt").apply()
         if (!recent || !at.packageManager.canRequestPackageInstalls()) return false
-        offered = true
         install(at.applicationContext)
         return true
     }
@@ -183,10 +252,7 @@ object Updates {
 
     private fun offerInstall(release: Release) {
         val at = screen ?: return
-        offered = true
-        question(at).setTitle("Install version ${release.name}?")
-            .setMessage("It is already downloaded. Oryth closes once to install it, and music stops. You can also do it later from Library, under About.")
-            .setPositiveButton("Install") { _, _ -> start(at, release) }.setNegativeButton("Later", null).show()
+        offer(at, release, "It is already downloaded. Oryth closes once to install it, and music stops. You can also do it later from Library, under About.", "Install") { start(at, release) }
     }
 
     /** Runs [job] away from the screen. What it returns is then run on the screen. */
@@ -211,8 +277,20 @@ object Updates {
         val code = json.getLong("versionCode")
         val name = json.getString("versionName")
         require(name.matches(Regex("\\d{1,3}(\\.\\d{1,3}){1,3}"))) { "The version file is wrong" }
+        val told = json.optJSONObject("changes")
+        val changes = listOf("new" to "New", "changed" to "Changed", "fixed" to "Fixed").mapNotNull { (key, heading) ->
+            val list = told?.optJSONArray(key) ?: return@mapNotNull null
+            val lines = (0 until minOf(list.length(), 12)).map { list.getString(it).take(200) }
+            if (lines.isEmpty()) null else heading to lines
+        }
+        val screens = json.optJSONArray("shots")
+        val shots = (0 until minOf(screens?.length() ?: 0, 4)).mapNotNull { i ->
+            val one = screens!!.getJSONObject(i)
+            val file = one.getString("file")
+            if (file.matches(Regex("shot-[0-9.]+-[0-9]\\.jpg"))) file to one.optString("words").take(80) else null
+        }
         // The minimum can never be above the newest, or no update could satisfy it.
-        return Release(code, name, json.getLong("size"), json.getString("sha256").lowercase(), json.optString("notes").take(600), minOf(json.optLong("minVersionCode"), code))
+        return Release(code, name, json.getLong("size"), json.getString("sha256").lowercase(), json.optString("notes").take(600), minOf(json.optLong("minVersionCode"), code), changes, shots)
     }
 
     /** Kept, so that a version known to be too old stays so without the internet. */

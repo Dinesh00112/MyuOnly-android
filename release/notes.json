@@ -1,0 +1,24 @@
+{
+  "version": "2.0",
+  "new": [
+    "μOnly is now Oryth, with a new logo and a new opening",
+    "A small floating bar at the bottom: drag along it and a clear lens follows your finger",
+    "Glass menus, three strengths of glass, and a choice of corners",
+    "The playing song can show in Origin Island on vivo and iQOO phones with Android 16"
+  ],
+  "changed": [
+    "A cleaner look with large titles and plain covers, without lines round the boxes",
+    "Buttons, menus and the player move on springs",
+    "The player takes its colours from the cover",
+    "Home, Library and Search replace the old tabs"
+  ],
+  "fixed": [
+    "Songs load and play again",
+    "Opening the app no longer fails when the current song has no cover"
+  ],
+  "screenshots": [
+    { "file": "screen-1.jpg", "words": "The new Home" },
+    { "file": "screen-2.jpg", "words": "The player" },
+    { "file": "screen-3.jpg", "words": "Library" }
+  ]
+}

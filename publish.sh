@@ -7,6 +7,9 @@
 #   ./publish.sh "What is new" --required   older versions must update before they can be used
 #   ./publish.sh "What is new" --check      builds and checks everything, and publishes nothing
 #
+# release/notes.json holds what the update offer shows: the new, changed and fixed lines, and up to four
+# example screens (JPEG files beside it). It has to name the version being published.
+#
 # The workflow publish.yml runs this on GitHub, with the key from a repository secret.
 set -eu
 cd "$(dirname "$0")"
@@ -42,7 +45,18 @@ old = json.loads(os.environ["OLD"] or "{}")
 if code <= old.get("versionCode", 0):
     sys.exit("Raise versionCode in app/build.gradle.kts first: %d is already published" % old["versionCode"])
 data = open(apk, "rb").read()
-print(json.dumps({"versionCode": code, "versionName": name,
+told = json.load(open("release/notes.json", encoding="utf-8"))
+if told.get("version") != name:
+    sys.exit("Say what is new, changed and fixed in %s in release/notes.json first" % name)
+screens = told.get("screenshots", [])
+if len(screens) > 4:
+    sys.exit("At most four screenshots")
+for one in screens:
+    if not 0 < os.path.getsize("release/" + one["file"]) <= 600000:
+        sys.exit("%s must be a JPEG of at most 600 KB" % one["file"])
+print(json.dumps({
+    "changes": {key: told.get(key, []) for key in ("new", "changed", "fixed")},
+    "shots": [{"file": "shot-%s-%d.jpg" % (name, i + 1), "words": one.get("words", "")} for i, one in enumerate(screens)],"versionCode": code, "versionName": name,
     "minVersionCode": code if os.environ["REQUIRED"] else old.get("minVersionCode", 0),
     "size": len(data), "sha256": hashlib.sha256(data).hexdigest(), "notes": os.environ["NOTES"]}))
 PY
@@ -69,7 +83,15 @@ else
     github=$(printf '040000 tree %s\tworkflows\n' "$flows" | git mktree)
 fi
 info=$(printf '%s\n' "$json" | git hash-object -w --stdin)
+shots=$(python3 -I - "$name" <<'PY'
+import json, subprocess, sys
+for i, one in enumerate(json.load(open("release/notes.json", encoding="utf-8")).get("screenshots", [])):
+    blob = subprocess.run(["git", "hash-object", "-w", "release/" + one["file"]], capture_output=True, text=True, check=True).stdout.strip()
+    print("100644 blob %s\tshot-%s-%d.jpg" % (blob, sys.argv[1], i + 1))
+PY
+)
 tree=$({ [ -z "$github" ] || printf '040000 tree %s\t.github\n' "$github"
+    [ -z "$shots" ] || printf '%s\n' "$shots"
     printf '100644 blob %s\tMyuOnly-%s.apk\n100644 blob %s\tOryth-%s.apk\n100644 blob %s\tversion.json\n' "$app" "$name" "$app" "$name" "$info"; } | git mktree)
 commit=$(git commit-tree "$tree" -m "Version $name")
 git push -qf origin "$commit:refs/heads/releases"
