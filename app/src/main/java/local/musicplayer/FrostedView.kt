@@ -21,11 +21,16 @@ import androidx.annotation.RequiresApi
  * A pane of glass over what lies behind it: blurred, richer in colour, bent along the rim (Android 13)
  * and with light on its edge. Before Android 12, and with fewer effects, it is a plain color.
  */
-class FrostedView(context: Context, attributes: AttributeSet) : View(context, attributes), ViewTreeObserver.OnPreDrawListener {
+class FrostedView(context: Context, attributes: AttributeSet? = null) : View(context, attributes), ViewTreeObserver.OnPreDrawListener {
     /** The view to blur. It must not contain this one. */
     var behind: View? = null
     /** What lies further back still. It moves on its own and is taken as it is whenever the copy is renewed. */
     var waves: WavesView? = null
+
+    /** Set for panes with nothing but the still waves behind: they are cheap enough to have many of and to scroll. */
+    var still: WavesView? = null
+    private var gloss: Paint? = null
+    private val filtered = Paint(Paint.FILTER_BITMAP_FLAG)
 
     private val node = if (Build.VERSION.SDK_INT >= 31) RenderNode("frosted") else null
     private var copied = IntArray(4) // where the last copy was taken
@@ -48,6 +53,7 @@ class FrostedView(context: Context, attributes: AttributeSet) : View(context, at
         val round = minOf(corner, height / 2f, width / 2f)
         shape.reset()
         shape.addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), round, round, Path.Direction.CW)
+        gloss = Glass.gloss(context, android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat()))
         // Bright where the light falls, at the top left, and faintly again at the opposite corner.
         val white = 0xFFFFFF
         rim.shader = LinearGradient(0f, 0f, width * 0.35f, height * 1.4f,
@@ -81,7 +87,8 @@ class FrostedView(context: Context, attributes: AttributeSet) : View(context, at
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (Build.VERSION.SDK_INT >= 31) {
+        if (still != null) viewTreeObserver.addOnPreDrawListener(this)
+        else if (Build.VERSION.SDK_INT >= 31) {
             setLayerType(LAYER_TYPE_HARDWARE, null) // the blur is kept until what lies behind it changes
             viewTreeObserver.addOnPreDrawListener(this)
         }
@@ -94,6 +101,11 @@ class FrostedView(context: Context, attributes: AttributeSet) : View(context, at
 
     /** Only renews the copy, in the frame that is being drawn anyway, so it asks for no extra frames. */
     override fun onPreDraw(): Boolean {
+        if (still != null) {
+            getLocationInWindow(mine)
+            if (mine[0] != copied[0] || mine[1] != copied[1]) { copied[0] = mine[0]; copied[1] = mine[1]; invalidate() }
+            return true
+        }
         val view = behind
         if (Build.VERSION.SDK_INT < 31 || view == null || !isShown || width == 0 || Phone.light) return true
         getLocationInWindow(mine)
@@ -123,12 +135,33 @@ class FrostedView(context: Context, attributes: AttributeSet) : View(context, at
     }
 
     override fun onDraw(canvas: Canvas) {
+        still?.let { far ->
+            canvas.save()
+            canvas.clipPath(shape)
+            canvas.drawColor(context.getColor(R.color.bg))
+            far.soft()?.let { picture ->
+                getLocationInWindow(mine)
+                far.getLocationInWindow(theirs)
+                val x = (theirs[0] - mine[0]).toFloat()
+                val y = (theirs[1] - mine[1]).toFloat()
+                canvas.drawBitmap(picture, null, android.graphics.RectF(x, y, x + far.width, y + far.height), filtered)
+            }
+            canvas.drawColor(Glass.tint(context.getColor(R.color.glass)))
+            finish(canvas)
+            return
+        }
         val glass = Build.VERSION.SDK_INT >= 31 && !Phone.light && canvas.isHardwareAccelerated && node!!.hasDisplayList()
         canvas.save()
         canvas.clipPath(shape)
         if (glass && Build.VERSION.SDK_INT >= 31) canvas.drawRenderNode(node!!)
         canvas.drawColor(if (glass) Glass.tint(context.getColor(R.color.glass)) else context.getColor(R.color.bar))
-        if (glass && Glass.shine > 0) canvas.drawPaint(Glass.sheen(height.toFloat()))
+        finish(canvas)
+    }
+
+    /** The light on the pane, and its edge. Ends what was clipped to the pane's shape. */
+    private fun finish(canvas: Canvas) {
+        if (Glass.shine > 0) canvas.drawPaint(Glass.sheen(height.toFloat()))
+        if (!Phone.light) gloss?.let(canvas::drawPaint)
         rim.strokeWidth = 2 * density * Glass.rimWidth
         canvas.restore()
         canvas.drawPath(shape, edge)

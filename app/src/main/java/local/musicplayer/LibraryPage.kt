@@ -356,7 +356,7 @@ class LibraryPage(private val main: MainActivity) {
         val name = names[key] ?: list?.name ?: row?.let { category?.second }
         if (main.isHome && name == null) category = null
         view<View>(R.id.homePage).visibility = if (main.isHome && name == null) View.VISIBLE else View.GONE
-        view<View>(R.id.library).visibility = if (name == null) View.VISIBLE else View.GONE
+        for (id in listOf(R.id.library, R.id.libraryHead)) view<View>(id).visibility = if (name == null) View.VISIBLE else View.GONE
         view<View>(R.id.collection).visibility = if (name == null) View.GONE else View.VISIBLE
         if (name == null) { drawn = null; if (main.isLibrary) drawEntries(); return }
         songs = when (key) {
@@ -470,11 +470,16 @@ class LibraryPage(private val main: MainActivity) {
         /** Every row stands in its own box of glass. */
         fun panel(rows: List<Triple<String, String, String>>) {
             for (entry in rows) {
-                val row = fill(main.layoutInflater.inflate(R.layout.entry, place, false), entry)
-                row.foreground = row.background // the ripple of a touch, over the glass
-                row.background = GlassDrawable(main, dp(22).toFloat(), R.color.pane)
-                row.clipToOutline = true
-                place.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(72)).apply { setMargins(dp(5), dp(4), dp(5), dp(4)) })
+                // The same blurring glass as the small player, over the waves behind.
+                val box = FrameLayout(main).apply {
+                    clipToOutline = true
+                    outlineProvider = object : android.view.ViewOutlineProvider() {
+                        override fun getOutline(view: View, outline: android.graphics.Outline) = outline.setRoundRect(0, 0, view.width, view.height, view.height / 2f)
+                    }
+                }
+                box.addView(FrostedView(main).apply { still = main.findViewById(R.id.waves) }, FrameLayout.LayoutParams(-1, -1))
+                box.addView(fill(main.layoutInflater.inflate(R.layout.entry, box, false), entry), FrameLayout.LayoutParams(-1, -1))
+                place.addView(box, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(72)).apply { setMargins(dp(5), dp(4), dp(5), dp(4)) })
             }
         }
         /** The heading of a section, with a button at its right when it has one. */

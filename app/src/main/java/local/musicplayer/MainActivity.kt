@@ -136,7 +136,7 @@ class MainActivity : AppCompatActivity() {
         }
         val area = if (wide) width - dp(80) else width // long lines are hard to read, so lists keep to the middle
         for (id in listOf(R.id.searchPage, R.id.playlistPage, R.id.collection)) findViewById<View>(id).sides(side(area, 840))
-        findViewById<View>(R.id.mini).sides(maxOf(dp(8), side(area, 720)))
+        for (id in listOf(R.id.mini, R.id.tabGlass)) findViewById<View>(id).sides(maxOf(dp(16), side(area, 720))) // the two stand as one, the same width
         for (id in listOf(R.id.settingsBody, R.id.setupScroll, R.id.signInScroll, R.id.moodBody)) findViewById<View>(id).sides(side(width, 640))
 
         // The cover stands beside the buttons when there is more room at the sides than above.
@@ -210,7 +210,7 @@ class MainActivity : AppCompatActivity() {
         }
         onBackPressedDispatcher.addCallback(this, back)
         // The tops of Search and of a list of songs are glass too: what scrolls begins below them and runs under them.
-        for (id in listOf(R.id.frost, R.id.tabFrost, R.id.searchFrost, R.id.collectionFrost)) findViewById<FrostedView>(id).waves = findViewById(R.id.waves)
+        for (id in listOf(R.id.frost, R.id.tabFrost, R.id.searchFrost, R.id.collectionFrost, R.id.libraryFrost)) findViewById<FrostedView>(id).waves = findViewById(R.id.waves)
         fun under(top: Int, frost: Int, behind: Int, then: (Int) -> Unit) {
             findViewById<FrostedView>(frost).behind = findViewById(behind)
             findViewById<View>(top).addOnLayoutChangeListener { view, _, _, _, bottom, _, _, _, oldBottom ->
@@ -221,6 +221,7 @@ class MainActivity : AppCompatActivity() {
             for (id in listOf(R.id.results, R.id.searchStart, R.id.suggestions, R.id.note)) findViewById<View>(id).updatePadding(top = room + if (id == R.id.note) dp(20) else 0)
             findViewById<SwipeRefreshLayout>(R.id.searchReload).setProgressViewOffset(false, room - dp(48), room + dp(16))
         }
+        under(R.id.libraryTop, R.id.libraryFrost, R.id.libraryUnder) { room -> findViewById<View>(R.id.library).updatePadding(top = room) }
         under(R.id.collectionTop, R.id.collectionFrost, R.id.songsUnder) { room ->
             findViewById<View>(R.id.songs).updatePadding(top = room)
             findViewById<View>(R.id.empty).updatePadding(top = room + dp(20))
@@ -832,13 +833,29 @@ class MainActivity : AppCompatActivity() {
             doOnEnd { done() }
         }.start()
         fun canGo(next: Boolean) = !Party.isGuest && player?.run { if (next) hasNextMediaItem() else hasPreviousMediaItem() } == true
+        var lifting = false // the small player is being pulled up into the big one
         area.setOnTouchListener { _, event ->
             val x = event.rawX - startX
             // With no song on that side, the cover only gives a little.
             val shown = if (canGo(x < 0)) x else x / 5
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { startX = event.rawX; startY = event.rawY; sliding = false; !area.isClickable }
+                MotionEvent.ACTION_DOWN -> { startX = event.rawX; startY = event.rawY; sliding = false; lifting = false; !area.isClickable }
                 MotionEvent.ACTION_MOVE -> {
+                    val up = startY - event.rawY
+                    if (!sliding && !lifting && !busy && area.id == R.id.mini && up > slop && up > abs(x)) {
+                        lifting = true
+                        area.parent.requestDisallowInterceptTouchEvent(true)
+                        area.isPressed = false
+                        area.cancelLongPress()
+                        playerMove?.cancel()
+                        placePlayer(1f)
+                        full.visibility = View.VISIBLE
+                    }
+                    if (lifting) {
+                        // Never quite closed or open while the finger is down, so that neither screen is put away.
+                        placePlayer((1 - up / travel().coerceAtLeast(1f)).coerceIn(0.001f, 0.999f))
+                        return@setOnTouchListener true
+                    }
                     if (!sliding && !busy && abs(x) > slop && abs(x) > abs(event.rawY - startY)) {
                         sliding = true
                         area.parent.requestDisallowInterceptTouchEvent(true)
@@ -849,6 +866,14 @@ class MainActivity : AppCompatActivity() {
                     sliding
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (lifting) {
+                        lifting = false
+                        val up = startY - event.rawY
+                        val flicked = event.eventTime - event.downTime < 300 && up > dp(40)
+                        if (event.actionMasked == MotionEvent.ACTION_UP && (flicked || up > travel() * 0.25f)) openPlayer(true)
+                        else playerMove = glide(playerPart, 1f, 220, EASE, ::placePlayer) { full.visibility = View.GONE }
+                        return@setOnTouchListener true
+                    }
                     if (!sliding) return@setOnTouchListener false
                     sliding = false
                     val fast = event.eventTime - event.downTime < 250 && abs(x) > dp(32)
@@ -863,7 +888,7 @@ class MainActivity : AppCompatActivity() {
                     } else slide(shown, 0f, 200)
                     true
                 }
-                else -> sliding
+                else -> sliding || lifting
             }
         }
     }
@@ -920,7 +945,10 @@ class MainActivity : AppCompatActivity() {
         full.alpha = ((1 - part) / 0.25f).coerceIn(0f, 1f)
         val moving = part > 0f && part < 1f
         findViewById<View>(R.id.content).visibility = if (part == 0f) View.INVISIBLE else View.VISIBLE // nothing of it can be seen, so it costs nothing
-        blur(findViewById(R.id.content), if (moving) 45 * (1 - part) else 0f)
+        // The screen behind goes soft as the player rises, fully so by the time it is some way up.
+        val soft = if (moving) 45 * minOf(1f, (1 - part) * 2.2f) else 0f
+        blur(findViewById(R.id.content), soft)
+        blur(findViewById(R.id.waves), soft)
 
         val small = if (mini.height > 0) spot(mini, root) else 0f to down
         full.clipToOutline = part > 0f

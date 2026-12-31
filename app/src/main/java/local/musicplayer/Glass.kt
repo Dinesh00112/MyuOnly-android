@@ -40,6 +40,16 @@ object Glass {
 
     fun sheen(height: Float) = Paint().apply { shader = LinearGradient(0f, 0f, 0f, height * 0.55f, shine shl 24 or 0xFFFFFF, 0xFFFFFF, Shader.TileMode.CLAMP) }
 
+    /** The reflection on a pane: a soft slanting streak of light, and a little coming back from below. */
+    fun gloss(context: Context, box: RectF) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val dark = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        fun white(alpha: Int) = ((if (dark) alpha / 3 else alpha) shl 24) or 0xFFFFFF
+        val lean = minOf(box.width(), box.height() * 2.5f)
+        shader = LinearGradient(box.left, box.top, box.left + lean * 0.8f, box.top + lean * 0.55f,
+            intArrayOf(white(0x66), white(0x14), white(0), white(0x8C), white(0x10), white(0), white(0x38)),
+            floatArrayOf(0f, 0.22f, 0.42f, 0.54f, 0.66f, 0.82f, 1f), Shader.TileMode.CLAMP)
+    }
+
     /** Draws every pane again after the strength was changed. */
     fun renew(view: View) {
         if (view is FrostedView) view.renew()
@@ -56,10 +66,13 @@ class GlassDrawable(context: Context, private val corner: Float = Float.MAX_VALU
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = density; color = 0x22000000 }
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = density }
     private val box = RectF()
+    private var gloss: Paint? = null
+    private val context = context
 
     override fun onBoundsChange(bounds: android.graphics.Rect) {
         box.set(bounds)
         box.inset(density / 2, density / 2)
+        gloss = Glass.gloss(context, box)
         val white = 0xFFFFFF
         rim.shader = LinearGradient(box.left, box.top, box.left + box.width() * 0.35f, box.top + box.height() * 1.4f,
             intArrayOf(white or (0xD0 shl 24), white or (0x18 shl 24), white or (0x08 shl 24), white or (0x70 shl 24)),
@@ -71,6 +84,7 @@ class GlassDrawable(context: Context, private val corner: Float = Float.MAX_VALU
         fill.color = Glass.tint(base)
         canvas.drawRoundRect(box, round, round, fill)
         if (Glass.shine > 0 && !Phone.light) canvas.drawRoundRect(box, round, round, Glass.sheen(box.height()).apply { isAntiAlias = true })
+        if (!Phone.light) gloss?.let { canvas.drawRoundRect(box, round, round, it) }
         rim.strokeWidth = density * Glass.rimWidth
         canvas.drawRoundRect(box, round, round, edge)
         canvas.drawRoundRect(box, round, round, rim)
@@ -130,11 +144,23 @@ class WavesView(context: Context, attributes: AttributeSet) : View(context, attr
 
     /** Takes the colours of the app again. */
     fun colour() {
+        softly = null
         paint.shader = LinearGradient(0f, 0f, width.toFloat(), 0f, context.themed(R.attr.shineFrom), context.themed(R.attr.shineTo), Shader.TileMode.CLAMP)
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) = paintWaves(canvas)
+
+    private var softly: android.graphics.Bitmap? = null
+
+    /** A small and so very soft copy of the waves. They stand still, so it is made once. */
+    fun soft(): android.graphics.Bitmap? {
+        if (width == 0 || height == 0 || Phone.light) return null
+        softly?.let { return it }
+        val small = android.graphics.Bitmap.createBitmap(width / SHRINK, height / SHRINK, android.graphics.Bitmap.Config.ARGB_8888)
+        Canvas(small).apply { scale(1f / SHRINK, 1f / SHRINK) }.also(::paintWaves)
+        return small.also { softly = it }
+    }
 
     /** The waves, also for the glass that lies over them. */
     fun paintWaves(canvas: Canvas) {
@@ -155,6 +181,8 @@ class WavesView(context: Context, attributes: AttributeSet) : View(context, attr
             canvas.drawPath(path, paint)
         }
     }
+
+    companion object { const val SHRINK = 8 }
 }
 
 /** A glass box in the middle of the screen, which wells up. What is behind it is blurred by the screen that shows it. */
