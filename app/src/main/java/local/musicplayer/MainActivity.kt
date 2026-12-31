@@ -1968,11 +1968,6 @@ class MainActivity : AppCompatActivity() {
     fun sideways(row: View) = SidewaysScroll(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
     fun dp(size: Int) = (size * resources.displayMetrics.density).toInt()
 
-    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) findViewById<WavesView>(R.id.waves).stir()
-        return super.dispatchTouchEvent(event)
-    }
-
     private fun roomBelow(room: Int) {
         findViewById<View>(R.id.home).updatePadding(bottom = dp(16) + room)
         for (id in listOf(R.id.results, R.id.searchStart, R.id.suggestions)) findViewById<View>(id).updatePadding(bottom = room)

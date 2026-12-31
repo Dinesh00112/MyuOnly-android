@@ -124,17 +124,7 @@ class WavesView(context: Context, attributes: AttributeSet) : View(context, attr
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val path = Path()
     private val density = resources.displayMetrics.density
-    private var seconds = 8f
-    private var at = 0L
-    private var until = SystemClock.uptimeMillis() + AWAKE
-
-    /** The screen was touched: the waves run for a while again. At rest they stand still and cost nothing. */
-    fun stir() {
-        val rested = SystemClock.uptimeMillis() >= until
-        until = SystemClock.uptimeMillis() + AWAKE
-        if (rested) { at = 0L; invalidate() }
-    }
-    private val next = Runnable { invalidate() }
+    private val seconds = 8f // the waves stand still, as they were at this moment
 
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) = colour()
 
@@ -144,17 +134,9 @@ class WavesView(context: Context, attributes: AttributeSet) : View(context, attr
         invalidate()
     }
 
-    override fun onDraw(canvas: Canvas) {
-        if (Phone.light) return
-        val now = SystemClock.uptimeMillis()
-        if (at != 0L) seconds += minOf(now - at, 100L) / 1000f
-        at = now
-        paintWaves(canvas)
-        removeCallbacks(next)
-        if (now < until && android.animation.ValueAnimator.areAnimatorsEnabled()) postDelayed(next, 80) // about a dozen pictures a second are enough for so slow a movement
-    }
+    override fun onDraw(canvas: Canvas) = paintWaves(canvas)
 
-    /** The waves as they are now, also for the glass that lies over them. */
+    /** The waves, also for the glass that lies over them. */
     fun paintWaves(canvas: Canvas) {
         if (Phone.light) return
         // Two bands, one high and one low, of strands that run a little apart.
@@ -173,15 +155,6 @@ class WavesView(context: Context, attributes: AttributeSet) : View(context, attr
             canvas.drawPath(path, paint)
         }
     }
-
-    override fun onVisibilityAggregated(visible: Boolean) {
-        super.onVisibilityAggregated(visible)
-        removeCallbacks(next)
-        at = 0L
-        if (visible) invalidate()
-    }
-
-    private companion object { const val AWAKE = 6_000L }
 }
 
 /** A glass box in the middle of the screen, which wells up. What is behind it is blurred by the screen that shows it. */
