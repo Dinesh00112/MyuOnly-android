@@ -143,7 +143,7 @@ class MoodPage(private val main: MainActivity) {
     private fun card() = LinearLayout(main).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(20), dp(18), dp(20), dp(18))
-        background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(main.getColor(R.color.panel)) }
+        background = GradientDrawable().apply { cornerRadius = dp(20) * Glass.round; setColor(main.getColor(R.color.panel)) }
         body.addView(this, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), dp(8), dp(16), dp(8)) })
     }
 
@@ -163,7 +163,7 @@ class MoodPage(private val main: MainActivity) {
             addView(words("Play a few songs, and your mood shows up here.", 15f, R.color.dim, top = 4))
             return@run
         }
-        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(now.color and 0xFFFFFF or (0x66 shl 24), main.getColor(R.color.panel))).apply { cornerRadius = dp(20).toFloat() }
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(now.color and 0xFFFFFF or (0x66 shl 24), main.getColor(R.color.panel))).apply { cornerRadius = dp(20) * Glass.round }
         addView(words(now.title, 30f, bold = true, top = 4))
         addView(words(now.about, 15f, top = 4))
         addView(Button(main, null, com.google.android.material.R.attr.materialButtonStyle).apply {

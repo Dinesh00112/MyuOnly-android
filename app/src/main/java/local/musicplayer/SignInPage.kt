@@ -118,7 +118,7 @@ class SignInPage(private val main: MainActivity) {
         inside.addView(words(if (broken) DriveBackup.problem!! else "Your data is not synced, and your feed and recommendations may be less accurate.", 14f, R.color.dim).apply { setPadding(0, dp(4), dp(8), 0) })
         val buttons = LinearLayout(main).apply { gravity = android.view.Gravity.END }
         fun button(text: String, run: () -> Unit) = buttons.addView(com.google.android.material.button.MaterialButton(main, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply { this.text = text; minHeight = dp(48); setOnClickListener { Haptics.play(Haptics.Kind.TAP); run() } })
-        val card = MaterialCardView(main).apply { radius = dp(22).toFloat(); cardElevation = 0f; strokeWidth = 0; setCardBackgroundColor(0); foreground = GlassDrawable(main, radius, R.color.pane) }
+        val card = MaterialCardView(main).apply { radius = dp(22) * Glass.round; cardElevation = 0f; strokeWidth = 0; setCardBackgroundColor(0); foreground = GlassDrawable(main, radius, R.color.pane) }
         button("Not now") { later(); card.visibility = View.GONE }
         button(if (broken) "Sign in again" else "Sign in") { if (broken) go() else open() }
         inside.addView(buttons)

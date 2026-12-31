@@ -30,6 +30,11 @@ object Phone {
         get() = prefs.getInt("glass", 1).coerceIn(0, 2)
         set(how) = prefs.edit().putInt("glass", how).apply()
 
+    /** How round the corners are: 0 nearly square, 1 gently, 2 fully. */
+    var corners: Int
+        get() = prefs.getInt("corners", 2).coerceIn(0, 2)
+        set(how) = prefs.edit().putInt("corners", how).apply()
+
     /** Times a second the screen is renewed, as the person chose. 0 follows the phone. */
     var rate: Int
         get() = prefs.getInt("screen rate", 0)

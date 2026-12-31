@@ -30,7 +30,7 @@ object HelpPage {
         val list = page.findViewById<LinearLayout>(R.id.helpList)
         val topics = TOPICS.map { (topic, questions) ->
             val heading = words(topic, 14f, main.accent()).apply { setTypeface(null, Typeface.BOLD); setPadding(dp(6), dp(18), dp(6), dp(8)); ViewCompat.setAccessibilityHeading(this, true) }
-            val card = MaterialCardView(main).apply { radius = dp(22).toFloat(); cardElevation = 0f; strokeWidth = 0; setCardBackgroundColor(0); foreground = GlassDrawable(main, radius, R.color.pane) }
+            val card = MaterialCardView(main).apply { radius = dp(22) * Glass.round; cardElevation = 0f; strokeWidth = 0; setCardBackgroundColor(0); foreground = GlassDrawable(main, radius, R.color.pane) }
             val inside = LinearLayout(main).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(4), 0, dp(4)) }
             val rows = questions.map { (question, answer) ->
                 val reply = words(answer, 14f, main.getColor(R.color.dim)).apply { setPadding(dp(16), 0, dp(16), dp(14)); visibility = View.GONE; setLineSpacing(dp(2).toFloat(), 1f) }

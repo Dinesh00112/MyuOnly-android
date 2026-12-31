@@ -50,7 +50,7 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
 
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
         if (width == 0 || height == 0) return
-        val round = minOf(corner, height / 2f, width / 2f)
+        val round = minOf(corner, height / 2f, width / 2f) * Glass.round
         shape.reset()
         shape.addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), round, round, Path.Direction.CW)
         gloss = Glass.gloss(context, android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat()))
@@ -59,7 +59,8 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
         rim.shader = LinearGradient(0f, 0f, width * 0.35f, height * 1.4f,
             intArrayOf(white or (0xD0 shl 24), white or (0x18 shl 24), white or (0x08 shl 24), white or (0x70 shl 24)),
             floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP)
-        if (Build.VERSION.SDK_INT >= 31) node!!.setRenderEffect(glass(width.toFloat(), height.toFloat(), round))
+        // What stands still is soft already. Rows of it scroll, so they are spared the work on every frame.
+        if (Build.VERSION.SDK_INT >= 31) node!!.setRenderEffect(if (still != null) null else glass(width.toFloat(), height.toFloat(), round))
     }
 
     /** Takes the chosen strength of glass. */
@@ -87,9 +88,8 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (still != null) viewTreeObserver.addOnPreDrawListener(this)
-        else if (Build.VERSION.SDK_INT >= 31) {
-            setLayerType(LAYER_TYPE_HARDWARE, null) // the blur is kept until what lies behind it changes
+        if (Build.VERSION.SDK_INT >= 31) {
+            if (still == null) setLayerType(LAYER_TYPE_HARDWARE, null) // the blur is kept until what lies behind it changes
             viewTreeObserver.addOnPreDrawListener(this)
         }
     }
@@ -101,9 +101,21 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
 
     /** Only renews the copy, in the frame that is being drawn anyway, so it asks for no extra frames. */
     override fun onPreDraw(): Boolean {
-        if (still != null) {
+        still?.let { far ->
+            if (Build.VERSION.SDK_INT < 31 || !isShown || width == 0 || Phone.light) return true
             getLocationInWindow(mine)
-            if (mine[0] != copied[0] || mine[1] != copied[1]) { copied[0] = mine[0]; copied[1] = mine[1]; invalidate() }
+            if (mine[0] == copied[0] && mine[1] == copied[1] && node!!.hasDisplayList()) return true
+            val picture = far.soft() ?: return true
+            far.getLocationInWindow(theirs)
+            copied = intArrayOf(mine[0], mine[1], width, height)
+            node!!.setPosition(0, 0, width, height)
+            val canvas = node.beginRecording()
+            val x = (theirs[0] - mine[0]).toFloat()
+            val y = (theirs[1] - mine[1]).toFloat()
+            canvas.drawColor(context.getColor(R.color.bg))
+            canvas.drawBitmap(picture, null, android.graphics.RectF(x, y, x + far.width, y + far.height), filtered)
+            node.endRecording()
+            invalidate()
             return true
         }
         val view = behind
@@ -135,21 +147,6 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
     }
 
     override fun onDraw(canvas: Canvas) {
-        still?.let { far ->
-            canvas.save()
-            canvas.clipPath(shape)
-            canvas.drawColor(context.getColor(R.color.bg))
-            far.soft()?.let { picture ->
-                getLocationInWindow(mine)
-                far.getLocationInWindow(theirs)
-                val x = (theirs[0] - mine[0]).toFloat()
-                val y = (theirs[1] - mine[1]).toFloat()
-                canvas.drawBitmap(picture, null, android.graphics.RectF(x, y, x + far.width, y + far.height), filtered)
-            }
-            canvas.drawColor(Glass.tint(context.getColor(R.color.glass)))
-            finish(canvas)
-            return
-        }
         val glass = Build.VERSION.SDK_INT >= 31 && !Phone.light && canvas.isHardwareAccelerated && node!!.hasDisplayList()
         canvas.save()
         canvas.clipPath(shape)

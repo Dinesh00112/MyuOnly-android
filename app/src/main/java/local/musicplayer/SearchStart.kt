@@ -85,7 +85,7 @@ class SearchStart(private val main: MainActivity) {
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); recent = emptyList(); drawRecent(into); shown = null }
         }, LinearLayout.LayoutParams(-2, main.dp(48)))
         into.addView(head)
-        for (one in words) into.addView(main.layoutInflater.inflate(R.layout.suggestion, into, false).apply {
+        for (one in words) into.addView(pane(main, main.layoutInflater.inflate(R.layout.suggestion, into, false).apply {
             findViewById<TextView>(R.id.words).run { text = one; setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_history, 0, 0, 0) }
             findViewById<ImageButton>(R.id.fill).run {
                 setImageResource(R.drawable.ic_close)
@@ -94,8 +94,11 @@ class SearchStart(private val main: MainActivity) {
             }
             setBackgroundResource(android.util.TypedValue().also { main.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }.resourceId)
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); main.search(one) }
-        })
+        }), LinearLayout.LayoutParams(-1, main.dp(56)).apply { setMargins(main.dp(14), main.dp(4), main.dp(14), main.dp(4)) })
     }
+
+    /** The most played singers, as a row, for Library too. */
+    fun topArtists(): View? = Taste.now().let { taste -> taste.singers.take(12).takeIf { it.isNotEmpty() }?.let { artists(it, taste.favourites, HashMap()) } }
 
     /** Round pictures of singers. Until the photo is found, a cover from [songs] stands in. */
     private fun artists(names: List<String>, songs: List<Song>, faces: HashMap<String, ImageView>): View {
@@ -110,7 +113,7 @@ class SearchStart(private val main: MainActivity) {
             val photo = photos[name.lowercase()].orEmpty()
             val cover = songs.firstOrNull { song -> Taste.singers(song).any { it.equals(name, true) } }
             if (photo.isNotEmpty()) main.showCover(face, Song(name, name, "", 0, photo), 240) else if (cover != null) main.showCover(face, cover, 240) else face.setImageResource(R.drawable.cover_empty)
-            setOnClickListener { Haptics.play(Haptics.Kind.TAP); main.search(shown) }
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); main.searchFrom(shown) }
         })
         return main.sideways(row)
     }
@@ -148,7 +151,7 @@ class SearchStart(private val main: MainActivity) {
             val line = LinearLayout(main).apply { setPadding(main.dp(14), 0, main.dp(14), 0) }
             for ((title, words) in pair) line.addView(MaterialCardView(main).apply {
                 foreground = GlassDrawable(main, 18 * main.resources.displayMetrics.density, R.color.pane)
-                radius = main.dp(24).toFloat(); cardElevation = 0f; strokeWidth = 0
+                radius = main.dp(24) * Glass.round; cardElevation = 0f; strokeWidth = 0
                 setCardBackgroundColor(main.getColor(R.color.panel))
                 addView(TextView(main).apply { text = title; textSize = 16f; typeface = android.graphics.Typeface.create("sans-serif-medium", 0); setTextColor(main.getColor(R.color.text)); gravity = android.view.Gravity.CENTER_VERTICAL; minHeight = main.dp(72); setPadding(main.dp(16), main.dp(8), main.dp(12), main.dp(8)) }, ViewGroup.LayoutParams(-1, -1))
                 setOnClickListener { Haptics.play(Haptics.Kind.TAP); main.search(words, remember = false) }

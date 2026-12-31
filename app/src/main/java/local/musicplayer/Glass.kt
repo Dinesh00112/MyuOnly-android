@@ -26,6 +26,9 @@ private const val TURN = (2 * PI).toFloat()
 /** The measures of each strength of glass, from mostly blur to mostly shine. Lengths are in dp. */
 object Glass {
     val NAMES = listOf("Blur", "Normal", "Realistic")
+    val CORNERS = listOf("Square", "Soft", "Round")
+    /** How much of a full rounding the person wants. */
+    val round get() = floatArrayOf(0.25f, 0.6f, 1f)[Phone.corners]
     val blur get() = floatArrayOf(26f, 12f, 6f)[Phone.glass]
     val bend get() = floatArrayOf(0f, 26f, 42f)[Phone.glass]
     val rimWidth get() = floatArrayOf(1f, 1f, 1.8f)[Phone.glass]
@@ -80,7 +83,7 @@ class GlassDrawable(context: Context, private val corner: Float = Float.MAX_VALU
     }
 
     override fun draw(canvas: Canvas) {
-        val round = minOf(corner, box.height() / 2, box.width() / 2)
+        val round = minOf(corner, box.height() / 2, box.width() / 2) * Glass.round
         fill.color = Glass.tint(base)
         canvas.drawRoundRect(box, round, round, fill)
         if (Glass.shine > 0 && !Phone.light) canvas.drawRoundRect(box, round, round, Glass.sheen(box.height()).apply { isAntiAlias = true })
@@ -90,7 +93,7 @@ class GlassDrawable(context: Context, private val corner: Float = Float.MAX_VALU
         canvas.drawRoundRect(box, round, round, rim)
     }
 
-    override fun getOutline(outline: android.graphics.Outline) = outline.setRoundRect(bounds, minOf(corner, bounds.height() / 2f, bounds.width() / 2f))
+    override fun getOutline(outline: android.graphics.Outline) = outline.setRoundRect(bounds, minOf(corner, bounds.height() / 2f, bounds.width() / 2f) * Glass.round)
     override fun setAlpha(alpha: Int) {}
     override fun setColorFilter(filter: ColorFilter?) {}
     @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
@@ -137,14 +140,26 @@ class LiquidDrawable(private val first: Int, private val last: Int) : Drawable()
 class WavesView(context: Context, attributes: AttributeSet) : View(context, attributes) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val path = Path()
+    private val washPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val density = resources.displayMetrics.density
     private val seconds = 8f // the waves stand still, as they were at this moment
+
+    init { setLayerType(LAYER_TYPE_HARDWARE, null) } // nothing here moves, so it is painted once and kept
 
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) = colour()
 
     /** Takes the colours of the app again. */
+    private var washes = emptyList<Pair<Shader, FloatArray>>()
+
     fun colour() {
         softly = null
+        val ends = intArrayOf(context.themed(R.attr.shineFrom), context.themed(R.attr.shineTo))
+        washes = if (!context.getSharedPreferences("playlist", Context.MODE_PRIVATE).getBoolean("ambient", true) || width == 0) emptyList() else
+            listOf(floatArrayOf(0.05f, 0.16f, 0.75f), floatArrayOf(1f, 0.38f, 0.65f), floatArrayOf(0f, 0.66f, 0.7f), floatArrayOf(0.95f, 0.9f, 0.75f)).mapIndexed { i, at ->
+                val tone = ends[i % 2] and 0xFFFFFF
+                val place = floatArrayOf(at[0] * width, at[1] * height, at[2] * width)
+                android.graphics.RadialGradient(place[0], place[1], place[2], tone or (0x38 shl 24), tone, Shader.TileMode.CLAMP) as Shader to place
+            }
         paint.shader = LinearGradient(0f, 0f, width.toFloat(), 0f, context.themed(R.attr.shineFrom), context.themed(R.attr.shineTo), Shader.TileMode.CLAMP)
         invalidate()
     }
@@ -165,6 +180,7 @@ class WavesView(context: Context, attributes: AttributeSet) : View(context, attr
     /** The waves, also for the glass that lies over them. */
     fun paintWaves(canvas: Canvas) {
         if (Phone.light) return
+        for ((shader, at) in washes) canvas.drawCircle(at[0], at[1], at[2], washPaint.apply { this.shader = shader })
         // Two bands, one high and one low, of strands that run a little apart.
         for ((band, place) in floatArrayOf(0.24f, 0.72f).withIndex()) for (strand in 0..5) {
             val part = strand / 5f
@@ -183,6 +199,16 @@ class WavesView(context: Context, attributes: AttributeSet) : View(context, attr
     }
 
     companion object { const val SHRINK = 8 }
+}
+
+/** A row on its own pane of the small player's glass, over the still waves. */
+fun pane(main: MainActivity, row: View): android.widget.FrameLayout = android.widget.FrameLayout(main).apply {
+    clipToOutline = true
+    outlineProvider = object : android.view.ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: android.graphics.Outline) = outline.setRoundRect(0, 0, view.width, view.height, view.height / 2f * Glass.round)
+    }
+    addView(FrostedView(context).apply { still = main.findViewById(R.id.waves) }, android.widget.FrameLayout.LayoutParams(-1, -1))
+    addView(row, android.widget.FrameLayout.LayoutParams(-1, -1))
 }
 
 /** A glass box in the middle of the screen, which wells up. What is behind it is blurred by the screen that shows it. */

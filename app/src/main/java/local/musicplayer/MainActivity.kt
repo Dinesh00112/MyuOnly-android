@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var setup: SetupPage
     val signIn = SignInPage(this)
     private val searchStart = SearchStart(this)
+    fun topArtists() = searchStart.topArtists()
     /** Whether the first questions cover the app. */
     private val tour = Tour(this)
     private val asking get() = tour.isOpen || ::setup.isInitialized && (setup.isOpen || signIn.isOpen)
@@ -185,6 +186,8 @@ class MainActivity : AppCompatActivity() {
             if (it == Accent.Custom) { applyOwnColour(this, ownColour); theme.applyStyle(R.style.Base, true) }
             theme.applyStyle(it.style, true)
         }
+        // After the colours, which may lay the base theme over again.
+        listOf(R.style.Corners_Square, R.style.Corners_Soft).getOrNull(Phone.corners)?.let { theme.applyStyle(it, true) }
         Phone.renew(window)
         setContentView(R.layout.main)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { _, insets ->
@@ -239,7 +242,9 @@ class MainActivity : AppCompatActivity() {
         }
         for (id in listOf(R.id.miniArt, R.id.fullArt, R.id.calmArt)) findViewById<View>(id).clipToOutline = true
 
+        tabs.isItemActiveIndicatorEnabled = false // the bubble of jelly marks the tab instead
         tabs.setOnItemSelectedListener { item ->
+            findViewById<JellyBar>(R.id.tabGlass).sync()
             val next = when (item.itemId) { R.id.tabHome -> Page.HOME; R.id.tabSearch -> Page.SEARCH; else -> Page.PLAYLIST }
             rail.menu.findItem(item.itemId).isChecked = true
             if (next != page) { LibraryPage.category = null; beforeQueue = null; if (started) Haptics.play(Haptics.Kind.TABS); open(next) }
@@ -249,12 +254,6 @@ class MainActivity : AppCompatActivity() {
         rail.setOnItemSelectedListener { item -> if (tabs.selectedItemId != item.itemId) tabs.selectedItemId = item.itemId; true }
         rail.setOnItemReselectedListener { if (page == Page.SEARCH) typeSearch() else library.open(null) }
         library = LibraryPage(this)
-        // Sliding sideways goes between the tabs, in the order they stand.
-        val order = listOf(Page.HOME, Page.PLAYLIST, Page.SEARCH)
-        findViewById<SwipePages>(R.id.pages).apply {
-            has = { step -> order.indexOf(page) + step in order.indices }
-            go = { step -> order.getOrNull(order.indexOf(page) + step)?.let(::show) }
-        }
         click(R.id.openSettings) { openSettings(true) }
         click(R.id.listen) { if (query.text.isEmpty()) listen() else clearSearch() }
         click(R.id.openQueue) { openQueue() }
@@ -731,7 +730,7 @@ class MainActivity : AppCompatActivity() {
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(10), dp(16), dp(10))
             minimumHeight = dp(64)
-            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(if (on) tint() else 0) }
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(16) * Glass.round; setColor(if (on) tint() else 0) }
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(TextView(context).apply { text = name; textSize = 16f; setTextColor(getColor(R.color.text)) })
@@ -956,7 +955,7 @@ class MainActivity : AppCompatActivity() {
             override fun getOutline(view: View, outline: android.graphics.Outline) {
                 val tall = view.height + ((if (mini.height > 0) mini.height else view.height) - view.height) * part
                 val right = view.width + (small.first + mini.width - view.width) * if (mini.width > 0) part else 0f
-                outline.setRoundRect((small.first * part).toInt(), 0, right.toInt(), tall.toInt(), dp(16) * minOf(1f, part * 4))
+                outline.setRoundRect((small.first * part).toInt(), 0, right.toInt(), tall.toInt(), dp(16) * Glass.round * minOf(1f, part * 4))
             }
         }
         full.invalidateOutline()
@@ -1168,6 +1167,11 @@ class MainActivity : AppCompatActivity() {
         })
         findViewById<View>(R.id.glassChoice).visibility = if (Phone.light || Build.VERSION.SDK_INT < 31) View.GONE else View.VISIBLE
         val glasses = findViewById<com.google.android.material.chip.ChipGroup>(R.id.glassChips).apply { isSingleSelection = true; isSelectionRequired = true }
+        val corners = findViewById<com.google.android.material.chip.ChipGroup>(R.id.cornerChips).apply { isSingleSelection = true; isSelectionRequired = true }
+        Glass.CORNERS.forEachIndexed { i, words -> corners.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
+            id = View.generateViewId(); text = words; isCheckable = true; isChecked = Phone.corners == i
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); if (Phone.corners != i) { Phone.corners = i; recreate() } }
+        }) }
         Glass.NAMES.forEachIndexed { i, words -> glasses.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
             id = View.generateViewId(); text = words; isCheckable = true; isChecked = Phone.glass == i
             setOnClickListener { Haptics.play(Haptics.Kind.TAP); Phone.glass = i; Glass.renew(window.decorView) }
@@ -1179,7 +1183,7 @@ class MainActivity : AppCompatActivity() {
         setUpScreen()
         findViewById<MaterialSwitch>(R.id.ambientSwitch).apply {
             isChecked = prefs.getBoolean("ambient", true)
-            setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putBoolean("ambient", isChecked).apply(); showAmbient() }
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putBoolean("ambient", isChecked).apply(); showAmbient(); findViewById<WavesView>(R.id.waves).colour(); Glass.renew(window.decorView) }
         }
         drawSwatches()
         findViewById<MaterialSwitch>(R.id.gesturesSwitch).apply {
@@ -1544,6 +1548,9 @@ class MainActivity : AppCompatActivity() {
         openAlbum(one)
         updateBack()
     }
+
+    /** Searches from wherever the person is, going to Search first. */
+    fun searchFrom(words: String) { show(Page.SEARCH); search(words) }
 
     fun search(words: String, remember: Boolean = true) {
         val text = words.trim()

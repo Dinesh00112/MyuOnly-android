@@ -470,15 +470,7 @@ class LibraryPage(private val main: MainActivity) {
         /** Every row stands in its own box of glass. */
         fun panel(rows: List<Triple<String, String, String>>) {
             for (entry in rows) {
-                // The same blurring glass as the small player, over the waves behind.
-                val box = FrameLayout(main).apply {
-                    clipToOutline = true
-                    outlineProvider = object : android.view.ViewOutlineProvider() {
-                        override fun getOutline(view: View, outline: android.graphics.Outline) = outline.setRoundRect(0, 0, view.width, view.height, view.height / 2f)
-                    }
-                }
-                box.addView(FrostedView(main).apply { still = main.findViewById(R.id.waves) }, FrameLayout.LayoutParams(-1, -1))
-                box.addView(fill(main.layoutInflater.inflate(R.layout.entry, box, false), entry), FrameLayout.LayoutParams(-1, -1))
+                val box = pane(main, fill(main.layoutInflater.inflate(R.layout.entry, place, false), entry))
                 place.addView(box, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(72)).apply { setMargins(dp(5), dp(4), dp(5), dp(4)) })
             }
         }
@@ -497,6 +489,7 @@ class LibraryPage(private val main: MainActivity) {
         panel(listOf(byKey.getValue(ACCOUNT)))
         heading("Your music")
         panel(listOf(LIKED, DOWNLOADS, RECENT, MOST).map { byKey.getValue(it) })
+        main.topArtists()?.let { heading("Your top artists"); place.addView(it) }
         heading("Listening")
         panel(listOf(PARTY, MOOD, QUEUE).map { byKey.getValue(it) })
         heading("Playlists", com.google.android.material.button.MaterialButton(main, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {

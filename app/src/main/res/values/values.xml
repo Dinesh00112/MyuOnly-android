@@ -2,6 +2,14 @@
     <!-- The two ends of the play buttons and the chosen tab. The app's own colours run from one to the other. -->
     <attr name="shineFrom" format="color" />
     <attr name="shineTo" format="color" />
+    <attr name="round12" format="dimension" />
+    <attr name="round16" format="dimension" />
+    <attr name="round20" format="dimension" />
+    <attr name="round24" format="dimension" />
+    <attr name="round28" format="dimension" />
+    <attr name="round30" format="dimension" />
+    <attr name="round34" format="dimension" />
+    <attr name="roundPill" format="fraction" />
     <color name="shine_from">#2F6BFF</color>
     <color name="shine_to">#7A3CFF</color>
     <color name="shine_teal_from">#0B8F7E</color>
@@ -49,6 +57,17 @@
     <style name="App" parent="Base" />
     <style name="Base" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
+        <item name="round12">12dp</item>
+        <item name="round16">16dp</item>
+        <item name="round20">20dp</item>
+        <item name="round24">24dp</item>
+        <item name="round28">28dp</item>
+        <item name="round30">30dp</item>
+        <item name="round34">34dp</item>
+        <item name="roundPill">50%</item>
+        <item name="shapeAppearanceCornerMedium">@style/Corner.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/Corner.Large</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/Corner.ExtraLarge</item>
         <item name="colorPrimary">@color/accent</item>
         <item name="shineFrom">@color/shine_from</item>
         <item name="shineTo">@color/shine_to</item>
@@ -88,8 +107,42 @@
     </style>
     <style name="PillShape" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">50%</item>
+        <item name="cornerSize">?attr/roundPill</item>
     </style>
+    <style name="Corner" parent="" />
+    <style name="Corner.Medium" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/round12</item>
+    </style>
+    <style name="Corner.Large" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/round16</item>
+    </style>
+    <style name="Corner.ExtraLarge" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/round28</item>
+    </style>
+    <style name="Corners.Square" parent="">
+        <item name="round12">3dp</item>
+        <item name="round16">4dp</item>
+        <item name="round20">5dp</item>
+        <item name="round24">6dp</item>
+        <item name="round28">7dp</item>
+        <item name="round30">8dp</item>
+        <item name="round34">8dp</item>
+        <item name="roundPill">12%</item>
+    </style>
+    <style name="Corners.Soft" parent="">
+        <item name="round12">7dp</item>
+        <item name="round16">10dp</item>
+        <item name="round20">12dp</item>
+        <item name="round24">14dp</item>
+        <item name="round28">17dp</item>
+        <item name="round30">18dp</item>
+        <item name="round34">20dp</item>
+        <item name="roundPill">30%</item>
+    </style>
+    <style name="Corners" parent="" />
     <style name="Icon">
         <item name="android:background">?android:selectableItemBackgroundBorderless</item>
         <item name="android:tint">@color/text</item>

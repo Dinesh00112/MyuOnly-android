@@ -30,7 +30,8 @@ class AlbumBox(context: Context, attributes: AttributeSet) : LinearLayout(contex
         val gap = (4 * density).toInt() // between one box and the next
         box.set(gap.toFloat(), gap.toFloat(), (width - gap).toFloat(), (height - gap).toFloat())
         round.rewind()
-        round.addRoundRect(box, 20 * density, 20 * density, Path.Direction.CW)
+        val bend = 20 * density * Glass.round
+        round.addRoundRect(box, bend, bend, Path.Direction.CW)
         val now = findViewById<ImageView>(R.id.art)?.drawable
         if (now !== cover) {
             cover = now
