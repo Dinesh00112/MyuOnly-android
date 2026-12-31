@@ -211,6 +211,40 @@ class SheetBox(context: Context, private val dismiss: () -> Unit) : FrameLayout(
     private var pulling = false
     private var speeds: android.view.VelocityTracker? = null
 
+    private val drop = android.graphics.Path()
+    private var fromX = 0f
+    private var fromY = 0f
+    private var grown = 1f // how far the box has welled up
+    private var growing: androidx.dynamicanimation.animation.SpringAnimation? = null
+
+    /** Wells the box up out of ([x], [y]), or back into it. */
+    fun grow(open: Boolean, x: Float = fromX, y: Float = fromY, done: () -> Unit = {}) {
+        fromX = x; fromY = y
+        growing?.cancel()
+        growing = Motion.glide(if (open && grown == 1f) 0f else grown, if (open) 1f else 0f, 0f, if (open) Motion.POP else Motion.SCREEN, { liquid(it); if (!open && it < 0.04f) done() }) { done() }
+    }
+
+    private fun liquid(t: Float) {
+        grown = t
+        // What is inside shows once there is room for it, and past the end the whole drop swells and settles.
+        val shown = ((t - 0.45f) / 0.45f).coerceIn(0f, 1f)
+        (getChildAt(0) as? ViewGroup)?.let { inside -> for (i in 0 until inside.childCount) inside.getChildAt(i).alpha = shown }
+        val swell = 1 + (t - 1).coerceAtLeast(0f) * 0.4f
+        scaleX = swell; scaleY = swell
+        alpha = (t / 0.15f).coerceIn(0f, 1f)
+        invalidate()
+    }
+
+    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+        if (grown >= 0.999f) return super.dispatchDraw(canvas)
+        val density = resources.displayMetrics.density
+        Liquid.shape(drop, grown, fromX, fromY, width.toFloat(), height.toFloat(), 34 * density * Glass.round, 28 * density)
+        canvas.save()
+        canvas.clipPath(drop)
+        super.dispatchDraw(canvas)
+        canvas.restore()
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         touch.on(this, event)
         return super.dispatchTouchEvent(event)

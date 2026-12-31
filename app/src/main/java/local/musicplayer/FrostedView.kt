@@ -43,6 +43,7 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
     private val density = resources.displayMetrics.density
     private val corner = 36 * density
     private val shape = Path()
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * density; color = context.getColor(R.color.edge) }
 
     /** Takes the size its parent gets from the other views, and never makes the parent larger. */
     override fun onMeasure(width: Int, height: Int) {
@@ -173,6 +174,7 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
 
     /** Ends what was clipped to the pane's shape. */
     private fun finish(canvas: Canvas) {
+        canvas.drawPath(shape, line) // half of it falls outside the clip, which leaves a hairline
         canvas.restore()
     }
 

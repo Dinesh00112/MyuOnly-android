@@ -332,6 +332,7 @@ class LibraryPage(private val main: MainActivity) {
         list.scrollToPosition(0)
         draw()
         main.updateBack()
+        if (key != null) Liquid.reveal(view(R.id.collection))
     }
 
     /** Shows all songs of a Home row. */
@@ -340,6 +341,7 @@ class LibraryPage(private val main: MainActivity) {
         list.scrollToPosition(0)
         draw()
         main.updateBack()
+        if (key.isNotEmpty()) Liquid.reveal(view(R.id.collection))
     }
 
     fun setRoom(room: Int) { for (id in listOf(R.id.library, R.id.songs)) view<View>(id).run { setPadding(0, paddingTop, 0, room) } }
@@ -356,7 +358,10 @@ class LibraryPage(private val main: MainActivity) {
         if (main.isHome && name == null) category = null
         view<View>(R.id.homePage).visibility = if (main.isHome && name == null) View.VISIBLE else View.GONE
         for (id in listOf(R.id.library, R.id.libraryHead)) view<View>(id).visibility = if (name == null) View.VISIBLE else View.GONE
-        view<View>(R.id.collection).visibility = if (name == null) View.GONE else View.VISIBLE
+        view<View>(R.id.collection).let { page ->
+            if (name != null) Liquid.stay(page)
+            else if (main.isHome || main.isLibrary) Liquid.hide(page) else page.visibility = View.GONE
+        }
         if (name == null) { drawn = null; if (main.isLibrary) drawEntries(); return }
         songs = when (key) {
             QUEUE -> main.queue()

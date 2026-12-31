@@ -24,14 +24,16 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
     private var tint = 0
 
     /** The bubble takes some of the colour of the song. */
-    fun tone(color: Int) { tint = color and 0xFFFFFF or (0x40 shl 24); invalidate() }
+    fun tone(color: Int) { tint = color and 0xFFFFFF or (0x26 shl 24); invalidate() }
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val tabs get() = findViewById<BottomNavigationView>(R.id.tabs)
 
     private var x = Float.NaN
-    private var goes = 0f // the speed of the bubble, pixels a second
-    private var stretch = 0f // how much wider than at rest
-    private var stretching = 0f
+    private var lead = 0f // the end that goes first, and its speed
+    private var leading = 0f
+    private var trail = 0f // the end that follows
+    private var trailing = 0f
+    private var stretch = 0f // how much longer than at rest, in tabs
     private var held = 0f // 0 at rest, 1 while the finger has it
     private var finger: Float? = null
     private var pressing = false // a finger is down on the bubble
@@ -122,7 +124,7 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
         val one = tabs.width / tabs.menu.size().toFloat()
         val target = finger?.coerceIn(tabs.left + one / 2, tabs.right - one / 2) ?: rest
         val lively = ValueAnimator.areAnimatorsEnabled() // the lens is two small drawings, which any phone can do
-        if (x.isNaN() || !lively) { x = target; goes = 0f; stretch = 0f; stretching = 0f; squeeze = if (pressing) 1f else 0f; squeezing = 0f }
+        if (x.isNaN() || !lively) { x = target; lead = target; trail = target; leading = 0f; trailing = 0f; stretch = 0f; squeeze = if (pressing) 1f else 0f; squeezing = 0f }
         val now = SystemClock.uptimeMillis()
         var left = if (at == 0L) 0.016f else ((now - at) / 1000f).coerceAtMost(0.05f)
         at = now
@@ -134,20 +136,17 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
         while (lively && left > 0f) { // small steps, so that the springs stay steady
             val step = minOf(left, 0.008f)
             left -= step
-            val pull = if (finger != null) 900f else 320f
-            val drag = if (finger != null) 52f else 26f
-            goes += ((target - x) * pull - goes * drag) * step
-            x += goes * step
-            // The faster it goes, the longer it gets; when it stops it swings back.
-            val wanted = (abs(goes) / density / 3000f).coerceAtMost(0.3f)
-            stretching += ((wanted - stretch) * 420f - stretching * 14f) * step
-            stretch += stretching * step
+            leading += ((target - lead) * (if (finger != null) 1100f else 520f) - leading * (if (finger != null) 58f else 36f)) * step
+            lead += leading * step
+            trailing += ((target - trail) * (if (finger != null) 420f else 170f) - trailing * (if (finger != null) 34f else 22f)) * step
+            trail += trailing * step
             squeezing += (((if (pressing) 1f else 0f) - squeeze) * 600f - squeezing * 16f) * step
             squeeze += squeezing * step
         }
-        val moving = finger != null || abs(target - x) > 0.5f || abs(goes) > 4f || abs(stretch) > 0.004f || abs(stretching) > 0.02f || abs(grip - held) > 0.01f ||
+        if (lively) { x = (lead + trail) / 2; stretch = (abs(lead - trail) / one).coerceAtMost(1.2f) }
+        val moving = finger != null || abs(target - x) > 0.5f || abs(lead - trail) > 0.5f || abs(leading) > 4f || abs(trailing) > 4f || abs(grip - held) > 0.01f ||
             abs(up - lift) > 0.01f || abs(squeezing) > 0.02f || abs((if (pressing) 1f else 0f) - squeeze) > 0.01f
-        if (lively && moving) postInvalidateOnAnimation() else { at = 0L; if (!moving) { x = target; goes = 0f; lift = up } }
+        if (lively && moving) postInvalidateOnAnimation() else { at = 0L; if (!moving) { x = target; lead = target; trail = target; lift = up } }
         return true
     }
 
@@ -155,9 +154,8 @@ class JellyBar(context: Context, attributes: AttributeSet) : RelativeLayout(cont
         if (!move()) return super.drawChild(canvas, bar, time)
         val one = bar.width / tabs.menu.size().toFloat()
         val cy = (bar.top + bar.bottom) / 2f
-        val wide = (1 + stretch).coerceIn(0.7f, 1.4f) * (1 - 0.06f * squeeze)
-        val tall = (1 - stretch * 0.35f) * (1 - 0.1f * squeeze)
-        val half = one * (0.54f + 0.1f * lift) * wide
+        val tall = (1 - stretch * 0.22f) * (1 - 0.1f * squeeze)
+        val half = one * ((0.54f + 0.1f * lift) * (1 - 0.06f * squeeze) + stretch / 2)
         val high = (bar.height / 2f + density * (-4 + 11 * lift)) * tall
         // At rest it stays within the bar; lifted, it may stand a little past the ends.
         val inset = 4 * density * (1 - lift) - 6 * density * lift

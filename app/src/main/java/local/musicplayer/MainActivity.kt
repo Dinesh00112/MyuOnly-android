@@ -348,6 +348,7 @@ class MainActivity : AppCompatActivity() {
         showAmbient()
         readBeat()
         setUpReload()
+        findViewById<View>(R.id.root).post { Edges.soften(findViewById<View>(R.id.root)) }
         setup = SetupPage(this, names) {
             shelves.keys.removeAll { it.startsWith("@") }
             shelfStore.edit().apply { for (key in shelfStore.all.keys) if (key.startsWith("@")) remove(key) }.apply()
@@ -403,6 +404,7 @@ class MainActivity : AppCompatActivity() {
             draw()
             tick()
         }, mainExecutor)
+        if (started) findViewById<View>(R.id.pages).let { Liquid.ripple(it) }
         if (page == Page.HOME) drawHome(again = false)
         placeCovers()
         Downloads.resume(this)
@@ -839,6 +841,7 @@ class MainActivity : AppCompatActivity() {
     /** Called when a tab is chosen. To change page from code, use show, which also moves the tab. */
     private fun open(next: Page) {
         page = next
+        fold(false)
         findViewById<View>(R.id.searchPage).visibility = if (page == Page.SEARCH) View.VISIBLE else View.GONE
         findViewById<View>(R.id.playlistPage).visibility = if (page == Page.PLAYLIST) View.VISIBLE else View.GONE
         if (page != Page.SEARCH) hideKeyboard()
@@ -997,10 +1000,15 @@ class MainActivity : AppCompatActivity() {
             override fun getOutline(view: View, outline: android.graphics.Outline) {
                 val tall = view.height + ((if (mini.height > 0) mini.height else view.height) - view.height) * part
                 val right = view.width + (small.first + mini.width - view.width) * if (mini.width > 0) part else 0f
-                outline.setRoundRect((small.first * part).toInt(), 0, right.toInt(), tall.toInt(), dp(16) * Glass.round * minOf(1f, part * 4))
+                // On the way it necks in like a drop, and is rounder than at either end.
+                val waist = kotlin.math.sin(Math.PI.toFloat() * part)
+                val pinch = dp(12) * waist
+                outline.setRoundRect((small.first * part + pinch).toInt(), 0, (right - pinch).toInt(), tall.toInt(), (dp(16) * minOf(1f, part * 4) + dp(56) * waist) * Glass.round)
             }
         }
         full.invalidateOutline()
+        // The buttons run together into one drop on the way down and part again on the way up.
+        findViewById<GooRow>(R.id.goo).spread = (1 - part * 1.8f).coerceIn(0f, 1f)
 
         val rest = (1 - part * 2.2f).coerceIn(0f, 1f)
         val inner = findViewById<android.view.ViewGroup>(R.id.fullInner)
@@ -1042,6 +1050,7 @@ class MainActivity : AppCompatActivity() {
         if (open) {
             if (full.visibility != View.VISIBLE) { placePlayer(1f); full.visibility = View.VISIBLE }
             movePlayer(0f, speed)
+            full.post { Liquid.ripple(findViewById(R.id.fullInner)) }
             drawLyrics(false)
             if (gestures && !prefs.getBoolean("gestures told", false)) { prefs.edit().putBoolean("gestures told", true).apply(); say("Swipe up for lyrics, down to close") }
         } else movePlayer(1f, speed) { full.visibility = View.GONE }
@@ -1474,22 +1483,67 @@ class MainActivity : AppCompatActivity() {
     private val touch by lazy { Touch(this) }
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         touch.on(window.decorView, event)
+        watchScroll(event)
         return super.dispatchTouchEvent(event)
+    }
+
+    private var scrollFrom = 0f
+    private var scrollAcross = 0f
+    private var scrolls = false
+    private var folded = 0f // 0 is the whole small player, 1 the capsule
+    private var folds = false
+    private var folding: androidx.dynamicanimation.animation.SpringAnimation? = null
+
+    /** A finger going up the page folds the small player away to a capsule; going down brings it back. */
+    private fun watchScroll(event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val dock = findViewById<View>(R.id.dock)
+                val top = IntArray(2).also(dock::getLocationInWindow)[1]
+                scrolls = !playerOpen && !settingsOpen && event.y < top
+                scrollFrom = event.y; scrollAcross = event.x
+            }
+            MotionEvent.ACTION_MOVE -> if (scrolls) {
+                val down = event.y - scrollFrom
+                if (abs(down) > dp(28) && abs(down) > abs(event.x - scrollAcross)) { fold(down < 0); scrollFrom = event.y; scrollAcross = event.x }
+            }
+        }
+    }
+
+    fun fold(on: Boolean) {
+        if (folds == on) return
+        folds = on
+        folding?.cancel()
+        folding = Motion.glide(folded, if (on) 1f else 0f, 0f, Motion.SCREEN, ::placeFold) {}
+    }
+
+    /** The cover and play or pause stay, with the light of the beat behind them; the rest makes room. */
+    private fun placeFold(part: Float) {
+        folded = part
+        val mini = findViewById<View>(R.id.mini)
+        val dock = findViewById<View>(R.id.dock)
+        val place = mini.layoutParams as android.widget.LinearLayout.LayoutParams
+        val t = part.coerceIn(0f, 1f)
+        val whole = dock.width - place.leftMargin - place.rightMargin
+        val small = dp(140)
+        place.gravity = android.view.Gravity.CENTER_HORIZONTAL
+        place.width = if (part <= 0.001f || whole <= small) ViewGroup.LayoutParams.MATCH_PARENT else (whole + (small - whole) * part.coerceIn(0f, 1.06f)).toInt()
+        mini.layoutParams = place
+        val gone = (1 - t * 2).coerceAtLeast(0f)
+        for (id in listOf(R.id.miniTitle, R.id.miniBy, R.id.miniProgress)) findViewById<View>(id).alpha = gone
+        for (id in listOf(R.id.miniLike, R.id.miniNext)) findViewById<View>(id).run { alpha = gone; visibility = if (t > 0.5f) View.GONE else View.VISIBLE }
     }
 
     private fun openSettings(open: Boolean, animate: Boolean = true) {
         settingsOpen = open
         if (!open) { readBeat(); followBeat() }
         val settings = findViewById<View>(R.id.settings)
-        val width = resources.displayMetrics.widthPixels.toFloat()
         if (open) {
             setUpSettings()
             findViewById<MaterialSwitch>(R.id.lyricsSwitch).isChecked = lyricsOn
-            settings.visibility = View.VISIBLE
-            settings.translationX = if (animate) width else 0f
-            settings.animate().cancel()
-            if (animate) Motion.spring(settings, androidx.dynamicanimation.animation.DynamicAnimation.TRANSLATION_X, 0f, Motion.SCREEN)
-        } else { Motion.spring(settings, androidx.dynamicanimation.animation.DynamicAnimation.TRANSLATION_X, settings.translationX, Motion.SCREEN); settings.animate().translationX(width).setDuration(220).setInterpolator(EASE_OUT).withEndAction { settings.visibility = View.GONE } }
+            settings.translationX = 0f
+            if (animate) Liquid.reveal(settings) else settings.visibility = View.VISIBLE
+        } else Liquid.hide(settings)
         updateBack()
     }
 

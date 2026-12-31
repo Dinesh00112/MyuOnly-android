@@ -99,7 +99,7 @@ class WaveSeek(context: Context, attributes: AttributeSet) : SeekBar(context, at
         val wide = (7 + 17 * grow) * dp
         val tall = (7 + 8 * grow) * dp
         if (grow < 0.05f) {
-            paint.color = wave.color
+            paint.color = wave.color and 0xFFFFFF or (0xA6 shl 24)
             canvas.drawCircle(at, middle, 7 * dp, paint)
         } else {
             drop.rewind()

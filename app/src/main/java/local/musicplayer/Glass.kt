@@ -51,6 +51,8 @@ class GlassDrawable(context: Context, private val corner: Float = Float.MAX_VALU
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val base = context.getColor(tone)
     private val box = RectF()
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.6f * density; color = context.getColor(R.color.edge) }
+    private val inner = RectF()
 
     override fun onBoundsChange(bounds: android.graphics.Rect) {
         box.set(bounds)
@@ -60,6 +62,9 @@ class GlassDrawable(context: Context, private val corner: Float = Float.MAX_VALU
         val round = minOf(corner, box.height() / 2, box.width() / 2) * Glass.round
         fill.color = Glass.tint(base).let { if ((it ushr 24) >= least) it else it and 0xFFFFFF or (least shl 24) }
         canvas.drawRoundRect(box, round, round, fill)
+        inner.set(box)
+        inner.inset(line.strokeWidth / 2, line.strokeWidth / 2)
+        canvas.drawRoundRect(inner, round, round, line) // the thinnest of edges, to tell the pane from what is behind
     }
 
     override fun getOutline(outline: android.graphics.Outline) = outline.setRoundRect(bounds, minOf(corner, bounds.height() / 2f, bounds.width() / 2f) * Glass.round)
@@ -188,30 +193,46 @@ fun pane(main: MainActivity, row: View): android.widget.FrameLayout = android.wi
 fun popup(context: Context, content: View): Dialog {
     val density = context.resources.displayMetrics.density
     val screen = context.resources.displayMetrics
-    val dialog = Dialog(context)
+    var box: SheetBox? = null
+    var closing = false
+    val dialog = object : Dialog(context) {
+        // Closing runs the way it opened, back into a drop.
+        override fun dismiss() {
+            val inside = box
+            if (inside == null || !isShowing || !Motion.on) return super.dismiss()
+            if (closing) return
+            closing = true
+            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+            inside.grow(false) { if (isShowing) runCatching { super.dismiss() } }
+        }
+    }
     dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-    // Without a blur behind it, the box has to hide what is there by itself.
-    content.background = GlassDrawable(context, 34 * density, R.color.sheet, if (Phone.light || android.os.Build.VERSION.SDK_INT < 31) 0xFE else 0)
+    // With the screen blurred behind it the box can be clear; without that it has to hide what is there by itself.
+    val frosted = android.os.Build.VERSION.SDK_INT >= 31 && !Phone.light && context.getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled
+    content.background = GlassDrawable(context, 34 * density, R.color.sheet, if (frosted) 0 else 0xFE)
     content.clipToOutline = true
-    val box = SheetBox(context) { dialog.dismiss() }.apply { addView(content) }
-    dialog.setContentView(box)
+    val inside = SheetBox(context) { dialog.dismiss() }.apply { addView(content) }
+    box = inside
+    dialog.setContentView(inside)
     dialog.window?.apply {
         setBackgroundDrawable(ColorDrawable(0))
         setDimAmount(0.22f)
         setLayout(minOf((360 * density).toInt(), screen.widthPixels - (32 * density).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT)
         setWindowAnimations(0)
+        if (frosted && android.os.Build.VERSION.SDK_INT >= 31) {
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            attributes = attributes.apply { blurBehindRadius = (Glass.blur * density).toInt() }
+        }
     }
     if (Motion.on) {
-        box.alpha = 0f
-        box.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+        inside.alpha = 0f
+        inside.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
             override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
-                box.removeOnLayoutChangeListener(this)
-                // The box grows from the side of it that the finger is on.
-                box.pivotX = (Touch.lastDownX - (screen.widthPixels - box.width) / 2f).coerceIn(0f, box.width.toFloat())
-                box.pivotY = (Touch.lastDownY - (screen.heightPixels - box.height) / 2f).coerceIn(0f, box.height.toFloat())
-                box.scaleX = 0.6f; box.scaleY = 0.5f
-                Motion.scale(box, 1f, Motion.POP)
-                box.animate().alpha(1f).setDuration(140).start()
+                inside.removeOnLayoutChangeListener(this)
+                // The drop starts on the side of the box that the finger is on.
+                val x = (Touch.lastDownX - (screen.widthPixels - inside.width) / 2f).coerceIn(28 * density, (inside.width - 28 * density).coerceAtLeast(28 * density))
+                val y = (Touch.lastDownY - (screen.heightPixels - inside.height) / 2f).coerceIn(28 * density, (inside.height - 28 * density).coerceAtLeast(28 * density))
+                inside.grow(true, x, y)
             }
         })
     }

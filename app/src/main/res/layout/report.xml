@@ -13,7 +13,7 @@
             </com.google.android.material.chip.ChipGroup>
             <EditText android:id="@+id/reportText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:minHeight="180dp" android:gravity="top|start" android:padding="18dp" android:background="@drawable/field" android:inputType="textMultiLine|textCapSentences" android:maxLength="1000" android:textSize="16sp" android:textColor="@color/text" android:textColorHint="@color/dim" android:importantForAutofill="no" />
             <TextView android:id="@+id/reportNote" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textSize="13sp" android:textColor="@color/dim" />
-            <Button android:id="@+id/reportSend" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="16dp" android:text="Send" />
+            <Button android:id="@+id/reportSend" style="@style/GlassButton" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="16dp" android:text="Send" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

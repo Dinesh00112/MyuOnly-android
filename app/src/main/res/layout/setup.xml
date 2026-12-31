@@ -10,6 +10,6 @@
         <Button android:id="@+id/setupBack" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="56dp" android:text="Back" />
         <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
         <Button android:id="@+id/setupSkip" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="56dp" android:text="Skip" />
-        <Button android:id="@+id/setupNext" style="@style/Widget.Material3.Button" android:layout_width="wrap_content" android:layout_height="56dp" android:minWidth="120dp" android:layout_marginStart="8dp" android:text="Next" />
+        <Button android:id="@+id/setupNext" style="@style/GlassButton" android:layout_width="wrap_content" android:layout_height="56dp" android:minWidth="120dp" android:layout_marginStart="8dp" android:text="Next" />
     </LinearLayout>
 </LinearLayout>

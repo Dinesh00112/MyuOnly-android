@@ -72,7 +72,7 @@
                     </LinearLayout>
                     <ImageButton android:id="@+id/collectionDownload" style="@style/Icon" android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_download" android:contentDescription="Download all" />
                     <ImageButton android:id="@+id/collectionMore" style="@style/Icon" android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_more" android:contentDescription="Playlist options" />
-                    <Button android:id="@+id/collectionPlay" style="@style/Widget.Material3.Button" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Play" />
+                    <Button android:id="@+id/collectionPlay" style="@style/GlassButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Play" />
                 </LinearLayout>
                 <LinearLayout android:id="@+id/selectBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingHorizontal="8dp" android:visibility="gone">
                     <Button android:id="@+id/selectAll" style="@style/Widget.Material3.Button.TextButton.Icon" android:layout_width="wrap_content" android:layout_height="48dp" android:maxLines="1" android:minWidth="0dp" android:paddingHorizontal="10dp" android:text="Select all" />
@@ -148,13 +148,13 @@
             <TextView android:id="@+id/timerLeft" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/full_dim" />
             <TextView android:id="@+id/length" android:gravity="end" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/full_dim" />
         </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="112dp" android:gravity="center" android:paddingHorizontal="16dp">
+        <local.musicplayer.GooRow android:id="@+id/goo" android:clipChildren="false" android:layout_width="match_parent" android:layout_height="112dp" android:gravity="center" android:paddingHorizontal="16dp">
             <ImageButton android:id="@+id/prev" android:stateListAnimator="@animator/press" style="@style/IconLight" android:layout_width="72dp" android:layout_height="72dp" android:padding="14dp" android:scaleType="fitCenter" android:src="@drawable/ic_prev" android:contentDescription="Previous song" />
             <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
             <ImageButton android:id="@+id/play" android:layout_width="88dp" android:layout_height="88dp" android:padding="14dp" android:scaleType="fitCenter" android:background="@drawable/play_big" android:stateListAnimator="@animator/press" android:tint="@color/full_text" android:src="@drawable/ic_play" />
             <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
             <ImageButton android:id="@+id/next" android:stateListAnimator="@animator/press" style="@style/IconLight" android:layout_width="72dp" android:layout_height="72dp" android:padding="14dp" android:scaleType="fitCenter" android:src="@drawable/ic_next" android:contentDescription="Next song" />
-        </LinearLayout>
+        </local.musicplayer.GooRow>
         <LinearLayout android:layout_width="match_parent" android:layout_height="60dp" android:layout_marginHorizontal="-8dp" android:paddingHorizontal="6dp" android:gravity="center_vertical" android:id="@+id/tools">
             <ImageButton android:id="@+id/shuffle" android:stateListAnimator="@animator/press" style="@style/IconLight" android:layout_width="48dp" android:layout_height="48dp" android:padding="12dp" android:scaleType="fitCenter" android:background="@drawable/pill" android:src="@drawable/ic_shuffle" android:contentDescription="Shuffle" />
             <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />

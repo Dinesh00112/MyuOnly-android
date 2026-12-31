@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="liquid" type="id" />
+    <item name="ripple" type="id" />
+    <item name="closing" type="id" />
+</resources>
