@@ -77,9 +77,13 @@ object Liquid {
         }
         view.clipToOutline = true
         val run = ValueAnimator.ofFloat(t, 1f - t)
-        run.duration = if (open) 380 else 240
+        run.duration = if (open) 300 else 200
         run.interpolator = android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)
-        run.addUpdateListener { t = it.animatedValue as Float; view.alpha = (t * 4).coerceIn(0f, 1f); view.invalidateOutline() }
+        var arrived = false
+        run.addUpdateListener {
+            t = it.animatedValue as Float; view.alpha = (t * 4).coerceIn(0f, 1f); view.invalidateOutline()
+            if (open && t > 0.96f && !arrived) { arrived = true; Motion.jelly(view, 0.4f) } // as it gets there, not after
+        }
         run.addListener(object : AnimatorListenerAdapter() {
             private var cancelled = false
             override fun onAnimationCancel(animation: Animator) { cancelled = true }
@@ -88,7 +92,7 @@ object Liquid {
                 view.alpha = 1f
                 view.clipToOutline = false
                 view.outlineProvider = ViewOutlineProvider.BACKGROUND
-                if (!cancelled) { if (open) Motion.jelly(view, 0.4f); done() }
+                if (!cancelled) done()
             }
         })
         view.setTag(R.id.liquid, run)
@@ -111,7 +115,7 @@ object Liquid {
         shader.setFloatUniform("size", view.width.toFloat(), view.height.toFloat())
         shader.setFloatUniform("band", 44 * density)
         val far = hypot(maxOf(x, view.width - x), maxOf(y, view.height - y))
-        val run = ValueAnimator.ofFloat(0f, 1f).setDuration(520)
+        val run = ValueAnimator.ofFloat(0f, 1f).setDuration(360)
         run.addUpdateListener {
             val part = it.animatedValue as Float
             shader.setFloatUniform("radius", part * (far + 60 * density))

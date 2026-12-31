@@ -56,15 +56,23 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.common.util.concurrent.ListenableFuture
 import okhttp3.Request
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 private data class Sizes(val group: Int, val names: List<String>, val now: Int, val keep: (Int) -> Unit)
 
 class MainActivity : AppCompatActivity() {
     enum class Page { HOME, SEARCH, PLAYLIST }
 
-    val lookups = Executors.newFixedThreadPool(4)
-    private val pictures = Executors.newFixedThreadPool(4)
+    val lookups = pool()
+    private val pictures = pool()
+
+    /**
+     * Four workers that drop what arrives after the screen is gone. Something that finishes late, such as the measuring of
+     * storage, may still draw a page and ask for its pictures, and that used to stop the app.
+     */
+    private fun pool() = ThreadPoolExecutor(4, 4, 0, TimeUnit.MILLISECONDS, LinkedBlockingQueue<Runnable>(), ThreadPoolExecutor.DiscardPolicy())
     private val covers = object : LruCache<String, Bitmap>(minOf(Runtime.getRuntime().maxMemory() / 8 / 1024, if (Phone.light) 8_000 else 24_000).toInt()) { override fun sizeOf(url: String, picture: Bitmap) = picture.byteCount / 1024 }
     private val prefs by lazy { getSharedPreferences("playlist", MODE_PRIVATE) }
     private var connecting: ListenableFuture<MediaController>? = null
@@ -243,8 +251,14 @@ class MainActivity : AppCompatActivity() {
         for (id in listOf(R.id.downloadsNow, R.id.storagePanel, R.id.storageList)) findViewById<View>(id)?.background = GlassDrawable(this, 24 * resources.displayMetrics.density, R.color.field)
         // The player too: its words and buttons lie on a pane of glass over the blurred cover, and the cover has the same shine.
         val dot = resources.displayMetrics.density
-        // One pane of glass for the whole card; nothing inside it gets a box of its own.
-        full.background = GlassDrawable(this, 34 * dot, R.color.sheet, if (Phone.light || Build.VERSION.SDK_INT < 31) 0xF5 else 0)
+        // The card is the same glass as the small player: what lies behind it, blurred and bent along the rim.
+        findViewById<FrostedView>(R.id.fullFrost).let {
+            it.behind = findViewById(R.id.content)
+            it.waves = findViewById(R.id.waves)
+            it.lifted = { full.translationY } // taken as for the open card, so that moving it costs no new blur
+            it.once = true
+            it.softest = 18f
+        }
         findViewById<View>(R.id.play).background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0), null,
             android.graphics.drawable.GradientDrawable().apply { setColor(-1); cornerRadius = 44 * dot * Glass.round })
         findViewById<View>(R.id.fullDim).setOnClickListener { openPlayer(false) }
@@ -924,7 +938,7 @@ class MainActivity : AppCompatActivity() {
                         val flicked = event.eventTime - event.downTime < 300 && up > dp(40)
                         val speed = -up / (event.eventTime - event.downTime).coerceAtLeast(1) * 1000 / travel().coerceAtLeast(1f)
                         if (event.actionMasked == MotionEvent.ACTION_UP && (flicked || up > travel() * 0.25f)) openPlayer(true, speed)
-                        else movePlayer(1f, speed) { full.visibility = View.GONE; Motion.jelly(findViewById(R.id.mini)) }
+                        else movePlayer(1f, speed, { Motion.jelly(findViewById(R.id.mini)) }) { full.visibility = View.GONE }
                         return@setOnTouchListener true
                     }
                     if (!sliding) return@setOnTouchListener false
@@ -949,6 +963,7 @@ class MainActivity : AppCompatActivity() {
     // The full player. It follows the finger on its way to the mini player, and blurs between the cover and the lyrics.
 
     private var playerPart = 1f // 0 is open, 1 is closed
+    private var behind = 0f // how blurred the screen behind the player is
     private var playerMove: androidx.dynamicanimation.animation.SpringAnimation? = null
     private var lyricsPart = 0f // 0 is the cover, 1 the lyrics
     private var lyricsMove: ValueAnimator? = null
@@ -999,9 +1014,13 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.fullDim).run { alpha = 1 - part; visibility = if (part < 1f) View.VISIBLE else View.GONE }
         val moving = part > 0f && part < 1f
         // The screen behind goes soft and dim as the player rises, and stays so round the card.
-        val soft = 45 * minOf(1f, (1 - part) * 2.2f)
-        blur(findViewById(R.id.content), soft)
-        blur(findViewById(R.id.waves), soft)
+        // In a few steps: a new blur of a whole page for every frame is what made this stutter.
+        val soft = kotlin.math.round(5 * minOf(1f, (1 - part) * 2.2f)) * 9f
+        if (soft != behind) {
+            behind = soft
+            blur(findViewById(R.id.content), soft)
+            blur(findViewById(R.id.waves), soft)
+        }
 
         val small = if (mini.height > 0) spot(mini, root) else 0f to down
         // Between the small player and the card there is one capsule of glass, changing shape.
@@ -1041,10 +1060,11 @@ class MainActivity : AppCompatActivity() {
     /** Only play, pause, next and previous run together. */
     private val goo by lazy { listOf(findViewById<GooRow>(R.id.goo)) }
 
-    private fun movePlayer(to: Float, speed: Float = 0f, done: () -> Unit = {}) {
+    private fun movePlayer(to: Float, speed: Float = 0f, arrive: () -> Unit = {}, done: () -> Unit = {}) {
         playerMove?.cancel()
         // Part way is never past the ends: the screen behind must not be shown through the top of the player.
-        playerMove = Motion.glide(playerPart, to, speed, Motion.PLAYER, { placePlayer(it.coerceIn(0f, 1f)) }, done)
+        val arrived = Motion.arriving(playerPart, to, arrive)
+        playerMove = Motion.glide(playerPart, to, speed, Motion.PLAYER, { placePlayer(it.coerceIn(0f, 1f)); arrived(it) }, done)
     }
 
     fun openPlayer(open: Boolean, speed: Float = 0f) {
@@ -1055,14 +1075,14 @@ class MainActivity : AppCompatActivity() {
         val force = 0.35f + kotlin.math.abs(speed) / 5
         if (open) {
             if (full.visibility != View.VISIBLE) { placePlayer(1f); full.visibility = View.VISIBLE }
-            movePlayer(0f, speed) { Motion.jelly(full, force) }
+            movePlayer(0f, speed, { Motion.jelly(full, force) })
             full.post { for (row in goo) row.part() }
             full.post { Liquid.ripple(findViewById(R.id.fullInner)) }
             drawLyrics(false)
             if (gestures && !prefs.getBoolean("gestures told", false)) { prefs.edit().putBoolean("gestures told", true).apply(); say("Swipe up for lyrics, down to close") }
         } else {
             for (row in goo) row.hold()
-            movePlayer(1f, speed) { full.visibility = View.GONE; Motion.jelly(findViewById(R.id.mini), force) }
+            movePlayer(1f, speed, { Motion.jelly(findViewById(R.id.mini), force) }) { full.visibility = View.GONE }
         }
         WindowCompat.getInsetsController(window, full).run { isAppearanceLightStatusBars = !isNight && !open; isAppearanceLightNavigationBars = !isNight && !open }
         updateBack()
@@ -1277,7 +1297,7 @@ class MainActivity : AppCompatActivity() {
         setUpScreen()
         findViewById<MaterialSwitch>(R.id.ambientSwitch).apply {
             isChecked = prefs.getBoolean("ambient", true)
-            setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putBoolean("ambient", isChecked).apply(); showAmbient(); findViewById<WavesView>(R.id.waves).colour(); Glass.renew(window.decorView) }
+            setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putBoolean("ambient", isChecked).apply(); showAmbient(); this@MainActivity.findViewById<WavesView>(R.id.waves).colour(); Glass.renew(window.decorView) }
         }
         drawSwatches()
         findViewById<MaterialSwitch>(R.id.gesturesSwitch).apply {
@@ -1467,7 +1487,7 @@ class MainActivity : AppCompatActivity() {
     // Mood
 
     val mood by lazy { MoodPage(this) }
-    private fun rowFor(mood: Mood) = MOODS.first { it.third == mood.rows[0] }.second.format(language)
+    private fun rowFor(mood: Mood) = rowWords(MOODS.first { it.third == mood.rows[0] }.second)
 
     /** Songs of this mood: the person's own first, then others that fit their taste. */
     fun playMood(mood: Mood) {
@@ -1551,7 +1571,8 @@ class MainActivity : AppCompatActivity() {
         if (folds == on) return
         folds = on
         folding?.cancel()
-        folding = Motion.glide(folded, if (on) 1f else 0f, 0f, Motion.SCREEN, ::placeFold) { Motion.jelly(findViewById(R.id.mini), 0.4f) }
+        val arrived = Motion.arriving(folded, if (on) 1f else 0f) { Motion.jelly(findViewById(R.id.mini), 0.4f) }
+        folding = Motion.glide(folded, if (on) 1f else 0f, 0f, Motion.SCREEN, { placeFold(it); arrived(it) }) {}
     }
 
     /** A small capsule keeps the cover and play or pause, with the light of the beat behind them; the rest makes room. */
@@ -1893,7 +1914,7 @@ class MainActivity : AppCompatActivity() {
         fun ids(songs: List<Song>) = songs.take(ROW_SONGS + 1).map { it.id }
         val rows = homeList.take(rowsShown)
         return listOf(
-            language, languages, signIn.card() != null, Mood.now(), canPick, canSuggest, ids(Store.recent), ids(Store.most), ids(Store.liked),
+            languages, signIn.card() != null, Mood.now(), canPick, canSuggest, ids(Store.recent), ids(Store.most), ids(Store.liked),
             ids(Recommend.forgotten(Store.heard.values, Store.hidden.map { it.id }.toSet())), rows
         )
     }
@@ -1902,9 +1923,9 @@ class MainActivity : AppCompatActivity() {
     /** With [again] the page is made again in any case. Otherwise only when something on it changed, or a row could not be loaded. */
     private fun drawHome(again: Boolean = true) {
         val home = findViewById<LinearLayout>(R.id.home)
-        val language = language
         taste = Taste.now()
-        homeList = homeRows(language)
+        languages = listening()
+        homeList = homeRows(languages)
         val now = homeNow()
         if (!again && home.childCount > 0 && !rowMissing && !(canPick && quickIsOld) && now == homeShown) return
         homeShown = now
@@ -1921,14 +1942,6 @@ class MainActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(dp(40), dp(40)))
         home.addView(top)
 
-        val chips = LinearLayout(this).apply { setPadding(dp(16), 0, dp(16), dp(4)) }
-        for (name in languages) chips.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
-            text = name
-            isCheckable = true
-            isChecked = name == language
-            setOnClickListener { Haptics.play(Haptics.Kind.TAP); prefs.edit().putString("language", name).apply(); rowsShown = FIRST_ROWS; drawHome() }
-        }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        if (languages.size > 1) home.addView(sideways(chips).apply { tag = LANGUAGES })
         signIn.card()?.let(home::addView)
 
         Mood.now()?.let { mood -> foundShelf(home, "For your ${mood.title.lowercase()} mood", rowFor(mood)) }
@@ -2005,6 +2018,13 @@ class MainActivity : AppCompatActivity() {
     /** One of the app's own rows. Most of it is worked out from what is remembered, with a few new lookups each time. */
     private fun suggested(words: String, taste: Taste, who: Listening): Results {
         val songs = when {
+            words.startsWith(BLEND) -> words.removePrefix(BLEND).let { template ->
+                // One language failing to load does not lose the others, but all of them failing is told.
+                val found = Recommend.byListening(chosenLanguages, taste.favourites.take(100).map { names.languagesOf(it) to (taste.weights[it.id] ?: 0.0) })
+                    .map { name -> runCatching { YouTube.search(template.format(name), film = false).songs } }
+                if (found.all { it.isFailure }) found.first().getOrThrow()
+                Recommend.blend(found.map { it.getOrDefault(emptyList()).filter(who::allows) })
+            }
             words == QUICK -> {
                 if (who.loved.take(60).none { Links[it.first.id] != null }) who.loved.take(2).forEach { runCatching { learn(it.first) } } // the first time, there is nothing new to mix in yet
                 Recommend.quick(who, Links::get)
@@ -2031,7 +2051,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadShelf(words: String, done: (failed: Boolean) -> Unit) {
         val taste = taste
-        val who = if (words.startsWith("@")) Listening.now(taste) else null
+        val who = if (words.startsWith("@")) Listening.now(taste, fits(chosenLanguages)) else null
         lookups.execute { loadShelf(words, runCatching { if (who != null) suggested(words, taste, who) else YouTube.search(words, film = false) }, done) }
     }
 
@@ -2080,32 +2100,59 @@ class MainActivity : AppCompatActivity() {
         else if (until > System.currentTimeMillis()) say("YouTube is limiting song searches. Album covers can come back after ${android.text.format.DateFormat.getTimeFormat(this).format(until)}.", long = true)
     }
 
-    private val languages get() = Store.choices.languages.ifEmpty { names.languages }
-    private val language get() = languages.let { all -> prefs.getString("language", null)?.takeIf { it in all } ?: all[0] }
+    private val chosenLanguages get() = Store.choices.languages.ifEmpty { names.languages }
+    private var languages = listOf<String>() // the chosen ones, the most listened to first
+    private val language get() = languages.firstOrNull() ?: chosenLanguages[0]
+
+    private fun listening(): List<String> = Recommend.byListening(chosenLanguages, taste.favourites.take(100).map { names.languagesOf(it) to (taste.weights[it.id] ?: 0.0) })
+
+    /** A song in a language the person did not choose is suggested much less. Most songs do not tell, and count in full. */
+    private fun fits(chosen: List<String>): (Song) -> Double = { song -> names.languagesOf(song).let { if (it.isEmpty() || it.any(chosen::contains)) 1.0 else 0.35 } }
+
+    /** A row's search words: for one language, or for all of them blended. */
+    private fun rowWords(template: String) = if (languages.size > 1) BLEND + template else template.format(language)
     private val canPick get() = taste.favourites.size >= 4
     private val canSuggest get() = taste.favourites.isNotEmpty() || taste.singers.isNotEmpty()
-    /** The language's rows, the moods the person plays most first, with their singers and actors in between. */
-    private fun homeRows(name: String): List<Pair<String, String>> {
-        val rows = MOODS.map { (title, words, mood) -> Triple(title.format(name), words.format(name), mood) }
-        val moods = rows.drop(1).sortedByDescending { taste.moods[it.third] ?: 0.0 }.map { it.first to it.second }.iterator()
-        val singers = taste.singers.filter { !names.elsewhere(it, name) }.take(6).map { "More from $it" to "$it songs" }.iterator()
-        val actors = Store.choices.actors.filter { !names.elsewhere(it, name) }.map { "Songs from $it films" to "$it hit film songs" }.iterator()
+    /**
+     * Where there is more than one language: rows that blend them all, and rows of each on its own. The moods the person
+     * plays most come first, with their singers and actors in between.
+     */
+    private fun homeRows(all: List<String>): List<Pair<String, String>> {
+        val trending = MOODS[0]
+        val start = buildList {
+            if (all.size > 1) add("Trending mix" to BLEND + trending.second)
+            for (name in all) add(trending.first.format(name) to trending.second.format(name))
+        }
+        val moods = MOODS.drop(1).sortedByDescending { taste.moods[it.third] ?: 0.0 }.flatMap { (title, words, _) ->
+            buildList {
+                if (all.size > 1) add(blendTitle(title) to BLEND + words)
+                for (name in all) add(title.format(name) to words.format(name))
+            }
+        }.iterator()
+        fun mine(name: String) = all.any { !names.elsewhere(name, it) }
+        val singers = taste.singers.filter(::mine).take(6).map { "More from $it" to "$it songs" }.iterator()
+        val actors = Store.choices.actors.filter(::mine).map { "Songs from $it films" to "$it hit film songs" }.iterator()
         // Other favourites take their turn each day.
         val day = kotlin.random.Random(System.currentTimeMillis() / (24 * 3600_000))
         val loved = taste.favourites.filter { Recommend.isSong(it) && it.art.isNotEmpty() && !Store.isHidden(it) }
         val likes = loved.take(12).shuffled(day).take(3).map { "Because you like ${it.title.substringBefore(" (").substringBefore(" [")}" to LIKE + it.id }
-        val mixes = loved.take(60).flatMap { Taste.singers(it) }.groupingBy { it }.eachCount().filter { it.value >= 3 && !names.elsewhere(it.key, name) }.entries.sortedByDescending { it.value }.take(3).map { "${it.key} mix" to MIX + it.key }
+        val mixes = loved.take(60).flatMap { Taste.singers(it) }.groupingBy { it }.eachCount().filter { it.value >= 3 && mine(it.key) }.entries.sortedByDescending { it.value }.take(3).map { "${it.key} mix" to MIX + it.key }
         val own = (0 until 3).flatMap { listOfNotNull(likes.getOrNull(it), mixes.getOrNull(it)) }.iterator()
         return buildList {
-            add(rows[0].first to rows[0].second)
+            addAll(start)
             while (own.hasNext() || moods.hasNext() || singers.hasNext() || actors.hasNext()) for (from in listOf(own, singers, actors, moods)) if (from.hasNext()) add(from.next())
         }
+    }
+
+    private fun blendTitle(title: String) = when {
+        title.startsWith("New") -> "New songs mix"
+        else -> title.replace("%s", "").trim().replace("  ", " ").replaceFirstChar { it.uppercase() } + " mix"
     }
 
     /** Titles and search words for the tiles of the Search page. */
     val browse get() = MOODS.map { it.first.format(language) to it.second.format(language) }
 
-    private fun moodOf(words: String) = MOODS.firstOrNull { it.second.format(language) == words && it.third.isNotEmpty() }?.third
+    private fun moodOf(words: String) = MOODS.firstOrNull { row -> row.third.isNotEmpty() && (words == BLEND + row.second || languages.any { row.second.format(it) == words }) }?.third
 
     /** Home rows are kept for a day, so opening the app does not search YouTube each time. */
     private val shelfStore by lazy { getSharedPreferences("home", MODE_PRIVATE) }
@@ -2136,7 +2183,7 @@ class MainActivity : AppCompatActivity() {
         for (view in listOf(head, open)) view.setOnClickListener { if (open.visibility == View.VISIBLE) { Haptics.play(Haptics.Kind.TAP); library.openRow(key, title) } }
         home.addView(head)
         val row = LinearLayout(this).apply { tag = open; setPadding(dp(12), 0, dp(12), 0); minimumHeight = dp(180) }
-        if ((0 until home.childCount).none { home.getChildAt(it) is SidewaysScroll && home.getChildAt(it).tag != LANGUAGES }) row.setTag(R.id.home, true) // the first row stands out
+        if ((0 until home.childCount).none { home.getChildAt(it) is SidewaysScroll }) row.setTag(R.id.home, true) // the first row stands out
         home.addView(sideways(row))
         songs?.let { fillRow(row, it, mood) }
         return row
@@ -2328,10 +2375,6 @@ class MainActivity : AppCompatActivity() {
             val now = (mix.evaluate(part, from.first, next.first) as Int) to (mix.evaluate(part, from.second, next.second) as Int)
             tones = now
             waves.song = now
-            val line = readable(now.first, true) // the player is dark in both themes or light words are not used
-            seek.wave.color = if (isNight) line else readable(now.first, false)
-            miniBar.wave.color = seek.wave.color
-            seek.invalidate(); miniBar.invalidate()
         }
         if (!Motion.on || Phone.light) return paint(1f).also { Glass.renew(window.decorView) }
         var step = 0
@@ -2393,7 +2436,7 @@ class MainActivity : AppCompatActivity() {
         val light = if (seen) strength * beatBright else 0f
         // A change too small to see is not drawn.
         fun differs(now: Float) = abs(now - light) > 0.04f || light == 0f && now != 0f
-        if (playerOpen) { if (differs(glow.alpha)) glow.alpha = light } else if (differs(miniGlow.alpha)) { miniGlow.alpha = light; miniBar.shine = light }
+        if (playerOpen) { if (differs(glow.alpha)) glow.alpha = light } else if (differs(miniGlow.alpha)) { miniGlow.alpha = light }
         val animated = ValueAnimator.areAnimatorsEnabled()
         val moves = player?.isPlaying == true && animated
         seek.wave.moving = moves
@@ -2576,7 +2619,6 @@ class MainActivity : AppCompatActivity() {
     )
 
     companion object {
-        private const val LANGUAGES = "languages" // marks the row of language buttons on Home
         const val SHOW_MOOD = "local.musicplayer.MOOD"
         private const val FIRST_ROWS = 2
         private const val ROW_SONGS = 10 // songs in a sideways row
@@ -2585,6 +2627,7 @@ class MainActivity : AppCompatActivity() {
         private const val QUICK = "@quick"
         private const val FORGOTTEN = "@forgotten"
         private const val LIKE = "@like "
+        private const val BLEND = "@all " // a row that blends the chosen languages
         private const val MIX = "@mix "
         private var kept: Kept? = null
         private var started = false // stays true while the app is in memory

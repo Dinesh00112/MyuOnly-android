@@ -8,12 +8,16 @@
   ],
   "changed": [
     "A cleaner look with large titles and plain covers, without lines round the boxes",
-    "Buttons, menus and the player move on springs",
-    "The player takes its colours from the cover",
+    "Buttons, menus and the player move on quick springs",
+    "The full player and its buttons are glass, like the small player",
+    "Only the current tab, and the progress bars, are in the colour you choose",
+    "Home mixes your languages, with a row for each one, instead of language buttons",
+    "Suggestions follow what you listen to more closely",
     "Home, Library and Search replace the old tabs"
   ],
   "fixed": [
     "Songs load and play again",
+    "Vibrations are short and soft",
     "Opening the app no longer fails when the current song has no cover"
   ],
   "screenshots": [

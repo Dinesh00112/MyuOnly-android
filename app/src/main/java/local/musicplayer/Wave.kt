@@ -73,7 +73,7 @@ class Wave(private val view: View, length: Float, private val height: Float, pri
 /** The full player's position bar. Touch and screen readers work as in any other SeekBar; only the drawing differs. */
 class WaveSeek(context: Context, attributes: AttributeSet) : SeekBar(context, attributes) {
     private val dp = resources.displayMetrics.density
-    val wave = Wave(this, 30 * dp, 3.5f * dp, 4 * dp).apply { color = context.getColor(R.color.full_text) }
+    val wave = Wave(this, 30 * dp, 3.5f * dp, 4 * dp).apply { color = context.accent() } // the same in the mini player and the full one
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 4 * dp; strokeCap = Paint.Cap.ROUND }
 
     /** The place in the song, from 0 to 1. The bar itself only knows whole seconds, which would move in jumps. */

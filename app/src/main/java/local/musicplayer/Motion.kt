@@ -28,15 +28,15 @@ object Motion {
     /** Something pressed under the finger. */
     val PRESS = Kind(1400f, 0.9f)
     /** Let go: one soft swing back. */
-    val RELEASE = Kind(520f, 0.46f)
+    val RELEASE = Kind(800f, 0.52f)
     /** Whole screens: the player, settings, sheets. */
-    val SCREEN = Kind(320f, 0.66f)
+    val SCREEN = Kind(520f, 0.72f)
     /** The player on its way between the capsule and the card. */
-    val PLAYER = Kind(320f, 0.82f)
+    val PLAYER = Kind(500f, 0.82f)
     /** Small things that well up: popups, hearts, buttons. */
-    val POP = Kind(600f, 0.5f)
+    val POP = Kind(850f, 0.56f)
     /** What is left in something that has just arrived: a wobble that dies away. */
-    val JELLY = Kind(420f, 0.34f)
+    val JELLY = Kind(750f, 0.42f)
 
     /** False when the person has turned animations off in the phone's settings. */
     val on get() = ValueAnimator.areAnimatorsEnabled()
@@ -72,6 +72,16 @@ object Motion {
         spring(view, DynamicAnimation.SCALE_Y, 1f, JELLY, -push * 0.8f)
     }
 
+    /**
+     * For the steps of a [glide]: calls [then] once, as soon as the movement is as good as there. A spring takes a long
+     * while over its last hair's breadth, and a wobble that waits for that comes late.
+     */
+    fun arriving(from: Float, to: Float, then: () -> Unit): (Float) -> Unit {
+        var there = false
+        val way = if (to >= from) 1 else -1
+        return { value -> if (!there && (value - to) * way >= -0.04f) { there = true; then() } }
+    }
+
     /** A small swell from [from] back to full size. */
     fun pop(view: View, from: Float = 0.7f) {
         if (!on) return
@@ -89,6 +99,7 @@ object Motion {
         return SpringAnimation(FloatValueHolder(from * 1000)).apply {
             spring = force(kind, to * 1000)
             setStartVelocity(speed * 1000)
+            minimumVisibleChange = 4f // stops when what is left cannot be seen
             addUpdateListener { _, value, _ -> step(value / 1000) }
             addEndListener { _, cancelled, _, _ -> if (!cancelled) { step(to); done() } }
             start()
@@ -184,7 +195,9 @@ class SheetBox(context: Context, private val dismiss: () -> Unit) : FrameLayout(
     fun grow(open: Boolean, x: Float = fromX, y: Float = fromY, done: () -> Unit = {}) {
         fromX = x; fromY = y
         growing?.cancel()
-        growing = Motion.glide(if (open && grown == 1f) 0f else grown, if (open) 1f else 0f, 0f, if (open) Motion.POP else Motion.SCREEN, { liquid(it); if (!open && it < 0.04f) done() }) { if (open) Motion.jelly(this, 0.5f); done() }
+        val from = if (open && grown == 1f) 0f else grown
+        val arrived = Motion.arriving(from, 1f) { Motion.jelly(this, 0.5f) }
+        growing = Motion.glide(from, if (open) 1f else 0f, 0f, if (open) Motion.POP else Motion.SCREEN, { liquid(it); if (open) arrived(it) else if (it < 0.04f) done() }) { done() }
     }
 
     private fun liquid(t: Float) {

@@ -24,6 +24,12 @@ import androidx.annotation.RequiresApi
 class FrostedView(context: Context, attributes: AttributeSet? = null) : View(context, attributes), ViewTreeObserver.OnPreDrawListener {
     /** The view to blur. It must not contain this one. */
     var behind: View? = null
+    /** How far the pane has been moved down from where it rests. It goes on showing what lies behind its resting place. */
+    var lifted: () -> Float = { 0f }
+    /** Taken once each time the pane comes on the screen: what changes behind a large pane is not worth a new blur each time. */
+    var once = false
+    /** The least blur, in dp. A large pane with words on it needs more than a small one to stay easy to read. */
+    var softest = 0f
     /** What lies further back still. It moves on its own and is taken as it is whenever the copy is renewed. */
     var waves: WavesView? = null
 
@@ -69,7 +75,7 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
 
     @RequiresApi(31)
     private fun glass(width: Float, height: Float, round: Float): RenderEffect {
-        val soft = Glass.blur * density
+        val soft = maxOf(Glass.blur, softest) * density
         val richer = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.8f) })
         var effect = RenderEffect.createColorFilterEffect(richer, RenderEffect.createBlurEffect(soft, soft, Shader.TileMode.CLAMP))
         if (Build.VERSION.SDK_INT >= 33 && Glass.bend > 0f) {
@@ -108,10 +114,14 @@ class FrostedView(context: Context, attributes: AttributeSet? = null) : View(con
             return true
         }
         val view = behind
+        if (once && !isShown) copied = IntArray(4)
         if (Build.VERSION.SDK_INT < 31 || view == null || !isShown || width == 0 || Phone.light) return true
         getLocationInWindow(mine)
         view.getLocationInWindow(theirs)
+        mine[1] -= lifted().toInt()
         val place = intArrayOf(theirs[0] - mine[0], theirs[1] - mine[1], width, height)
+        // Rounding can put a moving pane a point or two off, which is not worth taking the copy again.
+        if (once && node!!.hasDisplayList() && place.indices.all { kotlin.math.abs(place[it] - copied[it]) <= 2 }) return true
         if (!view.isDirty && place.contentEquals(copied) && node!!.hasDisplayList()) return true
         copied = place
         node!!.setPosition(0, 0, width, height)

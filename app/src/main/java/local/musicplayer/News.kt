@@ -33,7 +33,12 @@ object News {
             "Teal is still there, under Colour in Settings",
             "On vivo and iQOO phones with Android 16, the playing song can show in Origin Island, if the phone allows Live Updates from Oryth",
             "A small floating bar at the bottom. Drag along it and a clear lens follows your finger",
-            "Buttons, menus and the player move on springs, and the player takes its colours from the cover")
+            "Buttons, menus and the player move on quick springs",
+            "The full player and its buttons are the same glass as the small player",
+            "Home mixes your languages in one row, with a row for each language under it, and suggests closer to what you listen to",
+            "Only the current tab, and the progress bars, are in the colour you choose",
+            "Vibrations are short and soft",
+            "Songs load and play again")
     )
     private const val BEFORE = 24L // the last version that did not tell what is new
 

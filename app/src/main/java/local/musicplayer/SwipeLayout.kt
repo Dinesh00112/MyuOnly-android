@@ -54,6 +54,8 @@ class SwipeLayout(context: Context, attributes: AttributeSet?) : FrameLayout(con
         return swiping
     }
 
+    init { setWillNotDraw(false) } // the card is cut to its shape in draw, which a group with no background otherwise skips
+
     private val shape = android.graphics.Path()
     private val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.STROKE; strokeWidth = 1.2f * resources.displayMetrics.density; color = context.getColor(R.color.edge)

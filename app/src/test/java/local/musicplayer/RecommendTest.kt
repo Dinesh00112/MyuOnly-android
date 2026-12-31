@@ -71,6 +71,28 @@ class RecommendTest {
         assertTrue(next.indexOfFirst { it.id == "s19" } >= 14)
     }
 
+    @Test fun `languages come in the order they are listened to`() {
+        val order = Recommend.byListening(listOf("Telugu", "Hindi", "English"), listOf(listOf("Hindi") to 5.0, listOf("Telugu") to 2.0, emptyList<String>() to 9.0))
+        assertEquals(listOf("Hindi", "Telugu", "English"), order)
+        assertEquals(listOf("Telugu", "Hindi"), Recommend.byListening(listOf("Telugu", "Hindi"), emptyList()))
+    }
+
+    @Test fun `a blend takes from each list in turn and keeps one of each song`() {
+        val blend = Recommend.blend(listOf(listOf(song("t1"), song("t2"), song("t3")), listOf(song("h1"), song("t2"))))
+        assertEquals(listOf("t1", "h1", "t2", "t3"), blend.map { it.id })
+    }
+
+    @Test fun `a song in another language than the chosen ones is suggested after the rest`() {
+        val links = mapOf("a" to listOf(song("other"), song("mine")))
+        val listening = Listening(listOf(a to 5.0), setOf("a"), emptySet(), emptySet(), fits = { if (it.id == "other") 0.35 else 1.0 })
+        assertEquals("mine", Recommend.discover(listening, links::get, random = Random(1)).first().id)
+    }
+
+    @Test fun `what goes with the song just heard comes first`() {
+        val links = mapOf("a" to listOf(song("x")), "b" to listOf(song("y")))
+        assertEquals("y", Recommend.discover(who(listOf(a to 5.0, b to 5.0), lately = listOf("b")), links::get, random = Random(1)).first().id)
+    }
+
     @Test fun `songs played one after another belong together`() {
         val minute = 60_000L
         val found = Listening.pairs(listOf(Listen(0, a, 200, null), Listen(4 * minute, b, 200, null), Listen(90 * minute, shared, 200, null)))

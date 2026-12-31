@@ -25,7 +25,7 @@ class Names(context: Context) {
     private val singersOf by lazy { languages.associateWith { one -> artists(one).map { it.lowercase() }.toSet() } }
 
     /** The languages a song seems to be in: named in its title, or else those its singers are listed under. Often unknown. */
-    private fun languagesOf(song: Song): List<String> {
+    fun languagesOf(song: Song): List<String> {
         tag.find(song.title)?.let { found -> return languages.filter { it.equals(found.groupValues[1], true) } }
         val who = Taste.singers(song).map { it.lowercase() }
         return languages.filter { one -> who.any { it in singersOf.getValue(one) } }

@@ -61,7 +61,8 @@ class Listening(
     val habits: Map<String, Double> = emptyMap(), // how often a song is played around this time of the day
     val together: Map<String, Map<String, Double>> = emptyMap(), // songs that were played close after each other
     val lately: List<String> = emptyList(), // the last few songs, the latest first
-    val match: (Song) -> Double = { 0.0 }
+    val match: (Song) -> Double = { 0.0 },
+    val fits: (Song) -> Double = { 1.0 } // less than 1 for a song that seems to be in a language the person did not choose
 ) {
     private val knownTitles = loved.map { Films.withoutNotes(it.first.title) }.toSet()
     fun knows(song: Song) = song.id in known || Films.withoutNotes(song.title) in knownTitles
@@ -71,7 +72,7 @@ class Listening(
         private const val HOUR = 3600_000L
 
         /** From the main thread. */
-        fun now(taste: Taste): Listening {
+        fun now(taste: Taste, fits: (Song) -> Double = { 1.0 }): Listening {
             val now = System.currentTimeMillis()
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             val habits = HashMap<String, Double>()
@@ -90,7 +91,7 @@ class Listening(
             return Listening(
                 loved, Store.heard.keys + Store.recent.map { it.id } + liked, (Store.hidden.map { it.id } + skipped).toSet(),
                 Store.recent.take(15).map { it.id }.toSet(), habits, pairs(Store.diary),
-                Store.diary.takeLast(3).filter { now - it.time < HOUR }.map { it.song.id }.reversed(), taste::match
+                Store.diary.takeLast(3).filter { now - it.time < HOUR }.map { it.song.id }.reversed(), taste::match, fits
             )
         }
 
@@ -121,12 +122,16 @@ object Recommend {
     private fun related(who: Listening, links: (String) -> List<Song>?): List<Pair<Song, Double>> {
         val songs = HashMap<String, Song>()
         val points = HashMap<String, Double>()
-        for ((seed, much) in who.loved.take(60)) links(seed.id)?.forEachIndexed { i, song ->
-            songs.putIfAbsent(song.id, song)
-            points.merge(song.id, sqrt(much) / (i + 8), Double::plus)
+        for ((seed, much) in who.loved.take(60)) {
+            // What goes with the songs of the last hour counts for more, so that suggestions follow what the person is into now.
+            val now = if (seed.id in who.lately) 2.0 else 1.0
+            links(seed.id)?.forEachIndexed { i, song ->
+                songs.putIfAbsent(song.id, song)
+                points.merge(song.id, now * sqrt(much) / (i + 8), Double::plus)
+            }
         }
         val best = points.values.maxOrNull() ?: return emptyList()
-        return points.map { (id, much) -> songs.getValue(id).let { it to 0.65 * much / best + 0.35 * who.match(it) } }
+        return points.map { (id, much) -> songs.getValue(id).let { it to (0.65 * much / best + 0.35 * who.match(it)) * who.fits(it) } }
     }
 
     /** New songs: none the person already plays. */
@@ -156,7 +161,7 @@ object Recommend {
     /** A mix around a singer: the person's favourites of theirs, and what goes with those. */
     fun mix(singer: String, who: Listening, links: (String) -> List<Song>?, count: Int = 30, random: Random = Random): List<Song> {
         val theirs = who.loved.filter { (song, _) -> who.allows(song) && Taste.singers(song).any { it.equals(singer, true) } }
-        val near = discover(Listening(theirs, who.known, who.unwanted, who.justPlayed, match = who.match), links, count, random)
+        val near = discover(Listening(theirs, who.known, who.unwanted, who.justPlayed, match = who.match, fits = who.fits), links, count, random)
         return mixed(spread(theirs, count, random, alone = true), near, count)
     }
 
@@ -185,6 +190,18 @@ object Recommend {
     /** The order of the songs that play by themselves: mostly the given one, as it follows the song just played. A good match moves up a few places only. */
     fun next(songs: List<Song>, who: Listening) =
         songs.withIndex().filter { who.allows(it.value) }.sortedBy { (i, song) -> i.toDouble() / songs.size - 0.15 * who.match(song) }.map { it.value }
+
+    /** The chosen languages, the most listened to first. [songs] are the favourites with their languages and how much each is loved. */
+    fun byListening(chosen: List<String>, songs: List<Pair<List<String>, Double>>): List<String> {
+        val much = HashMap<String, Double>()
+        for ((languages, weight) in songs) for (one in languages) much.merge(one, weight.coerceAtLeast(0.0) / languages.size, Double::plus)
+        return chosen.sortedByDescending { much[it] ?: 0.0 } // those never heard keep the order they were chosen in
+    }
+
+    /** One list out of several, taking a song from each in turn, without the same song twice. */
+    fun blend(lists: List<List<Song>>, count: Int = 40): List<Song> =
+        (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
+            .distinctBy { Films.withoutNotes(it.title) }.take(count)
 
     private fun mixed(familiar: List<Song>, new: List<Song>, count: Int): List<Song> {
         val a = ArrayDeque(familiar)

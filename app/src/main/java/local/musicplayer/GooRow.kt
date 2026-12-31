@@ -10,13 +10,13 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 
 /**
- * A row of buttons, each on a drop of liquid glass. In the playback row, as the player closes they run together into one drop; as it opens
+ * A row of buttons, each on a drop of the same glass as the small player. In the playback row, as the player closes they run together into one drop; as it opens
  * they pull apart, with a neck of liquid between neighbours until it breaks.
  */
 class GooRow(context: Context, attributes: AttributeSet) : LinearLayout(context, attributes) {
     private val density = resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.mark) }
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.6f * density; color = context.getColor(R.color.edge) }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Glass.tint(context.getColor(R.color.glass)) }
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * density; color = context.getColor(R.color.edge) }
     private val whole = Path()
     private val piece = Path()
     private var parting: ValueAnimator? = null
@@ -67,6 +67,7 @@ class GooRow(context: Context, attributes: AttributeSet) : LinearLayout(context,
     private fun drop(path: Path, x: Float, y: Float, half: Float) = path.addRoundRect(x - half, y - half, x + half, y + half, half * Glass.round, half * Glass.round, Path.Direction.CW)
 
     override fun onDraw(canvas: Canvas) {
+        paint.color = Glass.tint(context.getColor(R.color.glass)) // the strength of glass can change while the player is there
         // Where each drop is and how large: the play button's is the whole button, the others a little inside theirs.
         val drops = buttons.filter { it.visibility == VISIBLE }.map {
             val half = it.width / 2f * (if (it.id == R.id.play) 1f else 0.88f) * (it.scaleX + it.scaleY) / 2

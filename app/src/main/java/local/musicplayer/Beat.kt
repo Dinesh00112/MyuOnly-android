@@ -231,7 +231,7 @@ class MiniGlow(context: Context, attributes: AttributeSet) : View(context, attri
     }
 }
 
-/** The mini player's bar. Its played part is a wave that gets brighter with the beat. */
+/** The mini player's bar. Its played part is a wave, in the same colour as the one in the full player. */
 class ShineBar(context: Context, attributes: AttributeSet) : View(context, attributes) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val accent = context.accent()
@@ -241,19 +241,12 @@ class ShineBar(context: Context, attributes: AttributeSet) : View(context, attri
 
     var played = 0f
         set(value) { if (field != value) { field = value; invalidate() } }
-    var shine = 0f
-        set(value) { if (field != value) { field = value; invalidate() } }
 
     override fun onDraw(canvas: Canvas) {
         val end = width * played
         val middle = height - 4 * dp
         canvas.drawRect(end, middle - 1.25f * dp, width.toFloat(), middle + 1.25f * dp, paint)
-        wave.color = mix(accent, shine * 0.6f)
+        wave.color = accent
         wave.draw(canvas, 0f, end, middle)
-    }
-
-    private fun mix(color: Int, white: Float): Int {
-        fun part(shift: Int) = ((color shr shift and 0xFF).let { it + (255 - it) * white }.toInt()) shl shift
-        return (0xFF shl 24) or part(16) or part(8) or part(0)
     }
 }
