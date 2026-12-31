@@ -13,7 +13,7 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 
-/** The frosted glass box round an album: its own cover, blurred until only the colours are left, under glass. */
+/** A cover with its names. Artists, tagged "boxed", sit in a frosted glass box; albums and songs are left plain, shaded only while chosen. */
 class AlbumBox(context: Context, attributes: AttributeSet) : LinearLayout(context, attributes) {
     private val density = resources.displayMetrics.density
     private val glass = GlassDrawable(context, 20 * density, R.color.glass)
@@ -32,6 +32,10 @@ class AlbumBox(context: Context, attributes: AttributeSet) : LinearLayout(contex
         round.rewind()
         val bend = 20 * density * Glass.round
         round.addRoundRect(box, bend, bend, Path.Direction.CW)
+        if (tag != "boxed") {
+            if (isSelected) canvas.drawPath(round, chosen)
+            return
+        }
         val now = findViewById<ImageView>(R.id.art)?.drawable
         if (now !== cover) {
             cover = now
