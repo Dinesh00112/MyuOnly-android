@@ -1,7 +1,7 @@
 <resources>
-    <dimen name="card">168dp</dimen>
-    <dimen name="card_picture">152dp</dimen>
+    <dimen name="card">140dp</dimen>
+    <dimen name="card_picture">116dp</dimen>
     <dimen name="settings_side">0dp</dimen>
     <!-- The first row of Home is larger -->
-    <dimen name="card_first">240dp</dimen>
+    <dimen name="card_first">184dp</dimen>
 </resources>

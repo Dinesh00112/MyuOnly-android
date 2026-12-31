@@ -1897,7 +1897,7 @@ class MainActivity : AppCompatActivity() {
         open.contentDescription = "More: $title"
         for (view in listOf(head, open)) view.setOnClickListener { if (open.visibility == View.VISIBLE) { Haptics.play(Haptics.Kind.TAP); library.openRow(key, title) } }
         home.addView(head)
-        val row = LinearLayout(this).apply { tag = open; setPadding(dp(12), 0, dp(12), 0); minimumHeight = dp(214) }
+        val row = LinearLayout(this).apply { tag = open; setPadding(dp(12), 0, dp(12), 0); minimumHeight = dp(180) }
         if ((0 until home.childCount).none { home.getChildAt(it) is SidewaysScroll && home.getChildAt(it).tag != LANGUAGES }) row.setTag(R.id.home, true) // the first row stands out
         home.addView(sideways(row))
         songs?.let { fillRow(row, it, mood) }
@@ -1918,7 +1918,7 @@ class MainActivity : AppCompatActivity() {
                 if (row.getTag(R.id.home) == true) {
                     val wide = resources.getDimensionPixelSize(R.dimen.card_first)
                     layoutParams.width = wide
-                    findViewById<View>(R.id.art).layoutParams.run { width = wide - dp(16); height = (wide - dp(16)) * 5 / 4 }
+                    findViewById<View>(R.id.art).layoutParams.run { width = wide - dp(24); height = wide - dp(24) }
                     findViewById<TextView>(R.id.name).textSize = 18f
                     findViewById<TextView>(R.id.by).textSize = 14f
                 }

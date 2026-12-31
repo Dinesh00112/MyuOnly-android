@@ -1,0 +1,62 @@
+package local.musicplayer
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.util.AttributeSet
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+
+/** The frosted glass box round an album: its own cover, blurred until only the colours are left, under glass. */
+class AlbumBox(context: Context, attributes: AttributeSet) : LinearLayout(context, attributes) {
+    private val density = resources.displayMetrics.density
+    private val glass = GlassDrawable(context, 20 * density, R.color.glass)
+    private val colours = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val chosen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.themed(com.google.android.material.R.attr.colorSecondaryContainer) }
+    private val box = RectF()
+    private val round = Path()
+    private var cover: Drawable? = null
+    private var blurred: Bitmap? = null
+
+    init { setWillNotDraw(false) }
+
+    override fun onDraw(canvas: Canvas) {
+        val gap = (4 * density).toInt() // between one box and the next
+        box.set(gap.toFloat(), gap.toFloat(), (width - gap).toFloat(), (height - gap).toFloat())
+        round.rewind()
+        round.addRoundRect(box, 20 * density, 20 * density, Path.Direction.CW)
+        val now = findViewById<ImageView>(R.id.art)?.drawable
+        if (now !== cover) {
+            cover = now
+            // A handful of dots, stretched again, is a very soft blur that costs next to nothing.
+            blurred = if (Phone.light) null else (now as? BitmapDrawable)?.bitmap?.let { picture ->
+                runCatching { Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(picture, 32, 32, true), 6, 6, true) }.getOrNull()
+            }
+        }
+        canvas.save()
+        canvas.clipPath(round)
+        colours.alpha = 150
+        blurred?.let { canvas.drawBitmap(it, null, box, colours) }
+        if (isSelected) canvas.drawPath(round, chosen)
+        canvas.restore()
+        glass.setBounds(box.left.toInt(), box.top.toInt(), box.right.toInt(), box.bottom.toInt())
+        glass.draw(canvas)
+    }
+
+    /** A cover that arrives later draws the box again. */
+    override fun onDescendantInvalidated(child: View, target: View) {
+        super.onDescendantInvalidated(child, target)
+        if (target is ImageView && target.drawable !== cover) invalidate()
+    }
+
+    override fun dispatchSetSelected(selected: Boolean) {
+        super.dispatchSetSelected(selected)
+        invalidate()
+    }
+}
