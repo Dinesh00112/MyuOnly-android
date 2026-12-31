@@ -38,8 +38,8 @@ object Motion {
     val RELEASE = Kind(520f, 0.46f)
     /** Whole screens: the player, settings, sheets. */
     val SCREEN = Kind(320f, 0.66f)
-    /** The player, slow enough for its drop to be seen parting and running back. */
-    val PLAYER = Kind(90f, 0.82f)
+    /** The player on its way between the capsule and the card. */
+    val PLAYER = Kind(320f, 0.82f)
     /** Small things that well up: popups, hearts, buttons. */
     val POP = Kind(600f, 0.5f)
     /** What is left in something that has just arrived: a wobble that dies away. */

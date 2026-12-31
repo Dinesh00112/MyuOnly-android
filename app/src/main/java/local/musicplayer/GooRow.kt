@@ -10,7 +10,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 
 /**
- * A row of buttons, each on a drop of liquid glass. As the player closes they run together into one drop; as it opens
+ * A row of buttons, each on a drop of liquid glass. In the playback row, as the player closes they run together into one drop; as it opens
  * they pull apart, with a neck of liquid between neighbours until it breaks.
  */
 class GooRow(context: Context, attributes: AttributeSet) : LinearLayout(context, attributes) {

@@ -1004,9 +1004,7 @@ class MainActivity : AppCompatActivity() {
         blur(findViewById(R.id.waves), soft)
 
         val small = if (mini.height > 0) spot(mini, root) else 0f to down
-        // Where the small player lies, as the card sees it: a drop is left there, tied to the card until it is far off.
-        full.drop(small.first - full.left, down * (1 - part), mini.width.toFloat(), mini.height.toFloat())
-        // Between the small player and the card it flows like a drop: necked at the sides, with a bead pulling ahead of it.
+        // Between the small player and the card there is one capsule of glass, changing shape.
         val left = (small.first - full.left) * part
         val right = full.width + (small.first + mini.width - full.right) * if (mini.width > 0) part else 0f
         val tall = full.height + ((if (mini.height > 0) mini.height else full.height) - full.height) * part
@@ -1040,7 +1038,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val goo by lazy { listOf(R.id.goo, R.id.tools, R.id.wordsGoo).map { findViewById<GooRow>(it) } }
+    /** Only play, pause, next and previous run together. */
+    private val goo by lazy { listOf(findViewById<GooRow>(R.id.goo)) }
 
     private fun movePlayer(to: Float, speed: Float = 0f, done: () -> Unit = {}) {
         playerMove?.cancel()

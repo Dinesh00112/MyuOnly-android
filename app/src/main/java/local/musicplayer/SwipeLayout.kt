@@ -68,12 +68,6 @@ class SwipeLayout(context: Context, attributes: AttributeSet?) : FrameLayout(con
         invalidate()
     }
 
-    private val small = android.graphics.RectF()
-    private val piece = android.graphics.Path()
-
-    /** Where the small player lies, in this view's own measure. */
-    fun drop(left: Float, top: Float, wide: Float, high: Float) = small.set(left, top, left + wide, top + high)
-
     /** One capsule of glass all the way: it is the small player at one end and the card at the other. */
     private fun liquid() {
         val density = resources.displayMetrics.density
@@ -81,38 +75,7 @@ class SwipeLayout(context: Context, attributes: AttributeSet?) : FrameLayout(con
         val swell = kotlin.math.sin(Math.PI.toFloat() * part.coerceIn(0f, 1f)) // rounder on the way than at either end
         val round = minOf((34 + 38 * swell) * density * Glass.round, box.width() / 2, box.height() / 2)
         shape.rewind()
-        if (swell < 0.02f || small.isEmpty) { shape.addRoundRect(box, round, round, android.graphics.Path.Direction.CW); return }
-        // On the way the card lifts clear of the small player's place, leaving a drop there with a neck of liquid.
-        val body = android.graphics.RectF(box)
-        body.bottom = maxOf(body.bottom - 150 * density * swell, body.top + small.height())
-        shape.addRoundRect(body, round, round, android.graphics.Path.Direction.CW)
-        val grown = (part * 2.5f).coerceAtMost(1f)
-        val half = small.width() / 2 * (0.45f + 0.4f * part) * grown
-        val high = small.height() * (0.75f + 0.25f * part) * grown
-        if (high < 1f) return
-        val x = small.centerX()
-        val bottom = small.bottom
-        val top = bottom - high
-        piece.rewind()
-        piece.addRoundRect(x - half, top, x + half, bottom, high / 2 * Glass.round, high / 2 * Glass.round, android.graphics.Path.Direction.CW)
-        shape.op(piece, android.graphics.Path.Op.UNION)
-        // The neck thins as the two part, and breaks.
-        val reach = 90 * density
-        val hold = 1 - (top - body.bottom) / reach
-        if (hold <= 0f || top <= body.bottom - high / 2) return
-        val wide = half * 0.75f
-        val pinch = wide * (1 - hold.coerceAtMost(1f)) * 0.95f
-        val from = body.bottom - 2 * density
-        val to = top + high / 2
-        val middle = (body.bottom + top) / 2
-        piece.rewind()
-        piece.moveTo(x - wide, from)
-        piece.lineTo(x + wide, from)
-        piece.quadTo(x + 2 * pinch - wide, middle, x + wide, to)
-        piece.lineTo(x - wide, to)
-        piece.quadTo(x - 2 * pinch + wide, middle, x - wide, from)
-        piece.close()
-        shape.op(piece, android.graphics.Path.Op.UNION)
+        shape.addRoundRect(box, round, round, android.graphics.Path.Direction.CW)
     }
 
     // The background and all that is inside are cut to the shape.
