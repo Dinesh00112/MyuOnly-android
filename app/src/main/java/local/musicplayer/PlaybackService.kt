@@ -51,6 +51,8 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         setMediaNotificationProvider(SongNotice(this))
+        // 2.0 had a second notice of the song for vivo's Origin Island. It is gone, and so are its settings in the phone.
+        getSystemService(android.app.NotificationManager::class.java).run { deleteNotificationChannel("island"); deleteNotificationChannel("island_card") }
         val retries = object : DefaultLoadErrorHandlingPolicy(6) {
             override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo) =
                 if (info.exception.isUnavailable() || info.exception.isOnlyWhole()) C.TIME_UNSET else super.getRetryDelayMsFor(info)
@@ -121,9 +123,6 @@ class PlaybackService : MediaSessionService() {
                     keepGoing(player)
                 }
             }
-            override fun onEvents(player: Player, events: Player.Events) {
-                if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) OriginIsland.follow(this@PlaybackService, player)
-            }
             override fun onPlayerError(error: PlaybackException) {
                 if (error.isOnlyWhole()) return player.prepare()
                 if (Party.isGuest) return // the main phone chooses the next song
@@ -139,6 +138,8 @@ class PlaybackService : MediaSessionService() {
             override fun play() = if (Party.isGuest) party.hold(false) else super.play()
             override fun pause() = if (Party.isGuest) party.hold(true) else super.pause()
             override fun setPlayWhenReady(on: Boolean) = if (Party.isGuest) party.hold(!on) else super.setPlayWhenReady(on)
+            // Some phones ask the music to stop when its notice is swiped. A playing song goes on; pause comes first.
+            override fun stop() { if (!playWhenReady) super.stop() }
         }
         session = MediaSession.Builder(this, remote).setSessionActivity(open).setCallback(object : MediaSession.Callback {
             // Items arrive from the screen without their address, so it is put back here.
@@ -303,7 +304,6 @@ class PlaybackService : MediaSessionService() {
         finder.shutdownNow()
         screen.removeCallbacksAndMessages(null)
         Widgets.show(this, session.player.currentMediaItem?.toSong(), false)
-        OriginIsland.hide(this)
         session.player.release()
         session.release()
         Lists.settle()

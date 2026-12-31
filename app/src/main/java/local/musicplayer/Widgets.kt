@@ -150,9 +150,6 @@ object Widgets {
         setOnClickPendingIntent(R.id.widget, opening(app, null))
     }
 
-    /** For Origin Island, which shows the same covers. Everything given here is done one after the other. */
-    fun withCover(song: Song, then: (Bitmap?) -> Unit) = drawing.execute { then(cover(song)) }
-    fun inOrder(job: Runnable) = drawing.execute(job)
 
     private fun cover(song: Song): Bitmap? = pictures[song.id] ?: runCatching {
         val bytes = Downloads.cover(song.id)?.readBytes()
